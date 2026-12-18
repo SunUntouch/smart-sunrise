@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!--
+        Debug builds only: the debug certificate that may call the remote control, see src/main. Each machine has its own
+        debug keystore; read its fingerprint with
+        keytool -list -v -keystore ~/.android/debug.keystore -storepass android
+        The entry below is the one of the build VM (claude-sandbox).
+    -->
+    <string-array name="remote_allowed_cert_sha256" translatable="false">
+        <item>CB:0E:EB:96:75:EE:C3:06:8B:AF:E7:A4:09:BC:B3:F6:F9:83:30:41:CA:A8:8D:49:32:02:51:8B:06:AC:E6:25</item>
+    </string-array>
+</resources>

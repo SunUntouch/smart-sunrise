@@ -862,4 +862,6 @@
     <string name="notification_channel_backup">Sicherung</string>
     <string name="auto_export_failed_title">Tägliche Sicherung fehlt</string>
     <string name="auto_export_failed_text">Seit mehreren Tagen konnte nichts gespeichert werden. Tippe, um den Ordner noch einmal zu wählen.</string>
+    <string name="remote_permission_label">Smart-Sunrise-Wecker fernsteuern</string>
+    <string name="remote_permission_description">Erlaubt der Brücken-App von Smart Sunrise, deine Wecker für die Fernsteuerung zu lesen und zu ändern.</string>
 </resources>

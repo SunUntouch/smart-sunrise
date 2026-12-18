@@ -19,9 +19,14 @@ import de.sununtouch.smartsunrise.data.SettingsRepository
 import de.sununtouch.smartsunrise.data.settingsCorruptionHandler
 import de.sununtouch.smartsunrise.data.TemplateDatabase
 import de.sununtouch.smartsunrise.data.TemplateRepository
+import de.sununtouch.smartsunrise.remote.RemoteBridgeNotifier
+import de.sununtouch.smartsunrise.remote.RemoteCommandExecutor
+import de.sununtouch.smartsunrise.remote.RemoteStateStore
+import de.sununtouch.smartsunrise.remote.SunriseRemoteRunPort
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.flow.first
 import java.io.File
 
 /**
@@ -59,6 +64,24 @@ class AppContainer(context: Context) {
     val alarmScheduler: AlarmScheduler by lazy { SystemAlarmScheduler(appContext) }
     val alarmRunStore by lazy { AlarmRunStore() }
     val alarmController by lazy { AlarmController(alarmRepository, alarmScheduler, SunriseRunControl(appContext, alarmRunStore)) }
+
+    /** The way back to the bridge app of the remote control. */
+    val remoteBridgeNotifier by lazy { RemoteBridgeNotifier(appContext, { settingsRepository.settings.first() }) }
+
+    /**
+     * The one executor of the remote control, for its provider and the notification that asks for a tap. Its files lie
+     * in regular storage, as the provider is only reachable with the phone unlocked, and no backup includes them.
+     */
+    val remoteCommandExecutor by lazy {
+        RemoteCommandExecutor(
+            controller = alarmController,
+            repository = alarmRepository,
+            runPort = SunriseRemoteRunPort(appContext, alarmRunStore),
+            store = RemoteStateStore(appContext.filesDir),
+            settings = { settingsRepository.settings.first() },
+            onDecided = { remoteBridgeNotifier.notifyConfirmed(it) },
+        )
+    }
 
     val backupManager by lazy {
         BackupManager(

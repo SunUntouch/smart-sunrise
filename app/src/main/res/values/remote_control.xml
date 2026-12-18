@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!--
+        SHA-256 fingerprints of the signing certificates that may call the remote control (RemoteCallerVerifier), as hex
+        with or without colons. Empty in a release on purpose: every call is refused until the real fingerprint of the
+        bridge app is entered here (smart-sunrise#4, part F). Debug builds use their own list in src/debug.
+    -->
+    <string-array name="remote_allowed_cert_sha256" translatable="false" />
+</resources>

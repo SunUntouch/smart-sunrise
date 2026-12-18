@@ -42,6 +42,8 @@ import java.util.Locale
  * [store].
  *
  * @param settings Reads the current settings.
+ * @param onDecided Called with the ID of a waiting command once it was approved or rejected on the phone, for the
+ *   broadcast to the bridge ([RemoteBridgeNotifier.notifyConfirmed]). It must not throw.
  * @param now The current time, in the zone of the phone.
  */
 class RemoteCommandExecutor(
@@ -50,6 +52,7 @@ class RemoteCommandExecutor(
     private val runPort: RemoteRunPort,
     private val store: RemoteStateStore,
     private val settings: suspend () -> AppSettings,
+    private val onDecided: suspend (String) -> Unit = {},
     private val now: () -> ZonedDateTime = ZonedDateTime::now,
 ) {
     private val lock = Mutex()
@@ -215,6 +218,7 @@ class RemoteCommandExecutor(
         }
         log(result, command.client, command.op.wire)
         store.save()
+        onDecided(commandId)
         result
     }
 
@@ -229,6 +233,7 @@ class RemoteCommandExecutor(
         removePending(commandId)
         log(RemoteResult(commandId, RemoteStatus.REFUSED, RefusalReason.REJECTED), approval.command.client, approval.command.op.wire)
         store.save()
+        onDecided(commandId)
         true
     }
 
@@ -267,6 +272,9 @@ class RemoteCommandExecutor(
             store.save()
         }
     }
+
+    /** Whether the operations of [group], 1 to 4, are switched on in the settings now. */
+    suspend fun isRemoteGroupEnabled(group: Int): Boolean = settings().isRemoteGroupEnabled(group)
 
     /** The commands handled last, oldest first. */
     fun log(): List<RemoteLogEntry> = store.log()
