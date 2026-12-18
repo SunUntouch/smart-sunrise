@@ -1,0 +1,355 @@
+"""The MCP tools (German names, as the user talks to the agent in German) and their texts.
+
+Each tool belongs to a group (1 read, 2 switch, 3 edit, 4 running alarm). A client sees and calls only the tools of
+its groups (:data:`auth.CLIENT_GROUPS`).
+"""
+
+import logging
+import threading
+import time
+
+from . import auth, protocol
+from .commands import QueueError
+
+log = logging.getLogger(__name__)
+
+GUARDRAILS = (
+    " Geländer: Ein abschwächender Befehl (aus, aussetzen, löschen, spätere Zeit, weniger Tage) wartet bis zu "
+    "10 min auf ein Tippen am Handy (Status waiting_for_phone), wenn der nächste Lauf im Schutzfenster liegt "
+    "(am Handy eingestellt, Standard 12 h); bis dahin ist nichts geändert. Jede Änderung lässt sich am Handy "
+    "rückgängig machen (bis zum nächsten Lauf, höchstens 24 h). Höchstens 20 ändernde Befehle pro Stunde. "
+    "Bei not_reached oder expired hat sich am Handy nichts geändert. Nichts wird automatisch wiederholt. "
+    "Berichte den Status ehrlich: nur done heißt ausgeführt."
+)
+
+STATUS_TEXT = {
+    "pending": "wartet darauf, dass das Handy ihn abholt",
+    "delivered": "vom Handy abgeholt, noch kein Ergebnis",
+    "done": "ausgeführt",
+    "refused": "abgelehnt, am Handy hat sich nichts geändert",
+    "waiting_for_phone": "wartet bis zu 10 min auf ein Tippen am Handy (Schutzfenster), noch nichts geändert",
+    "task_on_phone": "Aufgabe am Handy geöffnet, der Wecker klingelt, bis sie gelöst ist",
+    "failed": "Fehler in der App, der Wecker bleibt, wie er war",
+    "not_reached": "Handy nicht erreicht, am Handy hat sich nichts geändert",
+    "expired": "abgelaufen, bevor das Handy ihn abgeholt hat, am Handy hat sich nichts geändert",
+}
+
+REASON_TEXT = {
+    "invalid": "ungültiger Befehl, nichts geändert",
+    "clock_skew": "Uhr von Server oder Handy falsch, nichts geändert",
+    "expired": "kam beim Handy schon abgelaufen an, nichts geändert",
+    "replay": "Befehls-ID schon gesehen, nichts geändert",
+    "group_disabled": "diese Gruppe ist am Handy ausgeschaltet, nichts geändert",
+    "rate_limited": "mehr als 20 ändernde Befehle in der letzten Stunde, nichts geändert",
+    "unknown_alarm": "kein Wecker mit dieser ID, nichts geändert",
+    "locked": "der Wecker ist gesperrt, von außen ist nur Lesen erlaubt, nichts geändert",
+    "not_running": "dieser Wecker läuft gerade nicht, nichts geändert",
+    "cannot_snooze": "dieser Wecker kann nicht (mehr) schlummern",
+    "rejected": "am Handy abgelehnt, nichts geändert",
+    "approval_timeout": "niemand hat am Handy getippt, nichts geändert",
+    "unknown_command": "das Handy kennt diesen Befehl nicht (mehr)",
+}
+
+UNKNOWN_WAITING = ("wartet, Ausgang unbekannt: keine Nachricht vom Handy nach 10 min. Wird nie automatisch "
+                   "wiederholt, bitte am Handy nachsehen")
+UNKNOWN_DELIVERED = ("vom Handy abgeholt, aber kein Ergebnis gekommen: Ausgang unbekannt. Wird nie automatisch "
+                     "wiederholt, bitte am Handy nachsehen")
+
+WEEKDAYS = ["Mo", "Di", "Mi", "Do", "Fr", "Sa", "So"]
+
+_ALARM_ID = {"type": "integer", "minimum": 1, "description": "ID des Weckers (aus wecker_liste)"}
+_EDIT_PROPS = {
+    "uhrzeit": {"type": "string", "pattern": "^([01][0-9]|2[0-3]):[0-5][0-9]$", "description": "Weckzeit HH:MM"},
+    "tage": {"type": "array", "items": {"type": "integer", "minimum": 1, "maximum": 7}, "uniqueItems": True,
+             "description": "Wochentage, Montag = 1; leer = einmalig"},
+    "name": {"type": "string", "maxLength": 100},
+    "licht": {"type": "boolean", "description": "Bildschirmlicht vor dem Wecker"},
+    "vorlauf_min": {"type": "integer", "minimum": 0, "maximum": 120, "description": "Minuten Licht vor dem Wecker"},
+}
+_EDIT_MAP = {"uhrzeit": "time", "tage": "days", "name": "name", "licht": "light", "vorlauf_min": "leadMinutes"}
+
+
+def _schema(props=None, required=()):
+    return {"type": "object", "properties": props or {}, "required": list(required), "additionalProperties": False}
+
+
+def fmt_time(epoch_ms, with_day=False):
+    """Format epoch milliseconds in the server's local time zone."""
+    t = time.localtime(epoch_ms / 1000)
+    text = time.strftime("%H:%M", t)
+    return f"{WEEKDAYS[t.tm_wday]} {time.strftime('%d.%m.', t)} {text}" if with_day else text
+
+
+def fmt_alarm(alarm):
+    """One line describing an alarm from a snapshot."""
+    days = alarm.get("days") or []
+    day_text = ",".join(WEEKDAYS[d - 1] for d in sorted(days)) if days else "einmalig"
+    parts = [f"#{alarm['id']} {alarm.get('name') or '(ohne Name)'} {alarm.get('time')} {day_text}",
+             "an" if alarm.get("enabled") else "aus"]
+    if alarm.get("light"):
+        parts.append(f"Licht {alarm.get('leadMinutes')} min vorher")
+    if alarm.get("skippedDate"):
+        parts.append(f"ausgesetzt am {alarm['skippedDate']}")
+    if alarm.get("lock") not in (None, "NONE"):
+        parts.append(f"Sperre {alarm['lock']}")
+    next_run = alarm.get("nextRun")
+    if next_run:
+        parts.append(f"nächster Lauf {fmt_time(next_run['alarmTime'], True)}")
+    return ", ".join(parts)
+
+
+class Tool:
+    """One MCP tool: name, group, description, input schema and the handler ``fn(service, client, args)``."""
+
+    def __init__(self, name, group, description, schema, fn):
+        self.name, self.group, self.description, self.schema, self.fn = name, group, description, schema, fn
+
+    def listing(self):
+        """The entry for ``tools/list``."""
+        return {"name": self.name, "description": self.description, "inputSchema": self.schema}
+
+
+class ToolError(Exception):
+    """A tool call that cannot run (bad arguments, no access); the text goes back to the agent."""
+
+
+class SunriseService:
+    """Everything behind the MCP tools: queue, snapshot cache, the poke and the wait for an answer.
+
+    :param queue: the :class:`commands.CommandQueue`.
+    :param poker: object with ``poke()`` (see :class:`notify.HaPoker`) or ``None``.
+    :param wait_s: how long a tool waits (real time) for the phone to answer before it reports the open status.
+    :param poke_async: send the poke in a thread (``False`` in tests).
+    """
+
+    def __init__(self, queue, poker=None, wait_s=20.0, poke_async=True):
+        self.queue, self.poker, self.wait_s, self.poke_async = queue, poker, wait_s, poke_async
+
+    def tools_for(self, client):
+        """The tools ``client`` may see and call."""
+        groups = auth.CLIENT_GROUPS.get(client, frozenset())
+        return [t for t in TOOLS if t.group in groups]
+
+    def call(self, client, name, arguments):
+        """Run tool ``name`` for ``client``; return the text answer or raise :class:`ToolError`."""
+        tool = next((t for t in self.tools_for(client) if t.name == name), None)
+        if tool is None:
+            raise ToolError(f"Werkzeug {name!r} gibt es nicht oder es ist für diesen Zugang nicht freigegeben.")
+        if not isinstance(arguments, dict):
+            raise ToolError("arguments muss ein Objekt sein.")
+        allowed = set(tool.schema["properties"])
+        unknown = set(arguments) - allowed
+        if unknown:
+            raise ToolError(f"Unbekannte Argumente: {', '.join(sorted(unknown))}")
+        missing = [k for k in tool.schema["required"] if k not in arguments]
+        if missing:
+            raise ToolError(f"Fehlende Argumente: {', '.join(missing)}")
+        return tool.fn(self, client, arguments)
+
+    # -- helpers -------------------------------------------------------------------------------------------------
+
+    def poke(self):
+        """Wake the bridge (in a thread unless ``poke_async`` is off). A failed poke changes nothing."""
+        if self.poker is None:
+            return
+        if self.poke_async:
+            threading.Thread(target=self.poker.poke, daemon=True).start()
+        else:
+            self.poker.poke()
+
+    def send(self, client, op, args):
+        """Queue a command, poke the phone, wait for an answer and return the record."""
+        try:
+            record = self.queue.enqueue(op, args, client)
+        except protocol.ProtocolError as exc:
+            raise ToolError(f"Ungültige Argumente: {exc}") from exc
+        log.info("queued %s %s for %s", record.id, op, client)
+        if record.status == "pending":
+            self.poke()
+            record = self.queue.wait_settled(record.id, self.wait_s)
+        return record
+
+    def status_line(self, record):
+        """German one-liner with status and reason of ``record``."""
+        if self.queue.outcome_unknown(record):
+            text = UNKNOWN_WAITING if record.status == "waiting_for_phone" else UNKNOWN_DELIVERED
+        else:
+            text = STATUS_TEXT[record.status]
+        line = f"Befehl {record.id} ({record.op}): {record.status} – {text}"
+        if record.reason:
+            line += f"; Grund {record.reason}: {REASON_TEXT.get(record.reason, record.reason)}"
+        if record.status in ("pending", "delivered") and not self.queue.outcome_unknown(record):
+            line += ". Später mit befehl_status nachsehen"
+        return line
+
+    def describe(self, record, alarm_id=None):
+        """Status line plus the affected alarm from the answer snapshot."""
+        text = self.status_line(record)
+        if record.snapshot and alarm_id is not None:
+            alarm = next((a for a in record.snapshot["alarms"] if a["id"] == alarm_id), None)
+            text += "\nJetzt: " + (fmt_alarm(alarm) if alarm else f"Wecker #{alarm_id} gibt es nicht mehr")
+        return text
+
+    def snapshot_text(self):
+        """The cached alarm list with "Stand: HH:MM", or a hint that none is known yet."""
+        snap = self.queue.snapshot
+        if snap is None:
+            return "Noch kein Stand vom Handy bekannt. wecker_liste mit frisch=true holt einen."
+        lines = [f"Stand: {fmt_time(snap['takenAt'])} (vom Handy, kann veraltet sein)"]
+        lines += [fmt_alarm(a) for a in snap["alarms"]] or ["Keine Wecker."]
+        return "\n".join(lines)
+
+
+def _alarm_cmd(op):
+    def run(service, client, args):
+        return service.describe(service.send(client, op, {"alarmId": args["id"]}), args["id"])
+    return run
+
+
+def _wecker_liste(service, client, args):
+    if args.get("frisch"):
+        record = service.send(client, "state.snapshot", {})
+        if record.status != "done":
+            return service.status_line(record) + "\n" + service.snapshot_text()
+    return service.snapshot_text()
+
+
+def _naechster_wecker(service, client, args):
+    snap = service.queue.snapshot
+    if snap is None:
+        return service.snapshot_text()
+    runs = [a for a in snap["alarms"] if a.get("enabled") and a.get("nextRun")]
+    if not runs:
+        return f"Stand: {fmt_time(snap['takenAt'])}. Kein Wecker ist eingeschaltet."
+    alarm = min(runs, key=lambda a: a["nextRun"]["alarmTime"])
+    light = alarm["nextRun"].get("lightStart")
+    light_text = f"Lichtstart {fmt_time(light, True)}" if light else "ohne Licht"
+    return (f"Stand: {fmt_time(snap['takenAt'])}. Nächster Wecker: #{alarm['id']} {alarm.get('name') or ''} – "
+            f"Weckzeit {fmt_time(alarm['nextRun']['alarmTime'], True)}, {light_text}.")
+
+
+def _laufstatus(service, client, args):
+    snap = service.queue.snapshot
+    if snap is None:
+        return service.snapshot_text()
+    run = snap.get("run")
+    if not run:
+        return f"Stand: {fmt_time(snap['takenAt'])}. Gerade läuft kein Wecker."
+    text = (f"Stand: {fmt_time(snap['takenAt'])}. Wecker #{run['alarmId']} läuft, Phase {run.get('phase')}, "
+            f"{run.get('snoozeCount', 0)}× geschlummert")
+    if run.get("snoozeUntil"):
+        text += f", schlummert bis {fmt_time(run['snoozeUntil'])}"
+    if run.get("taskRequired"):
+        text += ", zum Beenden ist eine Aufgabe am Handy nötig"
+    return text + "."
+
+
+def _befehl_status(service, client, args):
+    record = service.queue.get(args["id"])
+    if record is None:
+        return f"Befehl {args['id']} ist dem Server nicht bekannt (nie gestellt oder schon vergessen)."
+    lines = [service.status_line(record), "Verlauf:"]
+    lines += [f"  {fmt_time(at)} {status}" + (f" ({reason})" if reason else "") for at, status, reason in record.history]
+    if record.status == "waiting_for_phone" and not service.queue.outcome_unknown(record):
+        question = service.queue.open_status_question(record.id)
+        if question is None:
+            try:
+                question = service.queue.enqueue("command.status", {"commandId": record.id}, client)
+            except protocol.ProtocolError as exc:
+                raise ToolError(str(exc)) from exc
+            service.poke()
+        lines.append(f"Nachfrage beim Handy gestellt (Befehl {question.id}); später erneut befehl_status aufrufen.")
+    return "\n".join(lines)
+
+
+def _protokoll(service, client, args):
+    hours = args.get("stunden", 24)
+    if not isinstance(hours, (int, float)) or isinstance(hours, bool) or not 0 < hours <= 168:
+        raise ToolError("stunden muss zwischen 0 und 168 liegen.")
+    records = service.queue.records_since(service.queue.clock() - int(hours * 3_600_000))
+    if not records:
+        return f"Keine Befehle in den letzten {hours} Stunden (seit dem letzten Serverstart)."
+    lines = [f"{fmt_time(r.command['issuedAt'], True)} {r.command['client']} {r.op} {r.id}: {r.status}"
+             + (f" ({r.reason})" if r.reason else "") for r in records[:100]]
+    return "\n".join(lines)
+
+
+def _edit_args(args):
+    return {_EDIT_MAP[k]: v for k, v in args.items() if k in _EDIT_MAP}
+
+
+def _wecker_anlegen(service, client, args):
+    record = service.send(client, "alarm.create", _edit_args(args))
+    text = service.status_line(record)
+    if record.snapshot:
+        text += "\n" + "\n".join(fmt_alarm(a) for a in record.snapshot["alarms"])
+    return text
+
+
+def _wecker_aendern(service, client, args):
+    return service.describe(service.send(client, "alarm.update", {"alarmId": args["id"], **_edit_args(args)}),
+                            args["id"])
+
+
+def _wecker_loeschen_vorschau(service, client, args):
+    alarm_id = args["id"]
+    if not isinstance(alarm_id, int) or isinstance(alarm_id, bool) or alarm_id <= 0:
+        raise ToolError("id muss eine ganze Zahl > 0 sein.")
+    snap = service.queue.snapshot
+    alarm = next((a for a in snap["alarms"] if a["id"] == alarm_id), None) if snap else None
+    what = fmt_alarm(alarm) + f" (Stand {fmt_time(snap['takenAt'])})" if alarm else f"Wecker #{alarm_id} (nicht im Stand)"
+    code = service.queue.new_delete_code(alarm_id, client)
+    return (f"Löschen von {what}. Bestätigungscode: {code} (einmalig, 2 Minuten gültig). "
+            "Erst nach Rückfrage beim Menschen mit wecker_loeschen_bestaetigen senden.")
+
+
+def _wecker_loeschen_bestaetigen(service, client, args):
+    try:
+        alarm_id = service.queue.take_delete_code(args["code"], client)
+    except QueueError as exc:
+        if exc.code == "expired":
+            raise ToolError("Der Code ist abgelaufen (2 Minuten). Nichts gelöscht; neue Vorschau holen.") from exc
+        raise ToolError("Unbekannter oder schon benutzter Code. Nichts gelöscht.") from exc
+    return service.describe(service.send(client, "alarm.delete", {"alarmId": alarm_id}), alarm_id)
+
+
+TOOLS = [
+    Tool("wecker_liste", 1, "Liste der Wecker aus dem letzten Stand des Handys, mit „Stand: HH:MM“. frisch=true "
+         "holt zuerst einen neuen Stand vom Handy (dauert einige Sekunden).",
+         _schema({"frisch": {"type": "boolean"}}), _wecker_liste),
+    Tool("naechster_wecker", 1, "Nächster eingeschalteter Wecker mit Weckzeit und Lichtstart (aus dem letzten Stand).",
+         _schema(), _naechster_wecker),
+    Tool("laufstatus", 1, "Ob gerade ein Wecker läuft (Licht, klingelt, schlummert), aus dem letzten Stand.",
+         _schema(), _laufstatus),
+    Tool("befehl_status", 1, "Lebenslauf eines früheren Befehls (pending, delivered, done, refused, "
+         "waiting_for_phone, task_on_phone, failed, not_reached, expired). Bei waiting_for_phone fragt der Server "
+         "beim Handy nach. not_reached/expired: am Handy hat sich nichts geändert.",
+         _schema({"id": {"type": "string", "description": "Befehls-ID"}}, ["id"]), _befehl_status),
+    Tool("protokoll", 1, "Befehle der letzten Stunden (Standard 24) mit Client, Operation und Status.",
+         _schema({"stunden": {"type": "number", "minimum": 0, "maximum": 168}}), _protokoll),
+    Tool("wecker_einschalten", 2, "Schaltet einen Wecker ein." + GUARDRAILS,
+         _schema({"id": _ALARM_ID}, ["id"]), _alarm_cmd("alarm.enable")),
+    Tool("wecker_ausschalten", 2, "Schaltet einen Wecker aus." + GUARDRAILS,
+         _schema({"id": _ALARM_ID}, ["id"]), _alarm_cmd("alarm.disable")),
+    Tool("naechsten_lauf_aussetzen", 2, "Setzt nur den nächsten Lauf eines Weckers aus." + GUARDRAILS,
+         _schema({"id": _ALARM_ID}, ["id"]), _alarm_cmd("alarm.skip_next")),
+    Tool("aussetzen_zuruecknehmen", 2, "Nimmt das Aussetzen des nächsten Laufs zurück." + GUARDRAILS,
+         _schema({"id": _ALARM_ID}, ["id"]), _alarm_cmd("alarm.cancel_skip")),
+    Tool("wecker_anlegen", 3, "Legt einen eingeschalteten Wecker an (ohne Angaben: einmalig, Licht an, 30 min "
+         "Vorlauf)." + GUARDRAILS, _schema(_EDIT_PROPS, ["uhrzeit"]), _wecker_anlegen),
+    Tool("wecker_aendern", 3, "Ändert nur die genannten Felder eines Weckers." + GUARDRAILS,
+         _schema({"id": _ALARM_ID, **_EDIT_PROPS}, ["id"]), _wecker_aendern),
+    Tool("wecker_loeschen_vorschau", 3, "Erster Schritt zum Löschen: zeigt den Wecker und gibt einen Code "
+         "(einmalig, 2 min gültig). Noch nichts gelöscht; erst nach Rückfrage beim Menschen bestätigen.",
+         _schema({"id": _ALARM_ID}, ["id"]), _wecker_loeschen_vorschau),
+    Tool("wecker_loeschen_bestaetigen", 3, "Löscht den Wecker zum Code aus wecker_loeschen_vorschau." + GUARDRAILS,
+         _schema({"code": {"type": "string"}}, ["code"]), _wecker_loeschen_bestaetigen),
+    Tool("schlummern", 4, "Schlummern für den gerade klingelnden Wecker (id = laufender Wecker). Gilt nie für "
+         "einen anderen Wecker. cannot_snooze: dieser Wecker kann nicht (mehr) schlummern." + GUARDRAILS,
+         _schema({"id": _ALARM_ID}, ["id"]), _alarm_cmd("run.snooze")),
+    Tool("licht_aus", 4, "Beendet das Licht des laufenden Weckers (id = laufender Wecker)." + GUARDRAILS,
+         _schema({"id": _ALARM_ID}, ["id"]), _alarm_cmd("run.end_light")),
+    Tool("stoppen", 4, "Stoppt den laufenden Wecker. Hat er eine Aufgabe, öffnet sie sich am Handy "
+         "(task_on_phone) und er klingelt weiter, bis sie gelöst ist." + GUARDRAILS,
+         _schema({"id": _ALARM_ID}, ["id"]), _alarm_cmd("run.stop")),
+]
