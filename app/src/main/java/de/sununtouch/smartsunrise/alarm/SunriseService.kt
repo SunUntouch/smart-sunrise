@@ -204,7 +204,13 @@ class SunriseService : Service() {
                 finishCurrentRun(RunEnd.STOPPED)
             }
             ACTION_SNOOZE -> snooze(intent.alarmIdOrNull())
-            ACTION_END_LIGHT -> endLight()
+            ACTION_END_LIGHT -> if (!RunQueue.isStopFor(intent.alarmIdOrNull(), queue.current?.alarmId)) {
+                // Meant for a run that has ended, as with a stop: the light of the next alarm stays.
+                AppLog.i(TAG, "Ignoring the end of the light of alarm ${intent.alarmIdOrNull()} while running ${queue.current?.alarmId}")
+                shutDownIfIdle()
+            } else {
+                endLight()
+            }
             ACTION_TASK_CANCELLED -> taskCancelled()
             // The user swiped the alert away, so the notification of the service has to take over.
             ACTION_ALERT_DISMISSED -> if (queue.current == null) {
@@ -959,6 +965,7 @@ class SunriseService : Service() {
         private const val EXTRA_ALARM_ID = "alarm_id"
         private const val STOP_URI_SCHEME = "smartsunrise-stop"
         private const val SNOOZE_URI_SCHEME = "smartsunrise-snooze"
+        private const val END_LIGHT_URI_SCHEME = "smartsunrise-end-light"
 
         private val SCREEN_CHECK_INTERVAL: Duration = Duration.ofSeconds(10)
 
@@ -1016,6 +1023,18 @@ class SunriseService : Service() {
         /** The snooze of the run of [alarmId], or of whatever runs if it is null. See [stopIntent] for its data. */
         internal fun snoozeIntent(context: Context, alarmId: Long?): Intent =
             Intent(context, SunriseService::class.java).setAction(ACTION_SNOOZE).putAlarm(SNOOZE_URI_SCHEME, alarmId)
+
+        /**
+         * Ends the light of the run of [alarmId], and nothing if another one runs by then, like [stop]. The buttons of
+         * the notification and the screen send [ACTION_END_LIGHT] without an alarm, which applies to whatever runs.
+         */
+        fun endLight(context: Context, alarmId: Long) {
+            context.startService(endLightIntent(context, alarmId))
+        }
+
+        /** The end of the light of the run of [alarmId], or of whatever runs if it is null. See [stopIntent] for its data. */
+        internal fun endLightIntent(context: Context, alarmId: Long?): Intent =
+            Intent(context, SunriseService::class.java).setAction(ACTION_END_LIGHT).putAlarm(END_LIGHT_URI_SCHEME, alarmId)
 
         private fun Intent.putAlarm(scheme: String, alarmId: Long?): Intent = apply {
             if (alarmId != null) {
