@@ -1,0 +1,10 @@
+{
+  "id": "x-12",
+  "op": "alarm.create",
+  "args": {
+    "name": "No time"
+  },
+  "issuedAt": 1781762400000,
+  "expiresAt": 1781762490000,
+  "client": "claude"
+}

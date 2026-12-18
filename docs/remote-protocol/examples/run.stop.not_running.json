@@ -1,0 +1,18 @@
+{
+  "command": {
+    "id": "c-15",
+    "op": "run.stop",
+    "args": {
+      "alarmId": 65
+    },
+    "issuedAt": 1781762400000,
+    "expiresAt": 1781762490000,
+    "client": "claude"
+  },
+  "result": {
+    "id": "c-15",
+    "status": "refused",
+    "reason": "not_running",
+    "snapshot": null
+  }
+}

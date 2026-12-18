@@ -1,0 +1,51 @@
+{
+  "command": {
+    "id": "c-11",
+    "op": "run.snooze",
+    "args": {
+      "alarmId": 65
+    },
+    "issuedAt": 1781762400000,
+    "expiresAt": 1781762490000,
+    "client": "claude"
+  },
+  "result": {
+    "id": "c-11",
+    "status": "done",
+    "reason": null,
+    "snapshot": {
+      "alarms": [
+        {
+          "id": 65,
+          "name": "Work",
+          "time": "06:30",
+          "days": [
+            1,
+            2,
+            3,
+            4,
+            5
+          ],
+          "enabled": true,
+          "skippedDate": null,
+          "lock": "NONE",
+          "leadMinutes": 30,
+          "light": true,
+          "hasTask": false,
+          "nextRun": {
+            "lightStart": 1781843400000,
+            "alarmTime": 1781845200000
+          }
+        }
+      ],
+      "run": {
+        "alarmId": 65,
+        "phase": "RINGING",
+        "snoozeCount": 0,
+        "snoozeUntil": null,
+        "taskRequired": false
+      },
+      "takenAt": 1781762401500
+    }
+  }
+}
