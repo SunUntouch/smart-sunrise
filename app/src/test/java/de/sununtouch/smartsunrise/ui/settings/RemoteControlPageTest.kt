@@ -75,9 +75,9 @@ class RemoteControlPageTest {
             RemoteLogEntry(2_000, "b", "claude", "command.status", RemoteStatus.DONE, null),
         )
         show(AppSettings(), log, showsLog = true)
-        compose.waitUntil(WAIT_MILLIS) { compose.onAllNodesWithText("Status queried").fetchSemanticsNodes().isNotEmpty() }
-        val status = compose.onNodeWithText("Status queried").fetchSemanticsNode().positionInRoot.y
-        val disabled = compose.onNodeWithText("Alarm switched off").fetchSemanticsNode().positionInRoot.y
+        compose.waitUntil(WAIT_MILLIS) { compose.onAllNodesWithText("Query status").fetchSemanticsNodes().isNotEmpty() }
+        val status = compose.onNodeWithText("Query status").fetchSemanticsNode().positionInRoot.y
+        val disabled = compose.onNodeWithText("Switch alarm off").fetchSemanticsNode().positionInRoot.y
         compose.onNodeWithText("Rejected on the phone").assertExists()
         assertTrue("newest first", status < disabled)
     }
