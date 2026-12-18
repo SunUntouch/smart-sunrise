@@ -18,8 +18,7 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
-import java.time.Instant
-import java.time.ZoneId
+import java.time.ZonedDateTime
 
 /**
  * The notifications of the remote control (smart-sunrise#4) in a channel of their own:
@@ -33,7 +32,7 @@ import java.time.ZoneId
  */
 class RemoteNotifications(
     private val context: Context,
-    private val now: () -> Instant = Instant::now,
+    private val now: () -> ZonedDateTime = ZonedDateTime::now,
 ) {
     private val manager: NotificationManager = context.getSystemService(NotificationManager::class.java)
 
@@ -49,14 +48,14 @@ class RemoteNotifications(
     /** Tells about [change] with the action "Undo", which stays until [RemoteChange.undoUntil]. */
     fun showChange(change: RemoteChange) {
         val textRes = RemoteTexts.changed(change.op) ?: return
-        val remaining = change.undoUntil - now().toEpochMilli()
+        val remaining = change.undoUntil - nowMillis()
         if (remaining <= 0) return
         val alarm = change.before ?: change.after
         val client = RemoteTexts.client(context, change.client)
         val text = if (change.op == RemoteOp.ALARM_SKIP_NEXT) {
-            val zone = ZoneId.systemDefault()
-            val skipped = change.after?.skippedDate ?: now().atZone(zone).toLocalDate()
-            context.getString(textRes, client, RemoteTexts.alarm(context, alarm), RemoteTexts.day(context, skipped, now().atZone(zone).toLocalDate()))
+            val today = now().toLocalDate()
+            val skipped = change.after?.skippedDate ?: today
+            context.getString(textRes, client, RemoteTexts.alarm(context, alarm), RemoteTexts.day(context, skipped, today))
         } else {
             context.getString(textRes, client, RemoteTexts.alarm(context, alarm))
         }
@@ -96,7 +95,7 @@ class RemoteNotifications(
     fun showApproval(approval: PendingApproval, alarm: Alarm?) {
         val command = approval.command
         val textRes = RemoteTexts.waiting(command.op) ?: return
-        val remaining = approval.validUntil - now().toEpochMilli()
+        val remaining = approval.validUntil - nowMillis()
         if (remaining <= 0) {
             manager.cancel(command.id, NotificationIds.REMOTE_APPROVAL)
             return
@@ -140,6 +139,8 @@ class RemoteNotifications(
             }
         }
     }
+
+    private fun nowMillis(): Long = now().toInstant().toEpochMilli()
 
     private fun builder(titleRes: Int, text: String) = NotificationCompat.Builder(context, CHANNEL)
         .setSmallIcon(R.drawable.ic_shield)

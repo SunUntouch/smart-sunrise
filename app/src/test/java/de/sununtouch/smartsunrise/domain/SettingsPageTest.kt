@@ -21,7 +21,7 @@ class SettingsPageTest {
                     SettingsPage.BACKUP,
                     SettingsPage.REMOTE_CONTROL,
                     SettingsPage.SYSTEM,
-                ),,
+                ),
                 listOf(SettingsPage.ABOUT),
             ),
             SettingsPage.GROUPS,
