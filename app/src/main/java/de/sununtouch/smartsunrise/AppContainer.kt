@@ -23,6 +23,8 @@ import de.sununtouch.smartsunrise.remote.RemoteBridgeNotifier
 import de.sununtouch.smartsunrise.remote.RemoteCommandExecutor
 import de.sununtouch.smartsunrise.remote.RemoteStateStore
 import de.sununtouch.smartsunrise.remote.SunriseRemoteRunPort
+import de.sununtouch.smartsunrise.remote.RemoteNotifications
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -68,21 +70,6 @@ class AppContainer(context: Context) {
     /** The way back to the bridge app of the remote control. */
     val remoteBridgeNotifier by lazy { RemoteBridgeNotifier(appContext, { settingsRepository.settings.first() }) }
 
-    /**
-     * The one executor of the remote control, for its provider and the notification that asks for a tap. Its files lie
-     * in regular storage, as the provider is only reachable with the phone unlocked, and no backup includes them.
-     */
-    val remoteCommandExecutor by lazy {
-        RemoteCommandExecutor(
-            controller = alarmController,
-            repository = alarmRepository,
-            runPort = SunriseRemoteRunPort(appContext, alarmRunStore),
-            store = RemoteStateStore(appContext.filesDir),
-            settings = { settingsRepository.settings.first() },
-            onDecided = { remoteBridgeNotifier.notifyConfirmed(it) },
-        )
-    }
-
     val backupManager by lazy {
         BackupManager(
             alarmRepository = alarmRepository,
@@ -117,5 +104,32 @@ class AppContainer(context: Context) {
                 if (isShown) AutoExportNotification.show(appContext) else AutoExportNotification.hide(appContext)
             },
         )
+    }
+
+    /** The notifications of the remote control: changes with "Undo", and commands that wait for a tap. */
+    val remoteNotifications by lazy { RemoteNotifications(appContext) }
+
+    /** Keeps the notifications that ask for a tap in line with the waiting commands, as long as the process lives. */
+    private val remoteScope by lazy { CoroutineScope(SupervisorJob() + Dispatchers.Default) }
+
+    /**
+     * The one executor of the remote control (smart-sunrise#4), for its provider and the notifications. Its state lies
+     * beside the settings in device-protected storage, so that a waiting command or an undo still works before the first
+     * unlock; no backup includes it. Created on first use only: with the remote control off, nothing of it runs.
+     */
+    val remoteCommandExecutor by lazy {
+        RemoteCommandExecutor(
+            controller = alarmController,
+            repository = alarmRepository,
+            runPort = SunriseRemoteRunPort(appContext, alarmRunStore),
+            store = RemoteStateStore(deviceProtectedContext.filesDir),
+            settings = { settingsRepository.settings.first() },
+            onDecided = { remoteBridgeNotifier.notifyConfirmed(it) },
+            onChanged = { change -> remoteNotifications.showChange(change) },
+        ).also { executor ->
+            remoteScope.launch {
+                executor.pendingApprovals.collect { pending -> remoteNotifications.syncApprovals(pending) { alarmRepository.get(it) } }
+            }
+        }
     }
 }

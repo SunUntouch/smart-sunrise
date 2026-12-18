@@ -1,5 +1,6 @@
 package de.sununtouch.smartsunrise.remote
 
+import de.sununtouch.smartsunrise.domain.Alarm
 import java.time.DayOfWeek
 import java.time.LocalTime
 
@@ -266,4 +267,22 @@ data class RemoteSnapshot(
     val alarms: List<SnapshotAlarm>,
     val run: SnapshotRun?,
     val takenAt: Long,
+)
+
+/**
+ * A change by the remote control that went through and can be undone, for the notification that tells about it.
+ *
+ * @property commandId The command, which [RemoteCommandExecutor.undo] takes.
+ * @property client Who sent it, such as `claude`.
+ * @property before The alarm before the change; null for a created alarm.
+ * @property after The alarm after the change; null for a deleted one.
+ * @property undoUntil Until when, in milliseconds since 1970, the change can be undone.
+ */
+data class RemoteChange(
+    val commandId: String,
+    val client: String,
+    val op: RemoteOp,
+    val before: Alarm?,
+    val after: Alarm?,
+    val undoUntil: Long,
 )

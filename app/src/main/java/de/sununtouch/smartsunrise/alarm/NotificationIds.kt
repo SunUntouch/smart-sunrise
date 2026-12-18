@@ -36,6 +36,12 @@ internal object NotificationIds {
     /** A running timer gets its own notification, counting up from here by the ID of the timer. */
     const val TIMER_BASE = 7400
 
+    /** A change by the remote control, with "Undo"; one per command, told apart by the command ID as the tag. */
+    const val REMOTE_CHANGE = 8
+
+    /** A command of the remote control that waits for a tap; one per command, with the command ID as the tag. */
+    const val REMOTE_APPROVAL = 9
+
     /** All IDs that stand for exactly one notification. */
     val fixed = listOf(
         RUN_STATUS,
@@ -48,5 +54,7 @@ internal object NotificationIds {
         TIMER_RINGING,
         TIMER_MISSED,
         TIMER_GROUP_SUMMARY,
+        REMOTE_CHANGE,
+        REMOTE_APPROVAL,
     )
 }

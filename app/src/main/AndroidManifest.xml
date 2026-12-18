@@ -82,6 +82,11 @@
             android:exported="false" />
 
         <receiver
+            android:name=".remote.RemoteActionReceiver"
+            android:directBootAware="true"
+            android:exported="false" />
+
+        <receiver
             android:name=".ui.widget.ClockWidget"
             android:exported="true"
             android:label="@string/clock_widget_label">

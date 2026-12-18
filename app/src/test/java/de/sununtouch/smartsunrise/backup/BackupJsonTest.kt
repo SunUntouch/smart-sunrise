@@ -76,6 +76,8 @@ class BackupJsonTest {
                 "auto_export_failed_since", "auto_export_reported", "auto_export_files",
                 // The remote control stays off after a restore, see BackupKeys.notBackedUp.
                 "remote_group_1", "remote_group_2", "remote_group_3", "remote_group_4", "remote_guard_hours",
+                // The pairing with the bridge belongs to this phone (smart-sunrise#85).
+                "remote_bridge_paired",
             ),
             SettingsRepository.BackupKeys.notBackedUp,
         )
