@@ -74,6 +74,8 @@ class BackupJsonTest {
                 "stopwatch", "timers", "timer_recents", "tutorial_done", "editor_mode_chosen", "vendor_hint_dismissed",
                 "file_logging", "settings_reset", "auto_export_folder", "auto_export_folder_name", "auto_export_last",
                 "auto_export_failed_since", "auto_export_reported", "auto_export_files",
+                // The remote control stays off after a restore, see BackupKeys.notBackedUp.
+                "remote_group_1", "remote_group_2", "remote_group_3", "remote_group_4", "remote_guard_hours",
             ),
             SettingsRepository.BackupKeys.notBackedUp,
         )

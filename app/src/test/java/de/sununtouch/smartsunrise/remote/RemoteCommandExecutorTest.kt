@@ -161,7 +161,7 @@ class RemoteCommandExecutorTest {
         assertEquals("NONE", alarm.lock)
         assertEquals(20, alarm.leadMinutes)
         assertEquals(harness.now.withHour(7).toInstant().toEpochMilli(), alarm.nextRun!!.alarmTime)
-        assertEquals(harness.now.withHour(6).withMinute(40).toInstant().toEpochMilli(), alarm.nextRun!!.lightStart)
+        assertEquals(harness.now.withHour(6).withMinute(40).toInstant().toEpochMilli(), alarm.nextRun.lightStart)
         assertNull(snapshot.run)
     }
 
@@ -423,6 +423,18 @@ class RemoteCommandExecutorTest {
 
         assertFalse(executor.undo("late"))
         assertEquals("Renamed", repository.get(id)!!.name)
+    }
+
+    @Test
+    fun undoLeavesAnAlarmLockedSinceAlone() = runTest {
+        val id = addAlarm()
+        run("alarm.disable", mapOf("alarmId" to id), id = "then-locked")
+        harness.controller.setLock(id, AlarmLock.FULL)
+        val before = harness.fingerprint()
+
+        assertFalse(executor.undo("then-locked"))
+
+        assertEquals(before, harness.fingerprint())
     }
 
     // ---- Log ----

@@ -61,7 +61,15 @@ class RemoteCommandExecutor(
         val parsed = RemoteJson.parseCommand(text)
         val result = when (parsed) {
             is ParsedCommand.Invalid -> refused(parsed.id, RefusalReason.INVALID)
-            is ParsedCommand.Valid -> checkAndRun(parsed.command)
+            is ParsedCommand.Valid -> try {
+                checkAndRun(parsed.command)
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                // Reading the settings or the alarm failed before anything changed.
+                AppLog.e(TAG, "Command ${parsed.command.id} could not be checked", e)
+                RemoteResult(parsed.command.id, RemoteStatus.FAILED)
+            }
         }
         val command = (parsed as? ParsedCommand.Valid)?.command
         log(result, command?.client.orEmpty(), command?.op?.wire.orEmpty())
@@ -187,10 +195,17 @@ class RemoteCommandExecutor(
         val approval = store.pending.firstOrNull { it.command.id == commandId } ?: return@withLock null
         removePending(commandId)
         val command = approval.command
-        val before = command.alarmId?.let { repository.get(it) }
-        val result = when {
-            !settings().isRemoteGroupEnabled(command.op.group) -> refused(command.id, RefusalReason.GROUP_DISABLED)
-            else -> checkAlarm(command, before) ?: run(command, before)
+        val result = try {
+            val before = command.alarmId?.let { repository.get(it) }
+            when {
+                !settings().isRemoteGroupEnabled(command.op.group) -> refused(command.id, RefusalReason.GROUP_DISABLED)
+                else -> checkAlarm(command, before) ?: run(command, before)
+            }
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            AppLog.e(TAG, "Approved command $commandId could not be checked", e)
+            RemoteResult(command.id, RemoteStatus.FAILED)
         }
         log(result, command.client, command.op.wire)
         store.save()
@@ -220,7 +235,8 @@ class RemoteCommandExecutor(
     /**
      * Puts the alarm that the command [commandId] changed back exactly as it was before: the previous state of an
      * alarm that was switched, skipped, changed or deleted, and a created alarm goes away. Possible until the next run
-     * of the alarm, at most 24 hours.
+     * of the alarm, at most 24 hours. An alarm that was locked in the meantime stays as it is, as the previous state
+     * would take the lock away again.
      *
      * @return Whether the change was undone.
      */
@@ -228,6 +244,10 @@ class RemoteCommandExecutor(
         prune()
         val entry = store.undo.firstOrNull { it.commandId == commandId } ?: return@withLock false
         try {
+            if (repository.get(entry.alarmId)?.lock?.let { it != AlarmLock.NONE } == true) {
+                AppLog.i(TAG, "Alarm ${entry.alarmId} was locked since, command $commandId stays")
+                return@withLock false
+            }
             val previous = entry.previous
             if (previous == null) controller.delete(entry.alarmId) else controller.restore(previous)
             store.undo.remove(entry)
