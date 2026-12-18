@@ -42,6 +42,8 @@ import java.util.Locale
  * [store].
  *
  * @param settings Reads the current settings.
+ * @param onChanged Hears of each change that can be undone, for the notification with "Undo". It runs inside the lock
+ * of the executor and must not call back into it; an exception in it is logged and changes nothing.
  * @param now The current time, in the zone of the phone.
  */
 class RemoteCommandExecutor(
@@ -50,6 +52,7 @@ class RemoteCommandExecutor(
     private val runPort: RemoteRunPort,
     private val store: RemoteStateStore,
     private val settings: suspend () -> AppSettings,
+    private val onChanged: suspend (RemoteChange) -> Unit = {},
     private val now: () -> ZonedDateTime = ZonedDateTime::now,
 ) {
     private val lock = Mutex()
@@ -154,7 +157,9 @@ class RemoteCommandExecutor(
             RemoteOp.ALARM_CREATE -> {
                 val id = controller.create(created(command.fields))
                 val alarm = repository.get(id)
-                store.undo += UndoEntry(command.id, id, null, undoLimit(alarm, nowMillis))
+                val entry = UndoEntry(command.id, id, null, undoLimit(alarm, nowMillis))
+                store.undo += entry
+                tell(command, entry, before = null)
                 RemoteStatus.DONE
             }
             RemoteOp.RUN_SNOOZE -> RemoteStatus.DONE.also { runPort.snooze(alarmId) }
@@ -180,7 +185,19 @@ class RemoteCommandExecutor(
         val entry = UndoEntry(command.id, previous.id, previous, undoLimit(previous, now().toInstant().toEpochMilli()))
         action()
         store.undo += entry
+        tell(command, entry, previous)
         return RemoteStatus.DONE
+    }
+
+    /** Hands a change that went through to [onChanged], with the alarm as it is now. Never throws, apart from cancellation. */
+    private suspend fun tell(command: RemoteCommand, entry: UndoEntry, before: Alarm?) {
+        try {
+            onChanged(RemoteChange(command.id, command.client, command.op, before, repository.get(entry.alarmId), entry.validUntil))
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            AppLog.w(TAG, "Could not tell about command ${command.id}", e)
+        }
     }
 
     /** Until the next run of [alarm], at most [UNDO_VALIDITY] from now. */

@@ -7,7 +7,7 @@ import org.junit.Test
 class SettingsPageTest {
 
     @Test
-    fun `the main list has eight entries in three groups in the order of the draft`() {
+    fun `the main list has nine entries in three groups in the order of the draft`() {
         assertEquals(
             listOf(
                 listOf(
@@ -16,7 +16,12 @@ class SettingsPageTest {
                     SettingsPage.NOTIFICATIONS,
                     SettingsPage.EXTERNAL_REQUESTS,
                 ),
-                listOf(SettingsPage.CLOCKS_AND_WIDGETS, SettingsPage.BACKUP, SettingsPage.SYSTEM),
+                listOf(
+                    SettingsPage.CLOCKS_AND_WIDGETS,
+                    SettingsPage.BACKUP,
+                    SettingsPage.REMOTE_CONTROL,
+                    SettingsPage.SYSTEM,
+                ),,
                 listOf(SettingsPage.ABOUT),
             ),
             SettingsPage.GROUPS,

@@ -48,6 +48,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import de.sununtouch.smartsunrise.R
 import de.sununtouch.smartsunrise.backup.AutoExporter
 import de.sununtouch.smartsunrise.backup.BackupTransfer
+import de.sununtouch.smartsunrise.remote.RemoteLogEntry
 import de.sununtouch.smartsunrise.data.SettingsRepository
 import de.sununtouch.smartsunrise.domain.AppSettings
 import de.sununtouch.smartsunrise.domain.SettingsPage
@@ -75,6 +76,8 @@ internal fun interface SettingsChange {
  * Where the settings lead to outside of their own pages.
  *
  * @property onOpenGames The secret of the about page.
+ * @property readRemoteLog Reads the log of the remote control for its page, oldest first. It reads a file, so it runs
+ * off the main thread.
  */
 internal class SettingsNavigation(
     val onOpenTimerSettings: () -> Unit = {},
@@ -82,10 +85,11 @@ internal class SettingsNavigation(
     val onOpenClockWidgetSettings: () -> Unit = {},
     val onOpenGames: () -> Unit = {},
     val onStartTutorial: () -> Unit = {},
+    val readRemoteLog: () -> List<RemoteLogEntry> = { emptyList() },
 )
 
 /**
- * The settings of the whole app (EI1-EI4): a short main list with eight entries in three groups, each opening a page of
+ * The settings of the whole app (EI1-EI4): a short main list with nine entries in three groups, each opening a page of
  * its own. From 600 dp of width on, the main list stays at the start and the page opens beside it. Each change is saved
  * right away.
  *
@@ -104,6 +108,7 @@ fun SettingsScreen(
     onOpenGames: () -> Unit,
     onStartTutorial: () -> Unit,
     onClose: () -> Unit,
+    readRemoteLog: () -> List<RemoteLogEntry> = { emptyList() },
     initialPage: SettingsPage? = null,
 ) {
     val settings by repository.settings.collectAsStateWithLifecycle(initialValue = AppSettings())
@@ -123,6 +128,7 @@ fun SettingsScreen(
             onOpenClockWidgetSettings = onOpenClockWidgetSettings,
             onOpenGames = onOpenGames,
             onStartTutorial = onStartTutorial,
+            readRemoteLog = readRemoteLog,
         ),
         onClose = onClose,
         backup = BackupActions(
@@ -303,7 +309,7 @@ private val MIN_LIST_WIDTH = 280.dp
 private const val MAX_LIST_GROWTH = 1.3f
 
 /**
- * The eight entries in their three groups, each with its symbol and a summary of what it holds (EI1).
+ * The nine entries in their three groups, each with its symbol and a summary of what it holds (EI1).
  *
  * @param selected The page shown beside the list, marked in the list; null on a phone, where nothing is chosen.
  */
@@ -353,6 +359,7 @@ internal val SettingsPage.titleRes: Int
         SettingsPage.EXTERNAL_REQUESTS -> R.string.settings_external_title
         SettingsPage.CLOCKS_AND_WIDGETS -> R.string.settings_clocks_widgets
         SettingsPage.BACKUP -> R.string.backup_title
+        SettingsPage.REMOTE_CONTROL -> R.string.remote_title
         SettingsPage.SYSTEM -> R.string.settings_system
         SettingsPage.ABOUT -> R.string.about_title
     }
@@ -371,6 +378,7 @@ private val SettingsPage.summaryRes: Int
         SettingsPage.EXTERNAL_REQUESTS -> R.string.settings_external_summary
         SettingsPage.CLOCKS_AND_WIDGETS -> R.string.settings_clocks_widgets_summary
         SettingsPage.BACKUP -> R.string.backup_summary
+        SettingsPage.REMOTE_CONTROL -> R.string.remote_summary
         SettingsPage.SYSTEM -> R.string.settings_system_summary
         SettingsPage.ABOUT -> R.string.about_summary
     }
@@ -384,6 +392,7 @@ private val SettingsPage.iconRes: Int
         SettingsPage.EXTERNAL_REQUESTS -> R.drawable.ic_apps
         SettingsPage.CLOCKS_AND_WIDGETS -> R.drawable.ic_widgets
         SettingsPage.BACKUP -> R.drawable.ic_backup
+        SettingsPage.REMOTE_CONTROL -> R.drawable.ic_shield
         SettingsPage.SYSTEM -> R.drawable.ic_log
         SettingsPage.ABOUT -> R.drawable.ic_info
     }

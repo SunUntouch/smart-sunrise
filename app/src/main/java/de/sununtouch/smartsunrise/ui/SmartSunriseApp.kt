@@ -488,6 +488,7 @@ private fun AppNavHost(
                 onStartTutorial = onStartTutorial,
                 onOpenClockWidgetSettings = { navController.navigate(ROUTE_CLOCK_WIDGET_SETTINGS) },
                 onClose = { navController.popBackStack() },
+                readRemoteLog = { container.remoteCommandExecutor.log() },
                 initialPage = SettingsPage.fromKey(entry.arguments?.getString(ARG_SETTINGS_PAGE)),
             )
         }

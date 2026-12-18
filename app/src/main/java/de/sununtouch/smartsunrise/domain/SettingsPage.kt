@@ -14,6 +14,7 @@ enum class SettingsPage(val key: String) {
     EXTERNAL_REQUESTS("external"),
     CLOCKS_AND_WIDGETS("clocks"),
     BACKUP("backup"),
+    REMOTE_CONTROL("remote"),
     SYSTEM("system"),
     ABOUT("about"),
     ;
@@ -22,7 +23,7 @@ enum class SettingsPage(val key: String) {
         /** The groups of the main list, as in the draft: settings, then clocks, the backup and the system, then the app itself. */
         val GROUPS: List<List<SettingsPage>> = listOf(
             listOf(APPEARANCE, ALARM, NOTIFICATIONS, EXTERNAL_REQUESTS),
-            listOf(CLOCKS_AND_WIDGETS, BACKUP, SYSTEM),
+            listOf(CLOCKS_AND_WIDGETS, BACKUP, REMOTE_CONTROL, SYSTEM),
             listOf(ABOUT),
         )
 

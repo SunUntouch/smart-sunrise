@@ -19,6 +19,12 @@ import de.sununtouch.smartsunrise.data.SettingsRepository
 import de.sununtouch.smartsunrise.data.settingsCorruptionHandler
 import de.sununtouch.smartsunrise.data.TemplateDatabase
 import de.sununtouch.smartsunrise.data.TemplateRepository
+import de.sununtouch.smartsunrise.remote.RemoteCommandExecutor
+import de.sununtouch.smartsunrise.remote.RemoteNotifications
+import de.sununtouch.smartsunrise.remote.RemoteStateStore
+import de.sununtouch.smartsunrise.remote.SunriseRemoteRunPort
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -94,5 +100,31 @@ class AppContainer(context: Context) {
                 if (isShown) AutoExportNotification.show(appContext) else AutoExportNotification.hide(appContext)
             },
         )
+    }
+
+    /** The notifications of the remote control: changes with "Undo", and commands that wait for a tap. */
+    val remoteNotifications by lazy { RemoteNotifications(appContext) }
+
+    /** Keeps the notifications that ask for a tap in line with the waiting commands, as long as the process lives. */
+    private val remoteScope by lazy { CoroutineScope(SupervisorJob() + Dispatchers.Default) }
+
+    /**
+     * The one executor of the remote control (smart-sunrise#4). Its state lies beside the settings in device-protected
+     * storage, so that a waiting command or an undo still works before the first unlock. Created on first use only: with
+     * the remote control off, nothing of it runs.
+     */
+    val remoteCommandExecutor by lazy {
+        RemoteCommandExecutor(
+            controller = alarmController,
+            repository = alarmRepository,
+            runPort = SunriseRemoteRunPort(appContext, alarmRunStore),
+            store = RemoteStateStore(deviceProtectedContext.filesDir),
+            settings = { settingsRepository.settings.first() },
+            onChanged = { change -> remoteNotifications.showChange(change) },
+        ).also { executor ->
+            remoteScope.launch {
+                executor.pendingApprovals.collect { pending -> remoteNotifications.syncApprovals(pending) { alarmRepository.get(it) } }
+            }
+        }
     }
 }

@@ -150,6 +150,7 @@ class SettingsRepository(private val dataStore: DataStore<Preferences>) {
             remoteGroup3Enabled = preferences[REMOTE_GROUP_3] ?: false,
             remoteGroup4Enabled = preferences[REMOTE_GROUP_4] ?: false,
             remoteGuardHours = GuardWindow.sanitize(preferences[REMOTE_GUARD_HOURS] ?: GuardWindow.DEFAULT_HOURS),
+            remoteBridgePaired = preferences[REMOTE_BRIDGE_PAIRED] ?: false,
         )
     }
 
@@ -666,6 +667,7 @@ class SettingsRepository(private val dataStore: DataStore<Preferences>) {
             REMOTE_GROUP_3,
             REMOTE_GROUP_4,
             REMOTE_GUARD_HOURS,
+            REMOTE_BRIDGE_PAIRED,
         ).mapTo(mutableSetOf()) { it.name }
 
         @JvmName("booleanEntry")
@@ -758,6 +760,9 @@ class SettingsRepository(private val dataStore: DataStore<Preferences>) {
         val REMOTE_GROUP_3 = booleanPreferencesKey("remote_group_3")
         val REMOTE_GROUP_4 = booleanPreferencesKey("remote_group_4")
         val REMOTE_GUARD_HOURS = intPreferencesKey("remote_guard_hours")
+
+        /** Written by the pairing with the bridge (smart-sunrise#4, C/D1); until then only read, see [AppSettings]. */
+        val REMOTE_BRIDGE_PAIRED = booleanPreferencesKey("remote_bridge_paired")
 
         /** Cannot be part of an address, unlike the comma. */
         const val FILE_SEPARATOR = "\n"

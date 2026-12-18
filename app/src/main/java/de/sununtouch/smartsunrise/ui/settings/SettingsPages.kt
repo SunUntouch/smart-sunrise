@@ -96,6 +96,7 @@ internal fun SettingsPageContent(
             SettingsPage.EXTERNAL_REQUESTS -> ExternalRequestsPage(settings.externalRequests, save)
             SettingsPage.CLOCKS_AND_WIDGETS -> ClocksAndWidgetsPage(navigation)
             SettingsPage.BACKUP -> BackupPage(backup, backupPickers, settings.autoExport)
+            SettingsPage.REMOTE_CONTROL -> RemoteControlPage(settings, save, navigation.readRemoteLog)
             SettingsPage.SYSTEM -> SystemPage(settings, save, navigation, onExportLog)
             SettingsPage.ABOUT -> Unit
         }
