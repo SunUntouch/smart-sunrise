@@ -1,0 +1,216 @@
+"""Command lifecycle, waiting commands, rate limit and delete codes (clock injected)."""
+
+import unittest
+
+from sunrise_mcp.commands import WAITING_LIMIT_MS, QueueError
+from sunrise_mcp.tools import ToolError
+from tests.helpers import SNAPSHOT, make_service, result
+
+
+class LifecycleTest(unittest.TestCase):
+    def setUp(self):
+        self.service, self.clock, self.ids = make_service()
+        self.queue = self.service.queue
+
+    def test_pending_delivered_done(self):
+        record = self.queue.enqueue("alarm.enable", {"alarmId": 65}, "claude")
+        self.assertEqual(record.status, "pending")
+        self.clock.advance(1000)
+        cmd = self.queue.next_for_bridge()
+        self.assertEqual(cmd["id"], record.id)
+        self.assertEqual(cmd["expiresAt"] - cmd["issuedAt"], 90_000)
+        self.assertEqual(record.status, "delivered")
+        self.assertIsNone(self.queue.next_for_bridge())
+        self.queue.accept_result(result(record.id, snapshot=SNAPSHOT))
+        self.assertEqual(record.status, "done")
+        self.assertEqual([s for _, s, _ in record.history], ["pending", "delivered", "done"])
+        self.assertEqual(self.queue.snapshot, SNAPSHOT)
+        with self.assertRaises(QueueError):
+            self.queue.accept_result(result(record.id))
+
+    def test_refused_keeps_reason(self):
+        record = self.queue.enqueue("run.stop", {"alarmId": 65}, "claude")
+        self.queue.next_for_bridge()
+        self.queue.accept_result(result(record.id, "refused", "not_running"))
+        self.assertEqual((record.status, record.reason), ("refused", "not_running"))
+        self.assertIn("nichts geändert", self.service.status_line(record))
+
+    def test_not_reached_when_bridge_never_polled(self):
+        record = self.queue.enqueue("alarm.disable", {"alarmId": 65}, "claude")
+        self.clock.advance(89_999)
+        self.assertEqual(self.queue.get(record.id).status, "pending")
+        self.clock.advance(1)
+        self.assertEqual(self.queue.get(record.id).status, "not_reached")
+        self.assertIn("am Handy hat sich nichts geändert", self.service.status_line(record))
+        self.assertIsNone(self.queue.next_for_bridge(), "an expired command is never handed out")
+
+    def test_expired_when_bridge_polled_but_did_not_fetch_it(self):
+        first = self.queue.enqueue("alarm.disable", {"alarmId": 65}, "claude")
+        second = self.queue.enqueue("alarm.enable", {"alarmId": 66}, "claude")
+        self.clock.advance(1000)
+        self.queue.next_for_bridge()  # fetches only the first one
+        self.clock.advance(90_000)
+        self.assertEqual(self.queue.get(second.id).status, "expired")
+        self.assertEqual(self.queue.get(first.id).status, "delivered")
+        self.assertIn("am Handy hat sich nichts geändert", self.service.status_line(second))
+
+    def test_delivered_without_result_is_reported_as_unknown(self):
+        record = self.queue.enqueue("alarm.disable", {"alarmId": 65}, "claude")
+        self.queue.next_for_bridge()
+        self.clock.advance(200_000)
+        self.assertEqual(self.queue.get(record.id).status, "delivered")
+        self.assertIn("Ausgang unbekannt", self.service.status_line(record))
+
+    def test_unknown_result_id(self):
+        with self.assertRaises(QueueError):
+            self.queue.accept_result(result("nope"))
+
+
+class WaitingTest(unittest.TestCase):
+    def setUp(self):
+        self.service, self.clock, self.ids = make_service()
+        self.queue = self.service.queue
+        self.record = self.queue.enqueue("alarm.disable", {"alarmId": 65}, "claude")
+        self.queue.next_for_bridge()
+        self.queue.accept_result(result(self.record.id, "waiting_for_phone", snapshot=SNAPSHOT))
+
+    def test_second_result_finishes_a_waiting_command(self):
+        self.queue.accept_result(result(self.record.id, "waiting_for_phone"))
+        self.assertEqual(self.record.status, "waiting_for_phone")
+        self.clock.advance(60_000)
+        self.queue.accept_result(result(self.record.id, "refused", "rejected"))
+        self.assertEqual((self.record.status, self.record.reason), ("refused", "rejected"))
+        self.assertIn("am Handy abgelehnt, nichts geändert", self.service.status_line(self.record))
+        with self.assertRaises(QueueError):
+            self.queue.accept_result(result(self.record.id, "done"))
+
+    def test_befehl_status_asks_the_phone_and_takes_the_outcome(self):
+        text = self.service.call("claude", "befehl_status", {"id": self.record.id})
+        self.assertIn("waiting_for_phone", text)
+        self.assertIn("Nachfrage beim Handy gestellt", text)
+        question = self.queue.open_status_question(self.record.id)
+        self.assertEqual(question.op, "command.status")
+        # Asking again does not queue a second question.
+        self.service.call("claude", "befehl_status", {"id": self.record.id})
+        self.assertEqual(len([r for r in self.queue.records_since(0) if r.op == "command.status"]), 1)
+        self.queue.next_for_bridge()
+        outcome = {"commandId": self.record.id, "status": "refused", "reason": "approval_timeout",
+                   "at": self.clock.now}
+        self.queue.accept_result(result(question.id, snapshot=SNAPSHOT, outcome=outcome))
+        self.assertEqual((self.record.status, self.record.reason), ("refused", "approval_timeout"))
+        text = self.service.call("claude", "befehl_status", {"id": self.record.id})
+        self.assertIn("niemand hat am Handy getippt, nichts geändert", text)
+        self.assertIn("waiting_for_phone", text, "the history shows the waiting step")
+
+    def test_waiting_outcome_does_not_overwrite(self):
+        question = self.queue.enqueue("command.status", {"commandId": self.record.id}, "claude")
+        self.queue.next_for_bridge()
+        outcome = {"commandId": self.record.id, "status": "waiting_for_phone", "reason": None, "at": self.clock.now}
+        self.queue.accept_result(result(question.id, outcome=outcome))
+        self.assertEqual(self.record.status, "waiting_for_phone")
+
+    def test_waiting_without_news_stays_and_is_never_retried(self):
+        self.clock.advance(WAITING_LIMIT_MS + 1)
+        text = self.service.call("claude", "befehl_status", {"id": self.record.id})
+        self.assertIn("wartet, Ausgang unbekannt", text)
+        self.assertNotIn("Nachfrage", text)
+        self.assertEqual(self.record.status, "waiting_for_phone")
+        self.assertIsNone(self.queue.next_for_bridge())
+
+
+class RateLimitTest(unittest.TestCase):
+    def test_twenty_changing_commands_per_hour(self):
+        service, clock, _ = make_service()
+        queue = service.queue
+        for _ in range(20):
+            self.assertEqual(queue.enqueue("alarm.enable", {"alarmId": 65}, "claude").status, "pending")
+            clock.advance(1000)
+        refused = queue.enqueue("alarm.enable", {"alarmId": 65}, "claude")
+        self.assertEqual((refused.status, refused.reason), ("refused", "rate_limited"))
+        self.assertIn("rate_limited", service.call("claude", "wecker_ausschalten", {"id": 65}))
+        # Reading does not count.
+        self.assertEqual(queue.enqueue("state.snapshot", {}, "claude").status, "pending")
+        # The refused command is never handed out.
+        handed = []
+        while (cmd := queue.next_for_bridge()) is not None:
+            handed.append(cmd["id"])
+        self.assertNotIn(refused.id, handed)
+        # The window slides.
+        clock.advance(3_600_000 - 20_000)
+        self.assertEqual(queue.enqueue("alarm.enable", {"alarmId": 65}, "claude").status, "pending")
+
+
+class DeleteCodeTest(unittest.TestCase):
+    def setUp(self):
+        self.service, self.clock, _ = make_service()
+        self.queue = self.service.queue
+        self.queue.put_snapshot(SNAPSHOT)
+
+    def _code(self):
+        text = self.service.call("claude", "wecker_loeschen_vorschau", {"id": 65})
+        self.assertIn("Work", text)
+        self.assertEqual(self.queue.records_since(0), [], "the preview deletes nothing")
+        return text.split("Bestätigungscode: ")[1][:6]
+
+    def test_code_works_once(self):
+        code = self._code()
+        text = self.service.call("claude", "wecker_loeschen_bestaetigen", {"code": code})
+        self.assertIn("alarm.delete", text)
+        deletes = [r for r in self.queue.records_since(0) if r.op == "alarm.delete"]
+        self.assertEqual([r.command["args"] for r in deletes], [{"alarmId": 65}])
+        with self.assertRaises(ToolError):
+            self.service.call("claude", "wecker_loeschen_bestaetigen", {"code": code})
+        self.assertEqual(len([r for r in self.queue.records_since(0) if r.op == "alarm.delete"]), 1)
+
+    def test_code_expires_after_two_minutes(self):
+        code = self._code()
+        self.clock.advance(120_000)
+        with self.assertRaisesRegex(ToolError, "abgelaufen"):
+            self.service.call("claude", "wecker_loeschen_bestaetigen", {"code": code})
+        self.assertEqual(self.queue.records_since(0), [])
+        with self.assertRaises(ToolError):
+            self.service.call("claude", "wecker_loeschen_bestaetigen", {"code": code})
+
+    def test_code_still_valid_just_before_expiry(self):
+        code = self._code()
+        self.clock.advance(119_999)
+        self.service.call("claude", "wecker_loeschen_bestaetigen", {"code": code})
+        self.assertEqual(len(self.queue.records_since(0)), 1)
+
+    def test_unknown_code(self):
+        with self.assertRaises(ToolError):
+            self.service.call("claude", "wecker_loeschen_bestaetigen", {"code": "000000"})
+
+
+class ReadToolsTest(unittest.TestCase):
+    def test_cache_answers_with_stand(self):
+        service, _, _ = make_service()
+        self.assertIn("Noch kein Stand", service.call("zhun", "wecker_liste", {}))
+        service.queue.put_snapshot(SNAPSHOT)
+        self.assertIn("Stand: ", service.call("zhun", "wecker_liste", {}))
+        text = service.call("zhun", "naechster_wecker", {})
+        self.assertIn("Weckzeit", text)
+        self.assertIn("Lichtstart", text)
+        self.assertIn("kein Wecker", service.call("zhun", "laufstatus", {}))
+        self.assertEqual(service.queue.records_since(0), [], "cache answers queue nothing")
+
+    def test_frisch_queues_a_snapshot_command(self):
+        service, _, _ = make_service()
+        text = service.call("zhun", "wecker_liste", {"frisch": True})
+        self.assertIn("state.snapshot", text)
+        self.assertEqual([r.op for r in service.queue.records_since(0)], ["state.snapshot"])
+
+    def test_older_snapshot_does_not_replace_newer(self):
+        service, _, _ = make_service()
+        service.queue.put_snapshot(SNAPSHOT)
+        service.queue.put_snapshot({**SNAPSHOT, "alarms": [], "takenAt": SNAPSHOT["takenAt"] - 1})
+        self.assertEqual(service.queue.snapshot, SNAPSHOT)
+
+    def test_protokoll(self):
+        service, _, _ = make_service()
+        service.queue.enqueue("alarm.enable", {"alarmId": 65}, "claude")
+        self.assertIn("claude alarm.enable", service.call("zhun", "protokoll", {"stunden": 1}))
+
+
+if __name__ == "__main__":
+    unittest.main()

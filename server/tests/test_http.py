@@ -1,0 +1,234 @@
+"""HTTP level: groups per client token, the bridge endpoints, the Home Assistant poke, pairing and token-free logs."""
+
+import contextlib
+import io
+import json
+import logging
+import os
+import tempfile
+import threading
+import unittest
+import urllib.error
+import urllib.request
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from unittest import mock
+
+from sunrise_mcp import __main__ as cli
+from sunrise_mcp import auth
+from sunrise_mcp.notify import BRIDGE_PACKAGE, POLL_ACTION, HaPoker
+from sunrise_mcp.web import AppConfig, make_server
+from tests.helpers import SNAPSHOT, make_service, result
+
+CLAUDE_TOKEN = "claude-token-0123456789abcdef"
+ZHUN_TOKEN = "zhun-token-0123456789abcdef"
+HA_TOKEN = "ha-long-lived-token-0123456789"
+
+_NO_PROXY = urllib.request.build_opener(urllib.request.ProxyHandler({}))
+
+
+def _request(url, method="GET", body=None, token=None, headers=None):
+    data = None if body is None else (body if isinstance(body, bytes) else json.dumps(body).encode())
+    req = urllib.request.Request(url, data=data, method=method, headers=headers or {})
+    if data is not None:
+        req.add_header("Content-Type", "application/json")
+    if token:
+        req.add_header("Authorization", f"Bearer {token}")
+    try:
+        with _NO_PROXY.open(req, timeout=5) as resp:
+            raw = resp.read()
+            return resp.status, json.loads(raw) if raw else None
+    except urllib.error.HTTPError as exc:
+        raw = exc.read()
+        return exc.code, json.loads(raw) if raw else None
+
+
+class _FakeHa(BaseHTTPRequestHandler):
+    """Records what the poke sends; answers with ``server.answer``."""
+
+    def do_POST(self):  # noqa: N802
+        length = int(self.headers["Content-Length"])
+        self.server.calls.append((self.path, self.headers.get("Authorization"), json.loads(self.rfile.read(length))))
+        self.send_response(self.server.answer)
+        self.send_header("Content-Length", "2")
+        self.end_headers()
+        self.wfile.write(b"[]")
+
+    def log_message(self, *args):
+        pass
+
+
+def _serve(server):
+    thread = threading.Thread(target=server.serve_forever, kwargs={"poll_interval": 0.05}, daemon=True)
+    thread.start()
+    return thread
+
+
+class ServerTestCase(unittest.TestCase):
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(self.tmp.cleanup)
+        tokens = os.path.join(self.tmp.name, "clients.json")
+        with open(tokens, "w", encoding="utf-8") as fh:
+            json.dump({"claude": CLAUDE_TOKEN, "zhun": ZHUN_TOKEN}, fh)
+        self.device_path = os.path.join(self.tmp.name, "device")
+        self.device_token = auth.pair_device(self.device_path)
+        self.ha = ThreadingHTTPServer(("127.0.0.1", 0), _FakeHa)
+        self.ha.calls, self.ha.answer = [], 200
+        _serve(self.ha)
+        self.addCleanup(self.ha.server_close)
+        self.addCleanup(self.ha.shutdown)
+        poker = HaPoker(f"http://127.0.0.1:{self.ha.server_address[1]}", HA_TOKEN, "pixel")
+        self.service, self.clock, self.ids = make_service(poker=poker)
+        self.server = make_server(self.service, AppConfig(tokens, self.device_path), port=0)
+        _serve(self.server)
+        self.addCleanup(self.server.server_close)
+        self.addCleanup(self.server.shutdown)
+        self.base = f"http://127.0.0.1:{self.server.server_address[1]}"
+
+    def rpc(self, token, method, params=None, rpc_id=1):
+        msg = {"jsonrpc": "2.0", "id": rpc_id, "method": method}
+        if params is not None:
+            msg["params"] = params
+        return _request(self.base + "/mcp", "POST", msg, token)
+
+    def call_tool(self, token, name, arguments):
+        status, body = self.rpc(token, "tools/call", {"name": name, "arguments": arguments})
+        self.assertEqual(status, 200)
+        return body["result"]
+
+
+class McpTest(ServerTestCase):
+    def test_initialize(self):
+        status, body = self.rpc(CLAUDE_TOKEN, "initialize", {"protocolVersion": "2025-06-18", "capabilities": {},
+                                                             "clientInfo": {"name": "t", "version": "1"}})
+        self.assertEqual(status, 200)
+        self.assertEqual(body["result"]["protocolVersion"], "2025-06-18")
+        self.assertIn("tools", body["result"]["capabilities"])
+        status, _ = _request(self.base + "/mcp", "POST", {"jsonrpc": "2.0", "method": "notifications/initialized"},
+                             CLAUDE_TOKEN)
+        self.assertEqual(status, 202)
+
+    def test_without_or_with_wrong_token(self):
+        self.assertEqual(self.rpc(None, "tools/list")[0], 401)
+        self.assertEqual(self.rpc("wrong-token-0123456789", "tools/list")[0], 401)
+        self.assertEqual(self.rpc(self.device_token, "tools/list")[0], 401)
+
+    def test_foreign_origin_refused(self):
+        status, _ = _request(self.base + "/mcp", "POST", {"jsonrpc": "2.0", "id": 1, "method": "ping"},
+                             CLAUDE_TOKEN, {"Origin": "http://evil.example"})
+        self.assertEqual(status, 403)
+
+    def test_groups_per_token(self):
+        _, body = self.rpc(CLAUDE_TOKEN, "tools/list")
+        claude_tools = {t["name"] for t in body["result"]["tools"]}
+        self.assertEqual(len(claude_tools), 16)
+        _, body = self.rpc(ZHUN_TOKEN, "tools/list")
+        zhun_tools = {t["name"] for t in body["result"]["tools"]}
+        self.assertEqual(zhun_tools, {"wecker_liste", "naechster_wecker", "laufstatus", "befehl_status", "protokoll"})
+        for tool, args in [("wecker_ausschalten", {"id": 65}), ("wecker_anlegen", {"uhrzeit": "06:30"}),
+                           ("wecker_loeschen_vorschau", {"id": 65}), ("stoppen", {"id": 65})]:
+            with self.subTest(tool=tool):
+                res = self.call_tool(ZHUN_TOKEN, tool, args)
+                self.assertTrue(res["isError"])
+                self.assertIn("nicht freigegeben", res["content"][0]["text"])
+        self.assertEqual(self.service.queue.records_since(0), [], "zhun's write attempts queued nothing")
+        self.assertEqual(self.ha.calls, [], "and poked nobody")
+
+    def test_descriptions_name_the_guardrails(self):
+        _, body = self.rpc(CLAUDE_TOKEN, "tools/list")
+        for tool in body["result"]["tools"]:
+            if tool["name"] in ("wecker_ausschalten", "wecker_aendern", "wecker_loeschen_bestaetigen", "stoppen"):
+                self.assertIn("Schutzfenster", tool["description"])
+                self.assertIn("rückgängig", tool["description"])
+                self.assertIn("nichts geändert", tool["description"])
+
+
+class BridgeTest(ServerTestCase):
+    def test_bridge_needs_device_token(self):
+        self.assertEqual(_request(self.base + "/bridge/next")[0], 401)
+        self.assertEqual(_request(self.base + "/bridge/next", token=CLAUDE_TOKEN)[0], 401)
+        self.assertEqual(_request(self.base + "/bridge/snapshot", "POST", SNAPSHOT, ZHUN_TOKEN)[0], 401)
+
+    def test_full_round_trip_with_poke(self):
+        self.assertEqual(_request(self.base + "/bridge/next", token=self.device_token)[0], 204)
+        res = self.call_tool(CLAUDE_TOKEN, "wecker_ausschalten", {"id": 65})
+        self.assertFalse(res["isError"])
+        self.assertEqual(len(self.ha.calls), 1)
+        path, authorization, payload = self.ha.calls[0]
+        self.assertEqual(path, "/api/services/notify/mobile_app_pixel")
+        self.assertEqual(authorization, f"Bearer {HA_TOKEN}")
+        self.assertEqual(payload["message"], "command_broadcast_intent")
+        self.assertEqual(payload["data"]["intent_package_name"], BRIDGE_PACKAGE)
+        self.assertEqual(payload["data"]["intent_action"], POLL_ACTION)
+        self.assertEqual(payload["data"]["priority"], "high")
+        self.assertNotIn("alarm", json.dumps(payload), "the poke carries no command")
+
+        status, cmd = _request(self.base + "/bridge/next", token=self.device_token)
+        self.assertEqual((status, cmd["op"], cmd["args"]), (200, "alarm.disable", {"alarmId": 65}))
+        status, _ = _request(self.base + "/bridge/result", "POST", result(cmd["id"], snapshot=SNAPSHOT),
+                             self.device_token)
+        self.assertEqual(status, 204)
+        text = self.call_tool(ZHUN_TOKEN, "befehl_status", {"id": cmd["id"]})["content"][0]["text"]
+        self.assertIn("done", text)
+        self.assertEqual(_request(self.base + "/bridge/result", "POST", result(cmd["id"]), self.device_token)[0], 409)
+        self.assertEqual(_request(self.base + "/bridge/result", "POST", result("x"), self.device_token)[0], 404)
+        self.assertEqual(_request(self.base + "/bridge/result", "POST", {"id": cmd["id"]}, self.device_token)[0], 400)
+        self.assertEqual(_request(self.base + "/bridge/result", "POST", b"{", self.device_token)[0], 400)
+
+    def test_snapshot_endpoint_fills_cache(self):
+        self.assertEqual(_request(self.base + "/bridge/snapshot", "POST", SNAPSHOT, self.device_token)[0], 204)
+        text = self.call_tool(ZHUN_TOKEN, "wecker_liste", {})["content"][0]["text"]
+        self.assertIn("Stand: ", text)
+        self.assertIn("Work", text)
+        self.assertEqual(_request(self.base + "/bridge/snapshot", "POST", {"alarms": 1}, self.device_token)[0], 400)
+
+    def test_pairing_again_invalidates_the_old_token(self):
+        old = self.device_token
+        new = auth.pair_device(self.device_path)
+        self.assertEqual(_request(self.base + "/bridge/next", token=old)[0], 401)
+        self.assertEqual(_request(self.base + "/bridge/next", token=new)[0], 204)
+        with open(self.device_path, encoding="utf-8") as fh:
+            self.assertNotIn(new, fh.read(), "only a hash is stored")
+
+
+class PokeTest(ServerTestCase):
+    def test_failed_poke_returns_false_and_changes_nothing(self):
+        self.ha.answer = 500
+        poker = HaPoker(f"http://127.0.0.1:{self.ha.server_address[1]}", HA_TOKEN, "pixel")
+        with self.assertLogs("sunrise_mcp", logging.WARNING) as logs:
+            self.assertFalse(poker.poke())
+        self.assertNotIn(HA_TOKEN, "\n".join(logs.output))
+        unreachable = HaPoker("http://127.0.0.1:9", HA_TOKEN, "pixel", timeout_s=1)
+        with self.assertLogs("sunrise_mcp", logging.WARNING):
+            self.assertFalse(unreachable.poke())
+
+
+class TokenLogTest(ServerTestCase):
+    def test_tokens_never_reach_the_log(self):
+        with self.assertLogs("sunrise_mcp", logging.DEBUG) as logs:
+            self.rpc(CLAUDE_TOKEN, "tools/list")
+            self.rpc("wrong-token-0123456789", "tools/list")
+            self.call_tool(CLAUDE_TOKEN, "wecker_einschalten", {"id": 65})
+            _, cmd = _request(self.base + "/bridge/next", token=self.device_token)
+            _request(self.base + "/bridge/result", "POST", result(cmd["id"]), self.device_token)
+            _request(self.base + "/bridge/next", token="wrong-device-token")
+            self.ha.answer = 401
+            self.call_tool(CLAUDE_TOKEN, "wecker_ausschalten", {"id": 65})
+            env = {"SUNRISE_MCP_DEVICE_TOKEN": self.device_path, "SUNRISE_MCP_PUBLIC_URL": "https://example.test/x"}
+            out = io.StringIO()
+            with mock.patch.dict(os.environ, env), contextlib.redirect_stdout(out), \
+                    mock.patch.object(cli.logging, "basicConfig"):
+                self.assertEqual(cli.main(["pair"]), 0)
+        link = out.getvalue().strip()
+        self.assertTrue(link.startswith("smartsunrise-bridge://pair?u=https%3A%2F%2Fexample.test%2Fx&t="))
+        new_token = link.split("&t=")[1]
+        text = "\n".join(logs.output)
+        self.assertIn("GET /bridge/next", text, "requests are logged")
+        for secret in (CLAUDE_TOKEN, ZHUN_TOKEN, HA_TOKEN, self.device_token, new_token, "wrong-token-0123456789",
+                       "wrong-device-token"):
+            self.assertNotIn(secret, text)
+        self.assertEqual(_request(self.base + "/bridge/next", token=new_token)[0], 200, "the new token works")
+
+
+if __name__ == "__main__":
+    unittest.main()

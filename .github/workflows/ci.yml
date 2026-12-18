@@ -24,3 +24,10 @@ jobs:
 
       - name: Build, lint and test
         run: ./gradlew assembleDebug lintDebug testDebugUnitTest
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+
+      - name: Test the MCP server
+        run: python3 -m unittest discover -s server -t server
