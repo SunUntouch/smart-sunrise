@@ -111,6 +111,18 @@ class AlarmController(
         storeAndPlan(alarm.copy(skippedDate = null))
     }
 
+    /**
+     * Puts [alarm] back exactly as it was, also one that was deleted, which comes back under its own ID. For undoing a
+     * change of the remote control. Only the planned run is worked out again, from now.
+     */
+    suspend fun restore(alarm: Alarm) {
+        AppLog.i(TAG, "Alarm ${alarm.id} restored")
+        val wake = if (alarm.enabled) nextWake(alarm, now()) else null
+        val restored = alarm.copy(plannedWakeAt = wake?.wakeAt)
+        if (repository.get(alarm.id) == null) repository.restore(restored) else repository.update(restored)
+        if (wake != null) scheduler.schedule(ScheduledRun(alarm.id, wake)) else scheduler.cancel(alarm.id)
+    }
+
     /** Stores the changed [alarm] and replans it. */
     suspend fun update(alarm: Alarm) {
         AppLog.i(TAG, "Alarm ${alarm.id} changed: ${alarm.time}, days ${alarm.repeatDays.size}, ${if (alarm.enabled) "on" else "off"}")

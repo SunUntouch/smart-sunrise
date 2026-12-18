@@ -83,6 +83,13 @@ enum class EffectColorMode { THEME, CUSTOM, RAINBOW }
  * @property brightnessSteps Number of steps the sunrise brightness increases in.
  * @property undoSeconds How long the offer to undo a deletion stays visible.
  * @property autoExport The daily backup into a folder, which is off by default.
+ * @property remoteGroup1Enabled Whether the remote control may read the state of the alarms. Off by default, like the
+ *   other groups of the remote control (smart-sunrise#4).
+ * @property remoteGroup2Enabled Whether it may switch alarms on and off and skip runs.
+ * @property remoteGroup3Enabled Whether it may create, change and delete alarms.
+ * @property remoteGroup4Enabled Whether it may snooze and stop the alarm that runs.
+ * @property remoteGuardHours How many hours before a run a weakening remote change needs a tap on the phone: 0 for
+ *   never, or 2 to 24, see [GuardWindow].
  */
 data class AppSettings(
     val themeMode: ThemeMode = ThemeMode.SYSTEM,
@@ -135,9 +142,23 @@ data class AppSettings(
     val clockWidgetNote: String = "",
     val settingsReset: Boolean = false,
     val autoExport: AutoExport = AutoExport(),
+    val remoteGroup1Enabled: Boolean = false,
+    val remoteGroup2Enabled: Boolean = false,
+    val remoteGroup3Enabled: Boolean = false,
+    val remoteGroup4Enabled: Boolean = false,
+    val remoteGuardHours: Int = GuardWindow.DEFAULT_HOURS,
 ) {
     /** Whether the notification of a run shows in plain sight, which suits those who want to see alarms there anyway. */
     val showsRunStatus: Boolean get() = reminderNotification || lockScreenAlarms || alarmLiveUpdate
+
+    /** Whether the remote control may run operations of [group], 1 to 4. Any other group is never allowed. */
+    fun isRemoteGroupEnabled(group: Int): Boolean = when (group) {
+        1 -> remoteGroup1Enabled
+        2 -> remoteGroup2Enabled
+        3 -> remoteGroup3Enabled
+        4 -> remoteGroup4Enabled
+        else -> false
+    }
 
     companion object {
         const val DEFAULT_BRIGHTNESS_STEPS = 100
