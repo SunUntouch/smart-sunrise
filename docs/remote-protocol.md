@@ -146,6 +146,38 @@ it is checked like any other (group 1 must be on) but does not count for the rat
   `null`.
 - `takenAt`: epoch milliseconds.
 
+## Transport on the phone
+
+The app serves the bridge through `RemoteControlProvider`, authority `de.sununtouch.smartsunrise.remote`, with
+`ContentProvider.call()` only (`query`, `insert`, `update` and `delete` throw `UnsupportedOperationException`):
+
+| `method` | `arg` | Answer under the bundle key `result` |
+|---|---|---|
+| `execute` | the command JSON | the result JSON of the command |
+| `snapshot` | none | a result with `id` `""`: `done` with the snapshot while group 1 is on, else `refused` with `group_disabled` |
+| anything else | ignored | a result with `id` `""`, `refused` with `invalid` |
+
+Two checks guard the provider, and a caller that fails either gets a `SecurityException` without any change:
+
+1. Android lets only apps holding `de.sununtouch.smartsunrise.permission.REMOTE_CONTROL` (`protectionLevel="signature"`)
+   in. A call from the shell (`adb shell content call`) fails here.
+2. `RemoteCallerVerifier` compares the SHA-256 fingerprint of the signing certificate of the calling package with the
+   string array `remote_allowed_cert_sha256`. The release list is empty until the fingerprint of the bridge is entered,
+   so a release refuses every call; debug builds have their own list under `app/src/debug/res`. This second layer is
+   there because `signature` no longer holds when F-Droid signs the app with a key of its own; `knownSigner`
+   (Android 12 and later) is to come next to it.
+
+The way back is an explicit broadcast to the package `de.sununtouch.smartsunrise.bridge` with the receiver permission
+`REMOTE_CONTROL`, sent only while group 1 is on and the bridge is installed:
+
+| Action | When | Extras |
+|---|---|---|
+| `de.sununtouch.smartsunrise.bridge.action.CHANGED` | an alarm or the run changed, from wherever | none |
+| `de.sununtouch.smartsunrise.bridge.action.CONFIRMED` | a waiting command was approved or rejected on the phone | `commandId` (string) |
+
+The broadcasts carry no state: the bridge reads it with `execute` (`state.snapshot`, `command.status`). An approval that
+times out sends nothing; the bridge asks by itself after 10 minutes.
+
 ## Order of checks in the app
 
 1. Read the command (`invalid`).

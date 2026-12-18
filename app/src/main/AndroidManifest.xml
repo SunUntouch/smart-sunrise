@@ -7,6 +7,21 @@
         android:name="android.hardware.camera.flash"
         android:required="false" />
 
+    <!--
+        The remote control (smart-sunrise#4): only apps signed with the same key, the bridge app, may call its provider
+        and receive its broadcasts. RemoteCallerVerifier checks the certificate of the caller once more, see there.
+    -->
+    <permission
+        android:name="de.sununtouch.smartsunrise.permission.REMOTE_CONTROL"
+        android:description="@string/remote_permission_description"
+        android:label="@string/remote_permission_label"
+        android:protectionLevel="signature" />
+
+    <!-- The bridge app of the remote control, which gets a broadcast on every change only when it is installed. -->
+    <queries>
+        <package android:name="de.sununtouch.smartsunrise.bridge" />
+    </queries>
+
     <uses-permission android:name="android.permission.USE_EXACT_ALARM" />
     <uses-permission
         android:name="android.permission.SCHEDULE_EXACT_ALARM"
@@ -196,6 +211,17 @@
                 <action android:name="android.intent.action.TIMEZONE_CHANGED" />
             </intent-filter>
         </receiver>
+
+        <!--
+            The remote control for the bridge app, call() only. Exported, but only to apps that hold the signature
+            permission, and the provider checks the certificate of the caller again. Not direct boot aware: the bridge
+            only reaches it with the phone unlocked.
+        -->
+        <provider
+            android:name=".remote.RemoteControlProvider"
+            android:authorities="de.sununtouch.smartsunrise.remote"
+            android:exported="true"
+            android:permission="de.sununtouch.smartsunrise.permission.REMOTE_CONTROL" />
 
         <!-- Not direct boot aware, as the templates can only be read once the phone is unlocked. -->
         <service

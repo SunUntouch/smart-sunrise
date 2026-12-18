@@ -44,6 +44,18 @@ class StopIntentTest {
     }
 
     @Test
+    fun `an end of the light names its alarm and stays apart from that of another alarm`() {
+        val endLight = SunriseService.endLightIntent(context, 3)
+
+        assertEquals(SunriseService.ACTION_END_LIGHT, endLight.action)
+        assertEquals(3L, endLight.getLongExtra("alarm_id", -1))
+        assertFalse(endLight.filterEquals(SunriseService.endLightIntent(context, 4)))
+        assertFalse(endLight.filterEquals(SunriseService.stopIntent(context, 3)))
+        assertNull(SunriseService.endLightIntent(context, null).data)
+        assertFalse(SunriseService.endLightIntent(context, null).hasExtra("alarm_id"))
+    }
+
+    @Test
     fun `a stop without an alarm stays as before`() {
         val intent = SunriseService.stopIntent(context, null)
 

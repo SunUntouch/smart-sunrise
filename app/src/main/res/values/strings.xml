@@ -866,4 +866,6 @@
     <string name="notification_channel_backup">Backup</string>
     <string name="auto_export_failed_title">Daily backup not saved</string>
     <string name="auto_export_failed_text">Nothing could be saved for several days. Tap to choose the folder again.</string>
+    <string name="remote_permission_label">control Smart Sunrise alarms remotely</string>
+    <string name="remote_permission_description">Lets the bridge app of Smart Sunrise read and change your alarms for the remote control.</string>
 </resources>

@@ -20,7 +20,10 @@ interface RemoteRunPort {
     /** Snoozes the run of [alarmId], like [SunriseService.ACTION_SNOOZE]. */
     fun snooze(alarmId: Long)
 
-    /** Ends the light of the run, like [SunriseService.ACTION_END_LIGHT]; the alarm still rings. */
+    /**
+     * Ends the light of the run of [alarmId], like [SunriseService.ACTION_END_LIGHT]; the alarm still rings. Nothing
+     * happens if another alarm runs by then.
+     */
     fun endLight(alarmId: Long)
 
     /**
@@ -41,7 +44,7 @@ class SunriseRemoteRunPort(private val context: Context, private val runStore: A
 
     override fun snooze(alarmId: Long) = send { SunriseService.snooze(context, alarmId) }
 
-    override fun endLight(alarmId: Long) = send { SunriseService.sendAction(context, SunriseService.ACTION_END_LIGHT) }
+    override fun endLight(alarmId: Long) = send { SunriseService.endLight(context, alarmId) }
 
     override fun stop(alarmId: Long) = send { SunriseService.stop(context, alarmId) }
 

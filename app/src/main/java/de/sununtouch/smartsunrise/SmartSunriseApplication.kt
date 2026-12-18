@@ -17,6 +17,7 @@ import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
@@ -90,6 +91,18 @@ class SmartSunriseApplication : Application() {
                     updateNextAlarmWidgets(this@SmartSunriseApplication, alarms)
                     UpcomingNotifications.refresh(this@SmartSunriseApplication, alarms, settings, runningAlarmId)
                 }
+        }
+        // The bridge of the remote control learns of every change of an alarm or of the run, from wherever it comes. The state
+        // at the start of the process is no change. The notifier itself checks that the remote control may read.
+        follow("The bridge stopped following the alarms") {
+            combine(
+                container.alarmRepository.alarms,
+                container.alarmRunStore.runningAlarmId,
+                container.alarmRunStore.activeRun.map { it?.phase },
+            ) { alarms, runningAlarmId, phase -> Triple(alarms, runningAlarmId, phase) }
+                .distinctUntilChanged()
+                .drop(1)
+                .collect { container.remoteBridgeNotifier.notifyChanged() }
         }
     }
 
