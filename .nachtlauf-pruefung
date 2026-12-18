@@ -3,3 +3,4 @@
 # wrapper is not executable in Windows-made repositories.
 set -e
 sh ./gradlew --console=plain assembleDebug lintDebug testDebugUnitTest
+python3 -m unittest discover -s server -t server

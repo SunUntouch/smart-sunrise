@@ -1,0 +1,97 @@
+# sunrise-mcp
+
+MCP server that lets an agent read and change the alarms of Smart Sunrise from outside (smart-sunrise#4). It queues
+commands; the bridge app on the phone fetches them, hands them to the app and posts the results back. The wire format
+is the contract in [`../docs/remote-protocol.md`](../docs/remote-protocol.md).
+
+Python 3.11 or newer, standard library only, no dependencies. Deployment (systemd, Caddy, Home Assistant user) is a
+separate step and not part of this folder.
+
+```
+agent --MCP--> /mcp --queue--> GET /bridge/next <-- bridge (phone) --> Smart Sunrise app
+                 |                POST /bridge/result, /bridge/snapshot <--'
+                 '--poke--> Home Assistant notify.mobile_app_<phone> --broadcast "POLL"--> bridge
+```
+
+## Run
+
+```sh
+cd server
+export SUNRISE_MCP_CLIENT_TOKENS=/etc/sunrise-mcp/clients.json
+export SUNRISE_MCP_DEVICE_TOKEN=/var/lib/sunrise-mcp/device-token
+export SUNRISE_MCP_PUBLIC_URL=https://sunrise.example.org
+python3 -m sunrise_mcp pair    # prints smartsunrise-bridge://pair?u=<url>&t=<token> once
+python3 -m sunrise_mcp serve
+```
+
+| Variable | Meaning |
+|---|---|
+| `SUNRISE_MCP_CLIENT_TOKENS` | JSON file `{"claude": "<token>", "zhun": "<token>"}`, at least 16 characters each. Read on every request. |
+| `SUNRISE_MCP_DEVICE_TOKEN` | File with the SHA-256 of the bridge token, written by `pair`. Read on every request, so a new `pair` locks the old token out at once. |
+| `SUNRISE_MCP_PUBLIC_URL` | URL the bridge reaches the server at; goes into the pairing link. |
+| `SUNRISE_MCP_HOST`, `SUNRISE_MCP_PORT` | Listen address, default `127.0.0.1:8765` (TLS comes from the reverse proxy). |
+| `SUNRISE_MCP_HA_URL`, `SUNRISE_MCP_HA_TOKEN`, `SUNRISE_MCP_HA_PHONE` | Home Assistant URL, long-lived token and the `<phone>` of `notify.mobile_app_<phone>`. Without them there is no poke. |
+| `SUNRISE_MCP_WAIT_SECONDS` | How long a tool waits for the phone before it answers with the open status, default 20. |
+| `SUNRISE_MCP_ALLOWED_ORIGINS` | Comma-separated `Origin` values allowed on `/mcp`. Requests without `Origin` pass; any other `Origin` gets 403. |
+
+Tokens never appear in the log: request lines name method, path and status only, and the poke logs HTTP status codes.
+
+**The server clock must run on NTP.** `issuedAt` comes from the server clock, and the app refuses a command that lies
+more than 120 s ahead of the phone (`clock_skew`).
+
+## Clients and tools
+
+Each client has a token and fixed groups (`auth.CLIENT_GROUPS`): `claude` groups 1 to 4, `zhun` group 1 only. Tools of
+other groups are not listed in `tools/list` for that client, and calling them fails.
+
+| Group | Tools |
+|---|---|
+| 1 read | `wecker_liste(frisch?)`, `naechster_wecker()`, `laufstatus()`, `befehl_status(id)`, `protokoll(stunden?)` |
+| 2 switch | `wecker_einschalten(id)`, `wecker_ausschalten(id)`, `naechsten_lauf_aussetzen(id)`, `aussetzen_zuruecknehmen(id)` |
+| 3 edit | `wecker_anlegen(uhrzeit, tage?, name?, licht?, vorlauf_min?)`, `wecker_aendern(id, ...)`, `wecker_loeschen_vorschau(id)`, `wecker_loeschen_bestaetigen(code)` |
+| 4 running alarm | `schlummern(id)`, `licht_aus(id)`, `stoppen(id)` |
+
+Reading tools answer from the last snapshot ("Stand: HH:MM"); `wecker_liste(frisch=true)` queues a `state.snapshot`
+first. Deleting takes two steps: the preview gives a six-digit code that works once within two minutes.
+
+## Endpoints
+
+- `POST /mcp`: MCP over Streamable HTTP with JSON answers (`initialize`, `ping`, `tools/list`, `tools/call`).
+  `Authorization: Bearer <client token>`. There is no SSE stream (`GET /mcp` is 405) and no session.
+- `GET /bridge/next`: the oldest pending command (200) or nothing (204). `Authorization: Bearer <device token>`.
+- `POST /bridge/result`: a result by the contract (five keys). 204, 400 broken, 404 unknown ID, 409 no result expected.
+- `POST /bridge/snapshot`: a snapshot the bridge sends unasked. Older snapshots than the cached one are ignored.
+
+## Life of a command
+
+```
+pending --fetched--> delivered --result--> done | refused(+reason) | task_on_phone | failed
+   |                                  '--> waiting_for_phone --second result / outcome--> done | refused | ...
+   '--TTL 90 s over--> not_reached (bridge did not poll at all) | expired (bridge polled, command was not fetched)
+```
+
+- Over 20 changing commands in the sliding hour, a command is not queued and ends as `refused` / `rate_limited`.
+  Reading does not count.
+- A `waiting_for_phone` command takes a later `POST /bridge/result` with its final status, or the `outcome` of a
+  `command.status` answer. `befehl_status` on a waiting command queues such a `command.status` question (once). After
+  10 minutes plus 2 minutes buffer without news it stays waiting and is reported as "outcome unknown".
+- A delivered command without a result after its TTL plus 30 s is reported as "outcome unknown" as well.
+- Nothing is ever retried by the server.
+
+The queue, the snapshot cache and the log live in memory: a restart forgets them (the phone keeps its own log).
+
+## Poke
+
+`notify.build_poke_payload()` holds the Home Assistant payload (`command_broadcast_intent` to
+`de.sununtouch.smartsunrise.bridge`, action `de.sununtouch.smartsunrise.bridge.action.POLL`, high priority, content
+only "POLL"). It is the only place to change once the Doze trial confirmed the format. The poke goes directly to Home
+Assistant, never through an HTTP proxy from the environment. A failed poke is logged and changes nothing.
+
+## Tests
+
+```sh
+python3 -m unittest discover -s server -t server   # from the repository root
+```
+
+The contract test reads every file in `docs/remote-protocol/examples/` and builds each valid command through the MCP
+tools; each file under `invalid/` must be refused.

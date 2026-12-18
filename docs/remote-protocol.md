@@ -6,7 +6,7 @@ the app answers with a result. The JSON files under [`remote-protocol/examples/`
 this contract: the app (Kotlin), the bridge (Kotlin) and the server (Python) all test against the same files.
 
 Implemented in the app by `de.sununtouch.smartsunrise.remote` (`RemoteJson`, `RemoteCommandExecutor`) and
-`domain/GuardWindow.kt`.
+`domain/GuardWindow.kt`, on the server by [`server/`](../server/README.md) (sunrise-mcp).
 
 ## Command
 
