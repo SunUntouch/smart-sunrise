@@ -1,0 +1,60 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+    The expanded notification of a running timer with three round buttons: they go into a line below time and text,
+    as beside them they would leave the time too little room (smart-sunrise#58 WM3).
+-->
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent"
+    android:layout_height="wrap_content"
+    android:orientation="vertical"
+    android:paddingVertical="4dp"
+    android:paddingStart="0dp"
+    android:paddingEnd="20dp">
+
+    <Chronometer
+        android:id="@+id/clock_time"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:textAppearance="@style/TextAppearance.Compat.Notification.Title"
+        android:textSize="24sp" />
+
+    <TextView
+        android:id="@+id/clock_text"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:textAppearance="@style/TextAppearance.Compat.Notification" />
+
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="8dp"
+        android:gravity="end"
+        android:orientation="horizontal">
+
+        <ImageButton
+            android:id="@+id/clock_side_button"
+            android:layout_width="56dp"
+            android:layout_height="56dp"
+            android:background="@null"
+            android:contentDescription="@string/timer_add_time"
+            android:scaleType="fitCenter" />
+
+        <ImageButton
+            android:id="@+id/clock_main_button"
+            android:layout_width="56dp"
+            android:layout_height="56dp"
+            android:layout_marginStart="16dp"
+            android:background="@null"
+            android:contentDescription="@string/timer_pause"
+            android:scaleType="fitCenter" />
+
+        <ImageButton
+            android:id="@+id/clock_extra_button"
+            android:layout_width="56dp"
+            android:layout_height="56dp"
+            android:layout_marginStart="16dp"
+            android:background="@null"
+            android:contentDescription="@string/timer_reset"
+            android:scaleType="fitCenter" />
+    </LinearLayout>
+</LinearLayout>

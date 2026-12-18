@@ -1,0 +1,579 @@
+# Smart Sunrise manual
+
+This manual shows you step by step how to use Smart Sunrise. It explains how things work and does not list every
+option. The complete list of functions is in [features.md](../features.md).
+
+Deutsche Fassung: [de.md](de.md)
+
+Names you see in the app are written in bold, exactly as the app shows them in English.
+
+## Contents
+
+1. [Install and first start](#1-install-and-first-start)
+2. [Set your first alarm](#2-set-your-first-alarm)
+3. [Adjust the light](#3-adjust-the-light)
+4. [Sound, snooze and the task to stop](#4-sound-snooze-and-the-task-to-stop)
+5. [Skip a day, copy, lock, templates](#5-skip-a-day-copy-lock-templates)
+6. [Timer and stopwatch](#6-timer-and-stopwatch)
+7. [World clock](#7-world-clock)
+8. [Widgets](#8-widgets)
+9. [Games](#9-games)
+10. [Back up and restore, also onto a new phone](#10-back-up-and-restore-also-onto-a-new-phone)
+11. [FAQ](#11-faq)
+
+## 1. Install and first start
+
+### Install the app
+
+Smart Sunrise needs Android 8.0 or newer. It is not in the Play Store and not on F-Droid yet.
+
+1. Open the Releases page of the project on GitHub. The link is in the [README](../../README.md#installation).
+2. Download the APK file of the latest version.
+3. Open the file. Android asks once whether your browser or file manager may install apps. Allow it.
+4. Tap Install.
+
+If you use the app Obtainium, you can add the address of the project there instead. Obtainium then installs new
+versions for you.
+
+### The first start
+
+When you open the app for the first time, a short introduction with three pages appears.
+
+1. The first page says hello. Tap **Next**.
+2. The second page is called **So that the alarm rings for sure**. It lists the permissions an alarm needs, for
+   example **Notifications** and **Battery without restrictions**. Tap **Allow** next to each entry. The app takes
+   you to the right place in the system settings. Switch the permission on there and go back. The entry then shows
+   **Allowed**.
+3. The third page asks **How do you want to set alarms?**
+   - **Simple** shows only the most important settings: time, days, sunrise, sound and snooze.
+   - **Detailed** shows all settings.
+
+   If you are not sure, choose **Simple**. You can change this later at any time.
+4. Tap **Start tour** for a short guided tour, or **Skip**.
+
+<picture>
+  <source media="(prefers-color-scheme: light)" srcset="images/en/welcome-permissions-light.png">
+  <img src="images/en/welcome-permissions-dark.png" width="270" alt="the second page of the introduction with the permissions and their Allow buttons">
+</picture>
+
+Which permissions the list shows depends on your phone. Older Android versions grant some of them by themselves.
+
+### The guided tour
+
+The tour darkens the app and leaves one spot bright. It explains that spot. When it says "Tap the marked spot", tap
+the bright spot. Tap **Next** to go on, or **End tour** to stop.
+
+You can start the introduction again later: tap the gear symbol at the top of the alarm list to open **Settings**,
+then **System and diagnostics**, then **Start the introduction again**.
+
+### Change the editor later
+
+Open **Settings**, then **Appearance**. Under **Alarm editor**, choose **Simple** or **Detailed**.
+
+### If a permission is missing later
+
+If a permission is missing, the alarm list shows a card called **Setup**. Tap **Fix** next to a step, and the app
+takes you to the right place.
+
+<picture>
+  <source media="(prefers-color-scheme: light)" srcset="images/en/setup-card-light.png">
+  <img src="images/en/setup-card-dark.png" width="270" alt="the Setup card at the top of the alarm list with a Fix button">
+</picture>
+
+## 2. Set your first alarm
+
+1. Open the **Alarms** tab at the bottom.
+2. Tap the plus button. A menu opens with ready-made alarms:
+   - **Normal alarm**: sound only, no light.
+   - **Gentle sunrise**: the screen slowly gets brighter before the sound starts.
+   - **Hard to wake**: louder and longer, with sums you must solve to stop it, and one snooze.
+   - **New empty alarm**: an alarm with the normal settings.
+
+   If you have no alarm yet, you can also tap **Add first alarm**.
+3. The time picker opens. Set the time and tap **OK**. The small keyboard symbol lets you type the time instead.
+4. Under **Repeat**, tap the days on which the alarm should ring. If you choose no day, the alarm rings only once.
+5. Under **Name**, you can give the alarm a name, for example "Work".
+6. Check the other settings. In the simple editor these are **Sunrise before the alarm**, the sound with its
+   **Volume**, **Snooze**, **Vibration** and **Task to stop**.
+7. Tap **Save** at the top right.
+
+<picture>
+  <source media="(prefers-color-scheme: light)" srcset="images/en/add-menu-light.png">
+  <img src="images/en/add-menu-dark.png" width="270" alt="the open plus menu with the ready-made alarms and New empty alarm">
+</picture>
+<picture>
+  <source media="(prefers-color-scheme: light)" srcset="images/en/editor-simple-light.png">
+  <img src="images/en/editor-simple-dark.png" width="270" alt="the simple editor with time, days, sunrise switch and sound">
+</picture>
+
+The list now shows the alarm as a card, and a short note tells you how long it is until the alarm rings, for example
+"Rings in 9 h 12 min".
+
+If the alarm was switched off, the app asks **Should the alarm be on or off after saving?** Tap **On**.
+
+Good to know:
+
+- The switch on a card turns the alarm on or off.
+- Tap a card to change the alarm.
+- For an alarm without days, the switch **Delete after the alarm has rung** removes it after it has rung.
+- Want more settings? Tap **Show all settings** at the end of the simple editor. This shows all settings for this one
+  alarm.
+
+## 3. Adjust the light
+
+The light is the special part of Smart Sunrise: before the alarm time, the screen slowly turns from a deep red orange
+to a bright white, like a sunrise. Put the phone so that you can see the screen from your bed.
+
+All of this is in the detailed editor. In the simple editor, tap **Show all settings** first.
+
+### Switch the sunrise on and set its time
+
+1. Open the alarm and tap the section **Sunrise**.
+2. Switch on **Sunrise before the alarm**.
+3. With **Starts before the alarm**, choose how many minutes before the alarm time the light begins. The app shows
+   which range is recommended.
+4. With **Brightness**, choose how bright the screen gets at the end.
+
+### Choose the effect and the colors in the preview
+
+1. In the section **Sunrise**, tap **Adjust and preview**. The sunrise now plays on the full screen, faster than at
+   night.
+2. Tap **Adjust**. A small window opens. Drag it by its title if it is in the way.
+3. Choose one of four effects:
+   - **Fade**: the whole screen changes color.
+   - **Sun**: a sun rises from the edge.
+   - **Plasma**: soft clouds of color drift across the screen.
+   - **Fractal**: an endless zoom into a colorful pattern.
+
+   Each effect has a few settings of its own below it.
+4. Tap a round color button to choose a color on the color wheel. With **Fade between two colors** switched on, the
+   light moves from the start color to the end color.
+5. The sun button turns the screen to full brightness while the preview is open, so you see the real colors.
+6. Tap **Close** when you are done.
+7. Tap **Save** in the editor. Only then are your changes kept.
+
+<picture>
+  <source media="(prefers-color-scheme: light)" srcset="images/en/preview-adjust-light.png">
+  <img src="images/en/preview-adjust-dark.png" width="270" alt="the full-screen preview with the sun effect and the open Adjust window">
+</picture>
+
+### Variety from day to day
+
+An alarm with days can look different every morning. In the section **Sunrise**, choose under **Variety from day to
+day**:
+
+- **Off**: the same look every day.
+- **Rotate**: each day shows the next of the effects you tick.
+- **Random**: a new effect every day. Switch on **Random colors too** for new colors as well.
+- **Per day**: each weekday gets its own look. Choose the day in the preview under **Adjust and preview**. There you
+  can also choose **Random on this day**, or copy one look with **Apply to all days**.
+
+The brightness and the start time always stay as you set them.
+
+<picture>
+  <source media="(prefers-color-scheme: light)" srcset="images/en/variety-light.png">
+  <img src="images/en/variety-dark.png" width="270" alt="the Variety from day to day choice in the Sunrise section">
+</picture>
+
+### More light options
+
+- **Light only while it is dark**: the light ends as soon as the room is bright anyway. The alarm still rings on time.
+  With **When the sensor cannot see**, you choose what happens when the phone lies on its face.
+- **Camera LED**: in the section **Signals**, the LED of the camera can shine as well. With **Grow gradually
+  brighter**, it gets brighter slowly, if your phone can dim it.
+
+## 4. Sound, snooze and the task to stop
+
+### Choose the sound
+
+1. Open the alarm and tap the section **Sound**.
+2. Tap the current sound. A list opens with, for example:
+   - **System alarm sound**, the normal alarm sound of your phone
+   - **System sound …**, another sound of your phone
+   - **Own file …**, an audio file of your own
+   - **Bird sounds**, **Sea sounds** and **Signals**, which come with the app
+3. Tap a sound and then **OK**.
+4. Set the **Volume**. With **Fade in sound** switched on, the sound starts quietly and gets louder.
+
+The play button lets you listen to the sound. Some sounds, such as **Artificial bird**, are made by the app itself
+and have their own settings, for example **Adjust the bird**.
+
+<picture>
+  <source media="(prefers-color-scheme: light)" srcset="images/en/sound-picker-light.png">
+  <img src="images/en/sound-picker-dark.png" width="270" alt="the list of sounds with the system sounds, own file and the bundled sounds">
+</picture>
+
+You want a quiet sound already during the sunrise? In the section **Sound before the alarm**, switch on **Play a quiet
+sound before the alarm**.
+
+### Snooze and ringing
+
+In the section **Ringing**:
+
+- **Snooze**: how many minutes the alarm waits before it rings again.
+- **Snoozes allowed**: how often you may snooze.
+- **Keep the light on while snoozing**: the screen stays bright while you snooze.
+- **Ring duration**: how long the alarm rings if you do nothing.
+- **Repeats without a reaction**: how often it rings again if nobody reacts.
+
+**Vibration** and its **Strength** are in the section **Signals**.
+
+### The task to stop
+
+If you switch off the alarm in your sleep, a small task helps you to wake up. In the section **Task to stop**, choose:
+
+- **None**: no task.
+- **Sums**: solve a few sums.
+- **Drag the sun**: drag the sun over the horizon into a circle.
+- **Remember the order**: watch tiles light up and tap them in the same order.
+- **Shake**: shake the phone.
+
+With **Difficulty**, choose **Easy**, **Medium** or **Hard**. Tap **Try it out** to test the task right away.
+
+Only stopping needs the task. Snoozing stays free, and the alarm still ends after its ring time. If a screen reader is
+on, the app gives you a sum instead.
+
+### When the alarm rings
+
+The alarm screen shows two buttons:
+
+- **Snooze**: the alarm rings again a few minutes later.
+- **Stop**: ends the alarm. If a task is set, you solve it first.
+
+<picture>
+  <source media="(prefers-color-scheme: light)" srcset="images/en/alarm-screen-light.png">
+  <img src="images/en/alarm-screen-dark.png" width="270" alt="the ringing alarm screen with Snooze and Stop over the sunrise">
+</picture>
+
+While the light is still rising, the notification already has the buttons **Stop** and **Light off**. **Light off**
+ends only the light, and the alarm still rings at its time.
+
+You can also use the volume keys: open **Settings**, then **Alarms**, then **Volume keys on the alarm screen**, and
+choose **No action**, **Snooze** or **Stop**.
+
+## 5. Skip a day, copy, lock, templates
+
+### Skip a day
+
+You are on holiday tomorrow but want the alarm again the day after?
+
+1. Tap the switch of the alarm.
+2. The app asks **Switch off the alarm?**
+3. Tap **Skip once on** with the date. The alarm stays on and only skips that one day.
+
+The card then shows which day it skips. If you change your mind, tap the switch again. The question then offers to
+ring on that day after all.
+
+If you tap **Switch this alarm off** instead, the alarm is off until you switch it on again.
+
+The question only appears while **Ask when switching off a repeating alarm** is on under **Settings** and **Alarms**.
+It is on from the start.
+
+You can also skip from a notification. Switch on **Notify one hour before ringing** under **Settings** and
+**Notifications**. It is off from the start. A notification then appears one hour before the alarm. Its button
+**Skip once** skips the coming alarm.
+
+<picture>
+  <source media="(prefers-color-scheme: light)" srcset="images/en/switch-off-dialog-light.png">
+  <img src="images/en/switch-off-dialog-dark.png" width="270" alt="the question when switching off a repeating alarm, with Skip once and Switch this alarm off">
+</picture>
+
+### The menu of an alarm
+
+Tap the three dots on a card, or press and hold the card. The menu has:
+
+- **Duplicate**: opens a copy with all settings. Change what you like and tap **Save**.
+- **Save as template**: keeps all settings of this alarm, so you can start new alarms from them.
+- **Choose lock**: protects the alarm.
+- **Delete**: deletes the alarm.
+
+<picture>
+  <source media="(prefers-color-scheme: light)" srcset="images/en/card-menu-light.png">
+  <img src="images/en/card-menu-dark.png" width="270" alt="the open menu of an alarm card with Duplicate, Save as template, Choose lock and Delete">
+</picture>
+
+### Delete and undo
+
+Swipe a card from right to left, or choose **Delete** in its menu. For a short time, the button **Undo** brings the
+alarm back.
+
+### Lock an alarm
+
+Choose **Choose lock** in the menu of a card:
+
+- **Unlocked**: the alarm can be changed and deleted.
+- **Delete-protected**: the alarm can be changed, but not deleted.
+- **Fully locked**: the alarm can only be switched on and off.
+
+### Templates
+
+1. In the menu of a card, choose **Save as template**.
+2. Next time you tap the plus button, your template appears in the menu, below the ready-made ones.
+3. Tap it, set the time and save.
+
+To delete a template, tap the bin symbol next to it in the plus menu.
+
+### Sort the list
+
+Tap the sort symbol at the top of the alarm list. Choose **Time of day**, **Next alarm**, **Name** or **Created**, and
+**Ascending** or **Descending**.
+
+## 6. Timer and stopwatch
+
+Both keep running when you close the app or restart the phone.
+
+### Timer
+
+1. Open the **Timer** tab at the bottom.
+2. Swipe the three wheels to set hours, minutes and seconds. Or tap one of the fixed times or the times you used
+   last.
+3. Tap the play button.
+
+A ring shows the remaining time. Tap or drag on the ring to change the time. The buttons pause or stop the timer, and
+a button such as "+1 min" adds time. Switch on **Screen on** if the screen should stay on.
+
+When the time is up, the timer rings. You can stop it in the app or in the notification.
+
+<picture>
+  <source media="(prefers-color-scheme: light)" srcset="images/en/timer-light.png">
+  <img src="images/en/timer-dark.png" width="270" alt="the running timer with its ring, the Screen on switch and the buttons">
+</picture>
+
+The gear symbol opens **Timer settings**. There you choose the sound, **Vibrate as well**, **Time before a timer gives
+up**, the fixed **Times**, the **Time the add button gives**, and **Forget the times used last**.
+
+An alarm always comes first: while an alarm can be heard, the timer stays silent and rings afterwards.
+
+### Stopwatch
+
+1. Open the **Stopwatch** tab at the bottom.
+2. Tap the play button to start.
+3. Tap the flag button for a new lap. The laps appear in a table with **Lap**, **Lap time** and **Total**.
+4. Pause it with the pause button, and reset it to zero with the reset button. **Undo** brings the time back.
+
+As long as the stopwatch is not at zero, it also shows in the notification and on the lock screen, with buttons that work without
+unlocking.
+
+<picture>
+  <source media="(prefers-color-scheme: light)" srcset="images/en/stopwatch-light.png">
+  <img src="images/en/stopwatch-dark.png" width="270" alt="the stopwatch with a few laps in the table">
+</picture>
+
+The gear symbol opens **Stopwatch settings**. Under **Effects**, tap **Add effect** to let a short effect play on the
+time, for example a pulse every minute.
+
+## 7. World clock
+
+The world clock shows the time in other cities.
+
+1. Open the **World clock** tab at the bottom, or swipe across the background of the alarm list.
+2. Tap the plus button. The window **Add a clock** opens.
+3. Type a city into **Search for a city**. The search also finds countries and ignores accents.
+4. Tap the city. Its clock now appears in the list.
+
+Each clock shows the time, the day and the difference to your own time.
+
+### Change the layout
+
+Tap the layout symbol at the top and choose **List**, **Compact**, **Tiles** or **Map**. The map shows where it is
+day and night right now. **Here** marks where you are.
+
+<picture>
+  <source media="(prefers-color-scheme: light)" srcset="images/en/world-clock-map-light.png">
+  <img src="images/en/world-clock-map-dark.png" width="270" alt="the world clock with the map of day and night above a compact list">
+</picture>
+
+### Color and removing
+
+Tap the three dots on a clock, or press and hold it. Choose **Choose a color**, **Standard color** or **Remove**. You
+can also swipe a clock aside to remove it. **Undo** brings it back.
+
+## 8. Widgets
+
+Smart Sunrise has two widgets for the home screen:
+
+- **Next alarm**: shows your next alarm, how long until it rings and when its sunrise starts.
+- **Clock**: shows the time and, if there is enough room, the date. It adapts to any size.
+
+### Add a widget
+
+1. Open **Settings**, then **Clocks and widgets**.
+2. Tap **Add the clock widget** or **Add the “Next alarm” widget**.
+3. Confirm the question of your home screen.
+
+If your home screen does not allow this, the app tells you. Then add the widget the usual way: press and hold a free
+spot on the home screen, choose the widgets and look for Smart Sunrise.
+
+<picture>
+  <source media="(prefers-color-scheme: light)" srcset="images/en/widgets-home-light.png">
+  <img src="images/en/widgets-home-dark.png" width="270" alt="the home screen with the Next alarm widget and the clock widget">
+</picture>
+
+### Change the look of the clock widget
+
+Open **Settings**, then **Clocks and widgets**, then **Clock widget look**. A preview shows each change. You can
+change, for example:
+
+- the **Background**, with its color and opacity
+- the **Time** and the **Date**, each with its own font and color
+- an **Own text** above, below or beside the clock
+- **Show the saved world clocks** to show your world clocks in the widget
+
+Where the system allows widgets of other apps on the lock screen, both widgets can go there as well.
+
+## 9. Games
+
+Smart Sunrise hides a few little games, for a short break or to wake up.
+
+1. Open **Settings**, then **About & licenses**.
+2. Tap the app icon five times quickly.
+3. **Little games** opens.
+
+<picture>
+  <source media="(prefers-color-scheme: light)" srcset="images/en/games-grid-light.png">
+  <img src="images/en/games-grid-dark.png" width="270" alt="the Little games screen with a picture for each game">
+</picture>
+
+Under **Games** you find nine games:
+
+- **Sunrise hopper**: keep the sun in the air between the clouds.
+- **Snooze hunt**: tap the alarm clocks before they ring.
+- **Early bird**: catch worms and dodge falling alarm clocks.
+- **Rooster against alarm**: stop the ringing clock as fast as you can, alone or with two players.
+- **Sun 2048**: swipe tiles together up to the full sun.
+- **Time sense**: stop a hidden watch at the right moment.
+- **Star signs**: tap the stars in the order they lit up.
+- **Counting sheep**: tap when a sheep is over the fence.
+- **Light beam**: turn mirrors until the morning sun reaches the window.
+
+Tap a game, then **Start**. Each game keeps its **Best results**. If you leave the app or an alarm rings, the game
+pauses. Tap **Go on** to continue.
+
+You can sort the games by **Name**, **Recent** or **Most played**, and switch **Sounds** and **Vibration**
+on or off.
+
+Under **Training** you can practise the four tasks that stop an alarm, without an alarm. Choose the level on the start
+card. Each level keeps its own best times.
+
+## 10. Back up and restore, also onto a new phone
+
+A backup is one file with your alarms, templates, settings and game scores.
+
+### Save a backup
+
+1. Open **Settings**, then **Back up and restore**.
+2. Tap **Save a backup**.
+3. Choose a place for the file and confirm.
+4. The app reports **Backup saved**.
+
+Keep a copy outside the phone, for example on a computer. Otherwise the backup is lost together with the phone.
+
+The file is not encrypted. It contains the names of your alarms.
+
+### Back up every day
+
+The app can write a backup into a folder on its own, once a day. This is off at first.
+
+1. Open **Settings**, then **Back up and restore**.
+2. Under **Automatic backup**, switch on **Back up every day**.
+3. Choose a folder and allow access. The first backup follows right away.
+
+The last seven files stay in the folder, the app deletes older ones. It only ever deletes files it wrote itself.
+Smart Sunrise has no internet access. But if the folder is in Nextcloud, or another app uploads it, the backup also
+ends up outside the phone.
+
+If saving fails, for example because the folder was deleted, the page says so. After three days without a backup, a
+silent notification **Daily backup not saved** appears as well. Tap it and choose the folder again. On a new phone,
+choose the folder again too.
+
+### Restore a backup
+
+1. Open **Settings**, then **Back up and restore**.
+2. Tap **Restore a backup** and choose the file.
+3. The app asks **Restore this backup?** and shows the date of the file and what it holds.
+4. Choose one of two ways:
+   - **Add**: the alarms and templates of the file join yours. Your settings stay as they are.
+   - **Replace everything**: deletes your alarms, templates, settings and scores, and takes those of the file
+     instead. Confirm with **Replace**.
+
+<picture>
+  <source media="(prefers-color-scheme: light)" srcset="images/en/backup-restore-light.png">
+  <img src="images/en/backup-restore-dark.png" width="270" alt="the question Restore this backup? with the date, the contents, Add and Replace everything">
+</picture>
+
+While an alarm rings, shows its light or snoozes, the app does not restore. Stop the alarm first.
+
+Not in the backup:
+
+- Sound files of your own. An alarm whose sound file is missing rings with the alarm sound of the system.
+- A running timer and the stopwatch.
+
+### Move to a new phone
+
+1. On the old phone, save a backup as described above.
+2. Copy the file to the new phone, for example with a cable through a computer.
+3. Install Smart Sunrise on the new phone (see chapter 1) and go through the first start. Allow all permissions there.
+4. Restore the backup. On an empty new phone, **Replace everything** takes over everything, also your settings.
+5. Check your alarms. If an alarm used a sound file of your own, copy that file to the new phone and choose it again.
+
+If Android's own backup is switched on in the system, it also includes your alarms, templates and settings. The
+backup file is the way you control yourself.
+
+## 11. FAQ
+
+### Why does my alarm not ring, or ring too late?
+
+Most often the system stopped the app to save power. Check these points one by one:
+
+1. Is the alarm switched on? Its switch on the card must be on.
+2. Does the alarm list show the card **Setup**? Then tap **Fix** next to each open step, for example **Allow exact
+   alarms**, **Allow full-screen alarms** or **Battery optimization off**.
+3. Some phones limit apps in the background very strictly, for example Xiaomi with HyperOS. On Xiaomi phones, the
+   app shows the extra step **Check the Xiaomi settings**. There, in the system settings of the app, allow "Autostart"
+   and "Show on lock screen", and set "Battery saver" to "No restrictions".
+4. On other phones, open the system settings of Smart Sunrise and look for settings about battery, background or
+   autostart. Allow the app to run without restrictions. The names differ from vendor to vendor.
+5. Is the time of the phone right? **Settings**, then **System and diagnostics**, then **Date and time of the phone**
+   takes you there.
+
+If it still happens, record a log (see [How do I send a log?](#how-do-i-send-a-log)).
+
+### Does the alarm ring after a restart?
+
+Yes. The app sets its alarms again after a restart, even before you unlock the phone for the first time. On some
+phones this needs the autostart permission (see the question above).
+
+If the phone was switched off at the alarm time, an alarm that was missed by up to 30 minutes rings right away once
+the phone is on again.
+
+### Can my voice assistant set and stop alarms?
+
+Voice assistants, calendars and other apps can ask a clock app for alarms and timers. What they may do is set under
+**Settings**, then **Requests of other apps**:
+
+- **Set alarms** and **Set timers**
+- **Open alarms and timer**
+- **Stop and snooze what rings**
+- **Alarms set from outside get the sunrise**
+- **Set alarms right away when the app asks for it**
+
+Whether this works depends on the assistant. Android has no setting for a default alarm app. Google Assistant and
+Gemini seem to ask the clock app of the system directly, so they may not reach Smart Sunrise.
+
+### Does the app need internet?
+
+No. Smart Sunrise has no internet permission, no ads and no trackers. Your data stays on the phone. Only the optional
+light setting **Sun by the location** asks for your approximate location, and only when you choose it.
+
+### How do I send a log?
+
+A log records what the app does. It helps to find out why an alarm was late or silent.
+
+1. Open **Settings**, then **System and diagnostics**.
+2. Under **Log**, switch on **Record what the app does**.
+3. Use the app as usual until the problem happens again.
+4. Tap **Export the log** and choose a place for the file. The app reports **Log saved**.
+5. Send the file, for example attached to a bug report. How to report a bug is described in the
+   [contribution guide](../../CONTRIBUTING.md).
+
+The log stays on your phone until you export it yourself. It may contain the names of your sound files.

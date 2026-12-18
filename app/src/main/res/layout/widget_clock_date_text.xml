@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The date, whose text size ClockWidget sets. -->
+<TextClock xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent"
+    android:layout_height="wrap_content"
+    android:format12Hour="EEE, d MMM"
+    android:format24Hour="EEE, d MMM"
+    android:gravity="center"
+    android:includeFontPadding="false"
+    android:maxLines="1"
+    android:shadowColor="@color/widget_text_shadow"
+    android:shadowDy="@dimen/widget_text_shadow_dy"
+    android:shadowRadius="@dimen/widget_text_shadow_radius"
+    android:textColor="#FFFFFFFF"
+    android:textSize="14sp" />

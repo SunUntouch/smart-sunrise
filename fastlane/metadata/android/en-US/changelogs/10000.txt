@@ -1,0 +1,1 @@
+First release: a light alarm clock with a sunrise on the screen, sound that fades in softly, world clock, stopwatch, timer and widgets. No internet permission, no ads, no trackers.

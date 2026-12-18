@@ -1,0 +1,124 @@
+package de.sununtouch.smartsunrise.debug
+
+import android.content.BroadcastReceiver
+import android.content.Context
+import android.content.Intent
+import android.util.Log
+import de.sununtouch.smartsunrise.SmartSunriseApplication
+import de.sununtouch.smartsunrise.domain.Alarm
+import de.sununtouch.smartsunrise.domain.AlarmSound
+import de.sununtouch.smartsunrise.domain.AlarmVibration
+import de.sununtouch.smartsunrise.domain.AutoLight
+import de.sununtouch.smartsunrise.domain.AutoLightFallback
+import de.sununtouch.smartsunrise.domain.AutoLightLevel
+import de.sununtouch.smartsunrise.domain.DismissTask
+import de.sununtouch.smartsunrise.domain.DismissTaskKind
+import de.sununtouch.smartsunrise.domain.DismissTaskLevel
+import de.sununtouch.smartsunrise.domain.FractalQuality
+import de.sununtouch.smartsunrise.domain.LeadSound
+import de.sununtouch.smartsunrise.domain.LedLight
+import de.sununtouch.smartsunrise.domain.RingBehavior
+import de.sununtouch.smartsunrise.domain.ScheduledRun
+import de.sununtouch.smartsunrise.domain.ScheduledWake
+import de.sununtouch.smartsunrise.domain.ScreenLight
+import de.sununtouch.smartsunrise.domain.SunriseEffect
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import java.time.Instant
+import java.time.LocalTime
+
+/**
+ * Plans a real alarm run within seconds, for device tests before the alarm UI exists:
+ *
+ * ```
+ * adb shell am broadcast -n de.sununtouch.smartsunrise/.debug.TestAlarmReceiver \
+ *     --ei wakeIn 60 --ei screenIn 10 --ei ledIn 20 --es uri content://broken --ez vibrate true
+ * ```
+ *
+ * All times are seconds from now. Without `screenIn` or `ledIn` that light stays off. A sound before the alarm
+ * needs `leadSoundIn` and `leadSoundMinutes`, and fades only with `leadSoundFrom`. The run stays in the alarm list
+ * switched off, so it has to be deleted by hand.
+ */
+class TestAlarmReceiver : BroadcastReceiver() {
+    override fun onReceive(context: Context, intent: Intent) {
+        val container = (context.applicationContext as SmartSunriseApplication).container
+        val now = Instant.now()
+        val wakeAt = now.plusSeconds(intent.getIntExtra("wakeIn", 30).toLong())
+        val screenAt = intent.instantAfter(now, "screenIn")
+        val ledAt = intent.instantAfter(now, "ledIn")
+        val soundAt = intent.instantAfter(now, "leadSoundIn")
+
+        val alarm = Alarm(
+            name = intent.getStringExtra("name") ?: "Test",
+            time = LocalTime.now(),
+            enabled = true,
+            snoozeMinutes = intent.getIntExtra("snooze", 1),
+            sound = AlarmSound(
+                uri = intent.getStringExtra("uri"),
+                volumePercent = intent.getIntExtra("volume", 100),
+                fadeInEnabled = intent.hasExtra("fadeIn"),
+                fadeInSeconds = intent.getIntExtra("fadeIn", 0),
+            ),
+            vibration = AlarmVibration(enabled = intent.getBooleanExtra("vibrate", false)),
+            screenLight = ScreenLight(enabled = screenAt != null).let { light ->
+                light.copy(
+                    startColor = intent.getIntExtra("startColor", light.startColor),
+                    endColor = intent.getIntExtra("endColor", light.endColor),
+                    effect = intent.getStringExtra("effect")?.let(SunriseEffect::valueOf) ?: light.effect,
+                    fractalQuality = intent.getStringExtra("quality")?.let(FractalQuality::valueOf)
+                        ?: light.fractalQuality,
+                    fractalRotation = intent.getBooleanExtra("rotation", false),
+                )
+            },
+            ledLight = LedLight(enabled = ledAt != null, gradual = intent.getBooleanExtra("ledGradual", false)),
+            leadSound = LeadSound(
+                enabled = intent.hasExtra("leadSoundMinutes"),
+                uri = intent.getStringExtra("leadSoundUri"),
+                leadMinutes = intent.getIntExtra("leadSoundMinutes", 0),
+                fades = intent.hasExtra("leadSoundFrom"),
+                startVolumePercent = intent.getIntExtra("leadSoundFrom", 0),
+                endVolumePercent = intent.getIntExtra("leadSoundTo", 30),
+            ),
+            snoozeKeepsLight = intent.getBooleanExtra("snoozeKeepsLight", false),
+            // For example --es autoLight BRIGHT --es autoLightFallback TIME_ZONE.
+            autoLight = AutoLight(
+                enabled = intent.hasExtra("autoLight"),
+                level = intent.getStringExtra("autoLight")?.let(AutoLightLevel::valueOf) ?: AutoLightLevel.BRIGHT,
+                fallback = intent.getStringExtra("autoLightFallback")?.let(AutoLightFallback::valueOf) ?: AutoLightFallback.LIGHT,
+            ),
+            snoozeLimit = intent.getIntExtra("snoozeLimit", 0),
+            // For example --es task MATH --es taskLevel HARD --ei taskCount 2.
+            dismissTask = DismissTask(
+                kind = intent.getStringExtra("task")?.let(DismissTaskKind::valueOf) ?: DismissTaskKind.NONE,
+                level = intent.getStringExtra("taskLevel")?.let(DismissTaskLevel::valueOf) ?: DismissTaskLevel.EASY,
+                count = intent.getIntExtra("taskCount", 1),
+                sounds = intent.getBooleanExtra("taskSounds", false),
+            ),
+            plannedWakeAt = wakeAt,
+            ringing = RingBehavior(
+                ringMinutes = intent.getIntExtra("ring", 10),
+                repeatCount = intent.getIntExtra("repeats", 0),
+                pauseMinutes = intent.getIntExtra("pause", 1),
+            ),
+        )
+
+        val pendingResult = goAsync()
+        CoroutineScope(Dispatchers.IO).launch {
+            try {
+                val id = container.alarmRepository.add(alarm)
+                container.alarmScheduler.schedule(ScheduledRun(id, ScheduledWake(wakeAt, screenAt, ledAt, soundAt)))
+                Log.i(TAG, "Planned test alarm $id waking at $wakeAt")
+            } finally {
+                pendingResult.finish()
+            }
+        }
+    }
+
+    private fun Intent.instantAfter(now: Instant, name: String): Instant? =
+        if (hasExtra(name)) now.plusSeconds(getIntExtra(name, 0).toLong()) else null
+
+    private companion object {
+        const val TAG = "TestAlarmReceiver"
+    }
+}

@@ -1,0 +1,294 @@
+package de.sununtouch.smartsunrise.domain
+
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotEquals
+import org.junit.Assert.assertTrue
+import org.junit.Test
+import java.time.Duration
+import java.time.Instant
+import kotlin.math.hypot
+import kotlin.random.Random
+
+class AlarmScreenLookTest {
+
+    private val lights = listOf(
+        "default" to ScreenLight(),
+        "warm" to ScreenLight(startColor = 0xFFFF9A3C.toInt(), endColor = 0xFFFFE7A8.toInt()),
+        "pure red" to ScreenLight(startColor = 0xFFFF0000.toInt(), endColor = 0xFFFF0000.toInt()),
+        "mid grey" to ScreenLight(startColor = 0xFF777777.toInt(), endColor = 0xFF767676.toInt()),
+        "violet to blue" to ScreenLight(startColor = 0xFFB8368F.toInt(), endColor = 0xFF5FA0FF.toInt()),
+        "white" to ScreenLight(startColor = 0xFFFFFFFF.toInt(), endColor = 0xFFFFFFFF.toInt(), fadeBetweenColors = false),
+    )
+
+    /** Checks the limits of AL1 for one pair of backgrounds. */
+    private fun assertLimits(textBehind: Int, buttonBehind: Int, where: String) {
+        val colors = AlarmScreenColors.of(textBehind, buttonBehind)
+        val text = listOf(textBehind)
+        val buttons = listOf(buttonBehind)
+        assertTrue("time at $where", ContrastRule.worstContrast(colors.time, text) >= ContrastRule.TEXT)
+        assertTrue("date, name and status at $where", ContrastRule.isReadableText(colors.secondary, text))
+        assertTrue("Stop fill at $where", ContrastRule.isVisibleGraphic(colors.stopFill, buttons))
+        assertTrue("outline at $where", ContrastRule.isVisibleGraphic(colors.outline, buttons))
+        // The text on the filled Stop is the light behind it, so it stands out from the fill as much as the fill does.
+        assertTrue("text on Stop at $where", ReadableColor.contrast(colors.stopText, colors.stopFill) >= ContrastRule.GRAPHIC)
+    }
+
+    @Test
+    fun `the plain light keeps the limits over the whole light phase`() {
+        val start = Instant.parse("2026-12-16T05:00:00Z")
+        val end = start.plus(Duration.ofMinutes(30))
+        for ((name, light) in lights) {
+            val timeline = SunriseTimeline(light, start, end, brightnessSteps = 100)
+            for (percent in 0..100) {
+                val color = timeline.frameAt(start.plusMillis(Duration.ofMinutes(30).toMillis() * percent / 100)).color
+                assertLimits(color, color, "$name $percent %")
+            }
+        }
+    }
+
+    @Test
+    fun `the rising sun keeps the limits behind the texts and the buttons over the whole light phase`() {
+        val width = 1080f
+        val height = 2340f
+        for ((name, light) in lights) {
+            val scene = SunScene(light)
+            for (percent in 0..100) {
+                val frame = scene.frameAt(percent / 100f, width, height)
+                for (flat in listOf(0f, 1f)) {
+                    val flatFrame = scene.frameAt(percent / 100f, width, height, flat)
+                    assertLimits(
+                        scene.skyColorAt(flatFrame, width / 2, height * 0.2f),
+                        scene.skyColorAt(flatFrame, width / 2, height * 0.85f),
+                        "$name sun $percent % flat $flat",
+                    )
+                }
+                assertLimits(
+                    scene.skyColorAt(frame, width * 0.25f, height / 2),
+                    scene.skyColorAt(frame, width * 0.75f, height / 2),
+                    "$name sun landscape $percent %",
+                )
+            }
+        }
+    }
+
+    @Test
+    fun `the waves keep the limits over the whole light phase`() {
+        for ((name, light) in lights) {
+            val palette = WavePalette(light.copy(effect = SunriseEffect.PLASMA))
+            for (percent in 0..100) {
+                val color = palette.typicalColorAt(percent / 100f)
+                assertLimits(color, color, "$name plasma $percent %")
+            }
+        }
+    }
+
+    @Test
+    fun `any color keeps the limits`() {
+        val random = Random(55)
+        repeat(5_000) {
+            val text = random.nextInt() or 0xFF000000.toInt()
+            val button = if (it % 2 == 0) text else random.nextInt() or 0xFF000000.toInt()
+            assertLimits(text, button, "#%08X / #%08X".format(text, button))
+        }
+        for (grey in 0..255) {
+            val color = 0xFF000000.toInt() or (grey shl 16) or (grey shl 8) or grey
+            assertLimits(color, color, "grey $grey")
+        }
+    }
+
+    /** The color the screen shows at a point: the sky, with the sun disc drawn over it as SunSceneCanvas does. */
+    private fun pixelAt(scene: SunScene, frame: SunFrame, x: Float, y: Float): Int {
+        val sky = scene.skyColorAt(frame, x, y)
+        val distance = hypot(x - frame.sunX, y - frame.sunY)
+        if (distance >= frame.sunRadius) return sky
+        val solid = 0.85f * frame.sunRadius
+        val alpha = if (distance <= solid) 1.0 else ((frame.sunRadius - distance) / (frame.sunRadius - solid)).toDouble()
+        return ReadableColor.mix(sky, frame.sunColor or BLACK, alpha)
+    }
+
+    /** A rectangle of a layout, in dp, which the test uses as pixels as well. */
+    private data class Box(val left: Float, val top: Float, val right: Float, val bottom: Float)
+
+    /**
+     * Checks every point of [texts] and [buttons] with the sun disc over the whole light phase: the time and the
+     * outline on the veil they get must keep their limits against what is really behind them.
+     */
+    private fun assertLimitsWithDisc(light: ScreenLight, width: Float, height: Float, texts: Box, buttons: Box, where: String) {
+        val scene = SunScene(light)
+        for (percent in 0..100) {
+            val frame = scene.frameAt(percent / 100f, width, height)
+            fun behind(box: Box) = scene.colorsBehind(frame, box.left, box.top, box.right, box.bottom)
+            fun sky(box: Box) = scene.skyColorAt(frame, (box.left + box.right) / 2, (box.top + box.bottom) / 2)
+            val colors = AlarmScreenColors.of(behind(texts), behind(buttons), sky(texts), sky(buttons))
+            fun points(box: Box) = sequence {
+                var y = box.top
+                while (y <= box.bottom) {
+                    var x = box.left
+                    while (x <= box.right) {
+                        yield(x to y)
+                        x += 4f
+                    }
+                    y += 4f
+                }
+            }
+            for ((x, y) in points(texts)) {
+                val seen = ContrastRule.composite(colors.textScrim, colors.textScrimAlpha.toDouble(), pixelAt(scene, frame, x, y))
+                val contrast = ReadableColor.contrast(colors.time, seen)
+                assertTrue("time at $where $percent % ($x, $y): $contrast", contrast >= ContrastRule.TEXT - 0.01)
+            }
+            for ((x, y) in points(buttons)) {
+                val seen = ContrastRule.composite(colors.buttonScrim, colors.buttonScrimAlpha.toDouble(), pixelAt(scene, frame, x, y))
+                val contrast = ReadableColor.contrast(colors.outline, seen)
+                assertTrue("outline at $where $percent % ($x, $y): $contrast", contrast >= ContrastRule.GRAPHIC - 0.01)
+                // The filled Stop is opaque: each point next to it stands out from its fill or from its edge.
+                val pixel = pixelAt(scene, frame, x, y)
+                val filled = maxOf(ReadableColor.contrast(colors.stopFill, pixel), ReadableColor.contrast(colors.stopEdge, pixel))
+                assertTrue("filled Stop at $where $percent % ($x, $y): $filled", filled >= ContrastRule.GRAPHIC - 0.01)
+            }
+        }
+    }
+
+    @Test
+    fun `the outlined Stop and the texts stay readable while the sun disc passes behind them`() {
+        val portraitTexts = Box(40f, 76f, 320f, 330f)
+        val portraitButtons = Box(24f, 660f, 336f, 756f)
+        val landscapeTexts = Box(40f, 16f, 388f, 344f)
+        val landscapeButtons = Box(412f, 132f, 760f, 228f)
+        for ((name, light) in lights) {
+            for (direction in SunDirection.entries) {
+                for (size in listOf(20, 50, 100)) {
+                    val sun = light.copy(sunDirection = direction, sunSizePercent = size)
+                    assertLimitsWithDisc(sun, 360f, 780f, portraitTexts, portraitButtons, "$name $direction $size portrait")
+                    assertLimitsWithDisc(sun, 800f, 360f, landscapeTexts, landscapeButtons, "$name $direction $size landscape")
+                }
+            }
+        }
+    }
+
+    @Test
+    fun `the veil only comes where the disc needs it`() {
+        val night = 0xFF0A0402.toInt()
+        assertEquals(0f, AlarmScreenColors.of(night, night).buttonScrimAlpha)
+        // A bright disc on a dark sky: neither black nor white reaches 3:1 against both.
+        val colors = AlarmScreenColors.of(listOf(0xFF303030.toInt(), 0xFFF0E0D0.toInt()), listOf(0xFF303030.toInt(), 0xFFF0E0D0.toInt()), 0xFF303030.toInt(), 0xFF303030.toInt())
+        assertTrue(colors.buttonScrimAlpha > 0f)
+        assertTrue(colors.buttonScrimAlpha < 1f)
+        assertEquals(WHITE, colors.outline)
+    }
+
+    @Test
+    fun `the sun does not turn before the sensor knows the edge`() {
+        val turn = SunTurn()
+        // Opened while ringing on a screen the system shows in landscape, before the first reading.
+        assertEquals(0, turn.update(knownEdge = null, displayTurns = 1, isRinging = true))
+        // The first reading agrees with the system.
+        assertEquals(0, turn.update(ScreenEdge.LEFT, displayTurns = 1, isRinging = true))
+    }
+
+    @Test
+    fun `a flat phone in the light phase follows the last upright edge`() {
+        val turn = SunTurn()
+        assertEquals(0, turn.update(knownEdge = null, displayTurns = 0, isRinging = false))
+        // Lying flat with auto-rotate off, last held with its left edge down.
+        assertEquals(1, turn.update(ScreenEdge.LEFT, displayTurns = 0, isRinging = false))
+    }
+
+    @Test
+    fun `the turn stays while ringing until the system turns the screen`() {
+        val turn = SunTurn()
+        assertEquals(1, turn.update(ScreenEdge.LEFT, displayTurns = 0, isRinging = false))
+        // Picked up while ringing: the buttons stay where they are.
+        assertEquals(1, turn.update(ScreenEdge.BOTTOM, displayTurns = 0, isRinging = true))
+        // The system turns the screen: the content follows the phone until it stands upright on it.
+        assertEquals(3, turn.update(ScreenEdge.BOTTOM, displayTurns = 1, isRinging = true))
+        assertEquals(0, turn.update(ScreenEdge.LEFT, displayTurns = 1, isRinging = true))
+        // And keeps that, also when the phone is turned over without the system turning the screen.
+        assertEquals(0, turn.update(ScreenEdge.TOP, displayTurns = 1, isRinging = true))
+        // A flip to the other landscape side is a new turn of the system.
+        assertEquals(0, turn.update(ScreenEdge.RIGHT, displayTurns = 3, isRinging = true))
+    }
+
+    @Test
+    fun `the turn comes back when the system turns the screen back while ringing`() {
+        val turn = SunTurn()
+        assertEquals(0, turn.update(ScreenEdge.BOTTOM, displayTurns = 0, isRinging = true))
+        // The system turns the screen before the sensor has seen the phone turn.
+        assertEquals(3, turn.update(ScreenEdge.BOTTOM, displayTurns = 1, isRinging = true))
+        // And turns it back: the content stands upright again instead of staying sideways.
+        assertEquals(0, turn.update(ScreenEdge.BOTTOM, displayTurns = 0, isRinging = true))
+        // Then it keeps its turn again while the phone is picked up.
+        assertEquals(0, turn.update(ScreenEdge.LEFT, displayTurns = 0, isRinging = true))
+    }
+
+    @Test
+    fun `the first known edge is taken also while ringing`() {
+        val turn = SunTurn()
+        // Opened while ringing, auto-rotate off, the phone held on its side.
+        assertEquals(0, turn.update(knownEdge = null, displayTurns = 0, isRinging = true))
+        assertEquals(1, turn.update(ScreenEdge.LEFT, displayTurns = 0, isRinging = true))
+        // From then on it keeps that turn.
+        assertEquals(1, turn.update(ScreenEdge.BOTTOM, displayTurns = 0, isRinging = true))
+    }
+
+    @Test
+    fun `content is plain black or white once the light is up`() {
+        val dayColors = AlarmScreenColors.of(0xFFDDEEFF.toInt(), 0xFFDDEEFF.toInt())
+        assertEquals(BLACK, dayColors.time)
+        assertEquals(BLACK, dayColors.secondary)
+        assertEquals(BLACK, dayColors.stopFill)
+        assertEquals(BLACK, dayColors.outline)
+        assertTrue(dayColors.darkStatusIcons)
+
+        val red = AlarmScreenColors.of(0xFFA02000.toInt(), 0xFFA02000.toInt())
+        assertEquals(WHITE, red.time)
+        assertFalse(red.darkStatusIcons)
+    }
+
+    @Test
+    fun `content is dimmed at night, but only down to its limit`() {
+        val night = 0xFF0A0402.toInt()
+        val colors = AlarmScreenColors.of(night, night)
+        assertNotEquals(WHITE, colors.time)
+        assertNotEquals(WHITE, colors.outline)
+        assertTrue(ReadableColor.contrast(colors.time, night) >= AlarmScreenColors.NIGHT_TIME_CONTRAST)
+        assertTrue(ReadableColor.contrast(colors.stopFill, night) >= AlarmScreenColors.NIGHT_FILL_CONTRAST)
+        // One step dimmer would fall below the limit, so it is no dimmer than it may be.
+        assertTrue(ReadableColor.contrast(colors.outline, night) < ContrastRule.GRAPHIC + 0.6)
+        assertFalse(colors.darkStatusIcons)
+    }
+
+    @Test
+    fun `Stop is an outline in the light phase and filled from the first ring on`() {
+        assertFalse(isStopFilled(isRinging = false, status = RunStatusKind.LIGHT, hasRung = false))
+        assertFalse(isStopFilled(isRinging = false, status = RunStatusKind.LIGHT_ENDED, hasRung = false))
+        assertFalse(isStopFilled(isRinging = false, status = null, hasRung = false))
+        assertTrue(isStopFilled(isRinging = true, status = null, hasRung = false))
+        assertTrue(isStopFilled(isRinging = false, status = RunStatusKind.RINGING, hasRung = false))
+        assertTrue(isStopFilled(isRinging = false, status = RunStatusKind.SNOOZED_WITH_LIGHT, hasRung = false))
+        // The moment of a snooze in which the status is not known yet.
+        assertTrue(isStopFilled(isRinging = false, status = null, hasRung = true))
+    }
+
+    @Test
+    fun `a screen reader gets a sum instead of a task that needs sight or a gesture`() {
+        for (kind in listOf(DismissTaskKind.SUN_DRAG, DismissTaskKind.MEMORY, DismissTaskKind.SHAKE)) {
+            val task = DismissTask(kind, DismissTaskLevel.HARD, count = 3, sounds = true)
+            val shown = task.forScreenReader(isScreenReaderOn = true)
+            assertEquals(DismissTaskKind.MATH, shown.kind)
+            assertEquals(DismissTaskLevel.HARD, shown.level)
+            assertEquals(1, shown.count)
+            assertEquals(task, task.forScreenReader(isScreenReaderOn = false))
+        }
+        val sums = DismissTask(DismissTaskKind.MATH, DismissTaskLevel.MEDIUM, count = 3)
+        assertEquals(sums, sums.forScreenReader(isScreenReaderOn = true))
+        val none = DismissTask()
+        assertEquals(none, none.forScreenReader(isScreenReaderOn = true))
+        assertFalse(none.forScreenReader(isScreenReaderOn = true).isEnabled)
+    }
+
+    private companion object {
+        const val BLACK = 0xFF000000.toInt()
+        const val WHITE = 0xFFFFFFFF.toInt()
+    }
+}

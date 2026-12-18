@@ -1,0 +1,274 @@
+package de.sununtouch.smartsunrise.backup
+
+import android.app.Application
+import androidx.datastore.preferences.core.Preferences
+import de.sununtouch.smartsunrise.data.AlarmEntity
+import de.sununtouch.smartsunrise.data.DayLooksJson
+import de.sununtouch.smartsunrise.data.SettingsRepository
+import de.sununtouch.smartsunrise.data.TypicalAlarmRows
+import de.sununtouch.smartsunrise.domain.Alarm
+import de.sununtouch.smartsunrise.domain.AlarmSound
+import de.sununtouch.smartsunrise.domain.BeepVoice
+import de.sununtouch.smartsunrise.domain.LeadSound
+import org.json.JSONArray
+import org.json.JSONObject
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.annotation.Config
+import java.io.ByteArrayInputStream
+import java.io.IOException
+import java.io.InputStream
+import java.lang.reflect.Modifier
+import java.time.Instant
+import java.time.LocalTime
+
+// Robolectric for the real org.json, which the Android stubs of a plain JVM test leave out.
+@RunWith(RobolectricTestRunner::class)
+@Config(sdk = [36], application = Application::class)
+class BackupJsonTest {
+
+    @Test
+    fun `every alarm column is exported or left out on purpose`() {
+        val columns = AlarmEntity::class.java.declaredFields
+            .filterNot { Modifier.isStatic(it.modifiers) }
+            .map { it.name }
+            .toSet()
+        val exported = AlarmJson.exportedNames.toSet()
+
+        assertEquals("A column is in both lists", emptySet<String>(), exported intersect AlarmJson.notExported)
+        assertEquals(
+            "Add the new column to AlarmJson, as a field or to notExported",
+            columns,
+            exported + AlarmJson.notExported,
+        )
+    }
+
+    @Test
+    fun `every settings key is backed up or left out on purpose`() {
+        // The keys are private, so they are found by their type, which also finds a key added later.
+        val keys = SettingsRepository::class.java.declaredFields
+            .filter { Modifier.isStatic(it.modifiers) && Preferences.Key::class.java.isAssignableFrom(it.type) }
+            .map { field ->
+                field.isAccessible = true
+                (field.get(null) as Preferences.Key<*>).name
+            }
+            .toSet()
+        val settings = SettingsRepository.BackupKeys.settings.keys
+        val games = SettingsRepository.BackupKeys.games.keys
+        val left = SettingsRepository.BackupKeys.notBackedUp
+
+        assertTrue("Found no keys, the lookup is broken", keys.size > 40)
+        assertEquals(emptySet<String>(), settings intersect games)
+        assertEquals(emptySet<String>(), (settings + games) intersect left)
+        assertEquals("Add the new key to SettingsRepository.BackupKeys", keys, settings + games + left)
+    }
+
+    @Test
+    fun `the left-out settings are exactly the agreed ones`() {
+        assertEquals(
+            setOf(
+                "stopwatch", "timers", "timer_recents", "tutorial_done", "editor_mode_chosen", "vendor_hint_dismissed",
+                "file_logging", "settings_reset", "auto_export_folder", "auto_export_folder_name", "auto_export_last",
+                "auto_export_failed_since", "auto_export_reported", "auto_export_files",
+            ),
+            SettingsRepository.BackupKeys.notBackedUp,
+        )
+        assertEquals(
+            setOf("game_scores", "game_records", "training_records", "sun_2048_best_level"),
+            SettingsRepository.BackupKeys.games.keys,
+        )
+    }
+
+    @Test
+    fun `every exported column comes back with its value`() {
+        // A row with a value off the database default in every column.
+        val row = TypicalAlarmRows.work
+        val json = JSONObject()
+        AlarmJson.exportedNames.forEach { json.put(it, row.getValue(it) ?: JSONObject.NULL) }
+
+        val alarm = AlarmJson.decode(json)
+        val written = AlarmJson.encode(alarm)
+
+        AlarmJson.exportedNames.filter { it != "screenDayLooks" }.forEach { name ->
+            assertEquals(name, row[name].normalized(), written.get(name).normalized())
+        }
+        // The looks are written again in full, so their text differs while the looks are the same.
+        assertEquals(DayLooksJson.decode(row.getValue("screenDayLooks") as String), alarm.screenLight.dayLooks)
+        assertTrue(alarm.screenLight.dayLooks.isNotEmpty())
+    }
+
+    @Test
+    fun `the runs of an alarm stay out of the file`() {
+        val alarm = Alarm(
+            id = 12,
+            time = LocalTime.of(6, 30),
+            enabled = true,
+            snoozedUntil = Instant.parse("2026-12-17T05:40:00Z"),
+            plannedWakeAt = Instant.parse("2026-12-17T05:30:00Z"),
+            unansweredRuns = 2,
+            snoozeCount = 1,
+        )
+
+        val json = AlarmJson.encode(alarm)
+
+        AlarmJson.notExported.forEach { assertTrue(it, !json.has(it)) }
+        assertEquals(alarm.copy(id = 0, snoozedUntil = null, plannedWakeAt = null, unansweredRuns = 0, snoozeCount = 0), AlarmJson.decode(json))
+    }
+
+    @Test
+    fun `a whole file comes back the same`() {
+        val backup = BackupFile(
+            createdAt = Instant.parse("2026-12-17T03:00:00Z"),
+            appVersion = "0.9.5.2",
+            alarms = listOf(Alarm(time = LocalTime.of(6, 0), name = "Work", enabled = true)),
+            templates = listOf(Alarm(time = LocalTime.of(9, 0), name = "Weekend")),
+            settings = mapOf("theme_mode" to "DARK", "timer_duration" to 90_000L, "brightness_steps" to 20, "ask_on_save" to true),
+            games = mapOf("sun_2048_best_level" to 9, "game_records" to "text"),
+        )
+
+        assertEquals(BackupReadResult.Success(backup), BackupJson.decode(BackupJson.encode(backup)))
+    }
+
+    @Test
+    fun `missing, unknown and invalid values fall back to the defaults`() {
+        val alarm = JSONObject()
+            .put("name", 5)
+            .put("minuteOfDay", 1500)
+            .put("soundVolumePercent", 300)
+            .put("screenBrightnessPercent", 0)
+            .put("snoozeMinutes", 15)
+            .put("enabled", "yes")
+            .put("lock", "SOMETHING")
+            .put("soundUri", JSONObject.NULL)
+            .put("ringMinutes", JSONObject.NULL)
+            .put("skippedEpochDay", Long.MAX_VALUE)
+            .put("unknownSetting", true)
+        val file = file()
+            .put("alarms", JSONArray().put(alarm).put(42).put("text"))
+            .put("templates", "not a list")
+            .put("settings", JSONObject().put("theme_mode", 3).put("brightness_steps", 20).put("unknown", 1).put("sun_2048_best_level", 4))
+            .put("games", JSONObject().put("sun_2048_best_level", 7.5).put("game_records", "records"))
+            .put("createdAt", "yesterday")
+            .put("somethingNew", JSONObject())
+
+        val backup = (BackupJson.decode(file.toString()) as BackupReadResult.Success).backup
+
+        assertEquals(listOf(Alarm(time = LocalTime.of(7, 0), snoozeMinutes = 15)), backup.alarms)
+        assertEquals(emptyList<Alarm>(), backup.templates)
+        assertEquals(mapOf("brightness_steps" to 20), backup.settings)
+        assertEquals(mapOf("game_records" to "records"), backup.games)
+        assertEquals(null, backup.createdAt)
+    }
+
+    @Test
+    fun `broken files give their own errors`() {
+        val cases = mapOf(
+            """{"format": "smart-sunrise-backup", "version": 1, "alarms": [""" to BackupReadError.NOT_JSON,
+            "" to BackupReadError.NOT_JSON,
+            "[1, 2]" to BackupReadError.NOT_JSON,
+            """{"format": "other-app", "version": 1}""" to BackupReadError.NOT_A_BACKUP,
+            """{"version": 1, "alarms": []}""" to BackupReadError.NOT_A_BACKUP,
+            """{"format": "smart-sunrise-backup"}""" to BackupReadError.NOT_A_BACKUP,
+            """{"format": "smart-sunrise-backup", "version": "1"}""" to BackupReadError.NOT_A_BACKUP,
+            """{"format": "smart-sunrise-backup", "version": 0}""" to BackupReadError.NOT_A_BACKUP,
+            """{"format": "smart-sunrise-backup", "version": 2}""" to BackupReadError.NEWER_VERSION,
+        )
+
+        cases.forEach { (text, error) ->
+            assertEquals(text, BackupReadResult.Failure(error), BackupJson.read(text.byteInputStream()))
+        }
+    }
+
+    @Test
+    fun `a file above the size limit is refused without reading it all`() {
+        val stream = CountingStream(BackupJson.MAX_BYTES * 3L)
+
+        assertEquals(BackupReadResult.Failure(BackupReadError.TOO_LARGE), BackupJson.read(stream))
+        assertTrue(stream.served <= BackupJson.MAX_BYTES + 1L)
+    }
+
+    @Test
+    fun `too many alarms or templates are refused`() {
+        val many = JSONArray().apply { repeat(BackupJson.MAX_ALARMS + 1) { put(JSONObject()) } }
+
+        assertEquals(BackupReadResult.Failure(BackupReadError.TOO_LARGE), BackupJson.decode(file().put("alarms", many).toString()))
+        assertEquals(BackupReadResult.Failure(BackupReadError.TOO_LARGE), BackupJson.decode(file().put("templates", many).toString()))
+    }
+
+    @Test
+    fun `a stream that fails gives its own error`() {
+        val failing = object : InputStream() {
+            override fun read(): Int = throw IOException("gone")
+        }
+
+        assertEquals(BackupReadResult.Failure(BackupReadError.UNREADABLE), BackupJson.read(failing))
+    }
+
+    @Test
+    fun `a byte order mark in front is accepted`() {
+        val text = "\uFEFF" + file().toString()
+
+        assertTrue(BackupJson.read(ByteArrayInputStream(text.toByteArray())) is BackupReadResult.Success)
+    }
+
+    @Test
+    fun `the preview counts the alarms whose sound file may be missing on another device`() {
+        val time = LocalTime.of(7, 0)
+        val alarms = listOf(
+            Alarm(time = time, sound = AlarmSound(uri = "content://media/external/audio/media/31")),
+            Alarm(time = time, leadSound = LeadSound(enabled = true, uri = "content://com.android.externalstorage.documents/x")),
+            // Not counted: a lead sound that is switched off, the sounds of the app and of the system, and no sound at all.
+            Alarm(time = time, leadSound = LeadSound(enabled = false, uri = "content://media/external/audio/media/31")),
+            Alarm(time = time, sound = AlarmSound(uri = "android.resource://de.sununtouch.smartsunrise/raw/bird_forest")),
+            Alarm(time = time, sound = AlarmSound(uri = BeepVoice().toUri())),
+            Alarm(time = time, sound = AlarmSound(uri = "content://settings/system/alarm_alert")),
+            Alarm(time = time),
+        )
+        val created = Instant.parse("2026-12-17T03:00:00Z")
+        val backup = BackupFile(created, "0.9", alarms, listOf(Alarm(time = time)), emptyMap(), emptyMap())
+
+        assertEquals(
+            BackupPreview(createdAt = created, appVersion = "0.9", alarmCount = 7, templateCount = 1, alarmsWithOwnSound = 2, hasOwnTimerSound = false),
+            backup.preview,
+        )
+    }
+
+    @Test
+    fun `the preview tells a timer sound of the device from those that are the same everywhere`() {
+        fun hasOwnTimerSound(vararg settings: Pair<String, Any>) =
+            BackupFile(null, null, emptyList(), emptyList(), mapOf(*settings), emptyMap()).preview.hasOwnTimerSound
+
+        assertTrue(hasOwnTimerSound("timer_sound" to "content://media/external/audio/media/31"))
+        assertFalse(hasOwnTimerSound("timer_sound" to "system"))
+        assertFalse(hasOwnTimerSound("timer_sound" to "android.resource://de.sununtouch.smartsunrise/raw/x"))
+        assertFalse(hasOwnTimerSound())
+    }
+
+    private fun file() = JSONObject().put("format", BackupJson.FORMAT).put("version", BackupJson.VERSION)
+
+    /** Compares whole numbers whatever their type, as the parser picks Int or Long by size. */
+    private fun Any?.normalized(): Any? = when (this) {
+        JSONObject.NULL -> null
+        is Int -> toLong()
+        else -> this
+    }
+
+    /** Serves [size] bytes of spaces and counts how many were taken. */
+    private class CountingStream(private val size: Long) : InputStream() {
+        var served = 0L
+
+        override fun read(): Int = if (served < size) 32.also { served++ } else -1
+
+        override fun read(buffer: ByteArray, offset: Int, length: Int): Int {
+            if (served >= size) return -1
+            val count = minOf(length.toLong(), size - served).toInt()
+            buffer.fill(32, offset, offset + count)
+            served += count
+            return count
+        }
+    }
+}

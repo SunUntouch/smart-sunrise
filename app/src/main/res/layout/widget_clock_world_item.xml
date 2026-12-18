@@ -1,0 +1,54 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- One world clock, which ClockWidget adds to the widget as often as there is room, with the copies for its outline. -->
+<FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:tools="http://schemas.android.com/tools"
+    android:layout_width="wrap_content"
+    android:layout_height="wrap_content"
+    tools:ignore="RtlHardcoded">
+
+    <include
+        android:id="@+id/widget_clock_world_outline1"
+        layout="@layout/widget_clock_world_text"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:layout_marginLeft="-1.5dp"
+        android:layout_marginTop="-1.5dp"
+        android:layout_marginRight="1.5dp"
+        android:layout_marginBottom="1.5dp" />
+
+    <include
+        android:id="@+id/widget_clock_world_outline2"
+        layout="@layout/widget_clock_world_text"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:layout_marginLeft="1.5dp"
+        android:layout_marginTop="-1.5dp"
+        android:layout_marginRight="-1.5dp"
+        android:layout_marginBottom="1.5dp" />
+
+    <include
+        android:id="@+id/widget_clock_world_outline3"
+        layout="@layout/widget_clock_world_text"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:layout_marginLeft="-1.5dp"
+        android:layout_marginTop="1.5dp"
+        android:layout_marginRight="1.5dp"
+        android:layout_marginBottom="-1.5dp" />
+
+    <include
+        android:id="@+id/widget_clock_world_outline4"
+        layout="@layout/widget_clock_world_text"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:layout_marginLeft="1.5dp"
+        android:layout_marginTop="1.5dp"
+        android:layout_marginRight="-1.5dp"
+        android:layout_marginBottom="-1.5dp" />
+
+    <include
+        android:id="@+id/widget_clock_world"
+        layout="@layout/widget_clock_world_text"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content" />
+</FrameLayout>

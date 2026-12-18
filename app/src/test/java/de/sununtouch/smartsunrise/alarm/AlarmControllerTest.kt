@@ -1,0 +1,725 @@
+package de.sununtouch.smartsunrise.alarm
+
+import android.app.Application
+import androidx.room.Room
+import androidx.test.core.app.ApplicationProvider
+import de.sununtouch.smartsunrise.data.AlarmDatabase
+import de.sununtouch.smartsunrise.data.AlarmRepository
+import de.sununtouch.smartsunrise.domain.AlarmLock
+import de.sununtouch.smartsunrise.domain.Alarm
+import de.sununtouch.smartsunrise.domain.RingBehavior
+import de.sununtouch.smartsunrise.domain.RunQueue
+import de.sununtouch.smartsunrise.domain.ScheduledRun
+import de.sununtouch.smartsunrise.domain.ScreenLight
+import kotlinx.coroutines.test.runTest
+import org.junit.After
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Before
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.annotation.Config
+import java.time.DayOfWeek
+import java.time.LocalTime
+import java.time.ZoneId
+import java.time.ZonedDateTime
+
+@RunWith(RobolectricTestRunner::class)
+@Config(sdk = [36], application = Application::class)
+class AlarmControllerTest {
+
+    private class FakeScheduler : AlarmScheduler {
+        val planned = mutableMapOf<Long, ScheduledRun>()
+
+        override fun schedule(run: ScheduledRun) {
+            planned[run.alarmId] = run
+        }
+
+        override fun cancel(alarmId: Long) {
+            planned.remove(alarmId)
+        }
+    }
+
+    private class FakeRunControl : RunControl {
+        var running: Long? = null
+        val stopped = mutableListOf<Long>()
+
+        override fun isRunning(alarmId: Long) = running == alarmId
+
+        override fun stop(alarmId: Long) {
+            stopped += alarmId
+        }
+
+        val abandoned = mutableListOf<Long>()
+
+        override fun abandonSnooze(alarmId: Long) {
+            abandoned += alarmId
+        }
+    }
+
+    private val berlin = ZoneId.of("Europe/Berlin")
+
+    /** A Monday. */
+    private var now = ZonedDateTime.of(2026, 6, 1, 6, 0, 0, 0, berlin)
+
+    private lateinit var database: AlarmDatabase
+    private lateinit var repository: AlarmRepository
+    private val scheduler = FakeScheduler()
+    private val runControl = FakeRunControl()
+    private lateinit var controller: AlarmController
+
+    @Before
+    fun setUp() {
+        database = Room.inMemoryDatabaseBuilder(
+            ApplicationProvider.getApplicationContext<Application>(),
+            AlarmDatabase::class.java,
+        ).build()
+        repository = AlarmRepository(database.alarmDao())
+        controller = AlarmController(repository, scheduler, runControl) { now }
+    }
+
+    @After
+    fun tearDown() {
+        database.close()
+    }
+
+    private fun alarm(repeatDays: Set<DayOfWeek> = emptySet(), enabled: Boolean = true) = Alarm(
+        time = LocalTime.of(7, 0),
+        repeatDays = repeatDays,
+        enabled = enabled,
+        screenLight = ScreenLight(enabled = false),
+    )
+
+    private fun at(hour: Int, minute: Int = 0, day: Int = 1) =
+        ZonedDateTime.of(2026, 6, day, hour, minute, 0, 0, berlin)
+
+    @Test
+    fun `changing or switching on a snoozed alarm drops the snooze waiting in the service`() = runTest {
+        val id = controller.create(alarm())
+        runControl.running = id
+
+        controller.update(repository.get(id)!!.copy(time = LocalTime.of(8, 0)))
+        controller.setEnabled(id, true)
+
+        assertEquals(listOf(id, id), runControl.abandoned)
+        assertEquals(emptyList<Long>(), runControl.stopped)
+    }
+
+    @Test
+    fun `calling off an alarm that snoozes in the dark drops the snooze without the task`() = runTest {
+        // A snooze in the dark does not count as running, as before smart-sunrise#49 it had ended its run.
+        val repeating = controller.create(alarm(repeatDays = setOf(DayOfWeek.MONDAY)))
+        val oneTime = controller.create(alarm())
+        val deleted = controller.create(alarm())
+
+        controller.skipNextRun(repeating)
+        controller.setEnabled(oneTime, false)
+        controller.delete(deleted)
+
+        assertEquals(listOf(repeating, oneTime, deleted), runControl.abandoned)
+        assertEquals(emptyList<Long>(), runControl.stopped)
+        assertEquals(false, repository.get(oneTime)?.enabled)
+    }
+
+    @Test
+    fun `switching off a running alarm stops it instead of dropping it`() = runTest {
+        val id = controller.create(alarm())
+        runControl.running = id
+
+        controller.setEnabled(id, false)
+
+        assertEquals(listOf(id), runControl.stopped)
+        assertEquals(emptyList<Long>(), runControl.abandoned)
+    }
+
+    @Test
+    fun `dropping the next run of a one-time alarm switches it off`() = runTest {
+        val id = controller.create(alarm())
+
+        controller.dropNextRun(id)
+
+        assertEquals(false, repository.get(id)?.enabled)
+        assertNull(scheduler.planned[id])
+    }
+
+    @Test
+    fun `dropping the next run of a one-time alarm set to delete itself deletes it`() = runTest {
+        val id = controller.create(alarm().copy(deleteAfterRinging = true))
+
+        controller.dropNextRun(id)
+
+        assertNull(repository.get(id))
+        assertNull(scheduler.planned[id])
+    }
+
+    @Test
+    fun `dropping the next run of a repeating alarm only skips it`() = runTest {
+        val id = controller.create(alarm(repeatDays = DayOfWeek.entries.toSet()).copy(deleteAfterRinging = true))
+        val planned = repository.get(id)?.plannedWakeAt
+
+        controller.dropNextRun(id)
+
+        val stored = repository.get(id)
+        assertEquals(true, stored?.enabled)
+        assertEquals(planned?.plus(java.time.Duration.ofDays(1)), stored?.plannedWakeAt)
+    }
+
+    @Test
+    fun `switching an alarm clears a skipped run`() = runTest {
+        val id = controller.create(alarm(repeatDays = DayOfWeek.entries.toSet()))
+        controller.skipNextRun(id)
+
+        controller.setEnabled(id, true)
+
+        assertNull(repository.get(id)?.skippedDate)
+    }
+
+    @Test
+    fun `the snooze limit ends the snoozing until the next run`() = runTest {
+        val id = controller.create(alarm(repeatDays = DayOfWeek.entries.toSet()).copy(snoozeLimit = 2))
+
+        controller.onRunSnoozed(id)
+        assertEquals(true, repository.get(id)?.canSnooze)
+        controller.onRunSnoozed(id)
+        assertEquals(false, repository.get(id)?.canSnooze)
+
+        controller.onRunDismissed(id, at(7).toInstant())
+        assertEquals(true, repository.get(id)?.canSnooze)
+    }
+
+    @Test
+    fun `enabling plans the alarm and disabling removes it`() = runTest {
+        val id = repository.add(alarm(enabled = false))
+
+        controller.setEnabled(id, true)
+        assertTrue(repository.get(id)!!.enabled)
+        assertEquals(at(7).toInstant(), scheduler.planned[id]?.wake?.wakeAt)
+
+        controller.setEnabled(id, false)
+        assertFalse(repository.get(id)!!.enabled)
+        assertNull(scheduler.planned[id])
+    }
+
+    /** Legacy bug: a deleted alarm stayed planned and fired with the ID of a different alarm. */
+    @Test
+    fun `deleting removes the planned alarm`() = runTest {
+        val id = repository.add(alarm())
+        controller.setEnabled(id, true)
+
+        controller.delete(id)
+
+        assertNull(scheduler.planned[id])
+        assertNull(repository.get(id))
+    }
+
+    @Test
+    fun `updating replans an enabled alarm`() = runTest {
+        val id = repository.add(alarm())
+        controller.setEnabled(id, true)
+
+        controller.update(repository.get(id)!!.copy(time = LocalTime.of(8, 0)))
+
+        assertEquals(at(8).toInstant(), scheduler.planned[id]?.wake?.wakeAt)
+    }
+
+    @Test
+    fun `dismissing a one-shot alarm turns it off`() = runTest {
+        val id = repository.add(alarm())
+        controller.setEnabled(id, true)
+        now = at(7, 1)
+
+        controller.onRunDismissed(id, at(7).toInstant())
+
+        assertFalse(repository.get(id)!!.enabled)
+        assertNull(scheduler.planned[id])
+    }
+
+    @Test
+    fun `dismissing a repeating alarm plans its next day`() = runTest {
+        val id = repository.add(alarm(repeatDays = setOf(DayOfWeek.MONDAY)))
+        controller.setEnabled(id, true)
+        now = at(7, 1)
+
+        controller.onRunDismissed(id, at(7).toInstant())
+
+        assertTrue(repository.get(id)!!.enabled)
+        assertEquals(at(7, day = 8).toInstant(), scheduler.planned[id]?.wake?.wakeAt)
+    }
+
+    @Test
+    fun `dismissing during the light phase does not plan the same wake-up time again`() = runTest {
+        val id = repository.add(
+            alarm(repeatDays = setOf(DayOfWeek.MONDAY, DayOfWeek.TUESDAY))
+                .copy(screenLight = ScreenLight(enabled = true, leadMinutes = 30)),
+        )
+        controller.setEnabled(id, true)
+        now = at(6, 45)
+
+        controller.onRunDismissed(id, at(7).toInstant())
+
+        assertEquals(at(7, day = 2).toInstant(), scheduler.planned[id]?.wake?.wakeAt)
+    }
+
+    @Test
+    fun `opening the app after stopping during the light does not bring the run back`() = runTest {
+        // As seen on 2026-11-04: stopped at 06:50 for 07:00, and the app opened at 06:56 planned 07:00 again.
+        val id = repository.add(
+            alarm(repeatDays = setOf(DayOfWeek.MONDAY, DayOfWeek.TUESDAY))
+                .copy(screenLight = ScreenLight(enabled = true, leadMinutes = 10)),
+        )
+        controller.setEnabled(id, true)
+        now = at(6, 50)
+        controller.onRunDismissed(id, at(7).toInstant())
+        now = at(6, 56)
+
+        controller.rescheduleAll()
+
+        assertEquals(at(7, day = 2).toInstant(), scheduler.planned[id]?.wake?.wakeAt)
+    }
+
+    @Test
+    fun `a kept run keeps its whole light`() = runTest {
+        // The kept run is planned from just before its wake-up time, which must not shorten the light to that moment.
+        val id = repository.add(alarm().copy(screenLight = ScreenLight(enabled = true, leadMinutes = 10)))
+        controller.setEnabled(id, true)
+        now = at(6, 30)
+
+        controller.rescheduleAll()
+
+        assertEquals(at(7).toInstant(), scheduler.planned[id]?.wake?.wakeAt)
+        assertEquals(at(6, 50).toInstant(), scheduler.planned[id]?.wake?.screenStartAt)
+    }
+
+    @Test
+    fun `a change of the clock plans from now again`() = runTest {
+        val id = repository.add(alarm(repeatDays = setOf(DayOfWeek.MONDAY, DayOfWeek.TUESDAY)))
+        controller.setEnabled(id, true)
+        now = at(6, 50)
+        controller.onRunDismissed(id, at(7).toInstant())
+        now = at(6, 56)
+
+        controller.rescheduleAll(keepPlannedRuns = false)
+
+        assertEquals(at(7).toInstant(), scheduler.planned[id]?.wake?.wakeAt)
+    }
+
+    @Test
+    fun `snoozing plans the full snooze time and dismissing clears it`() = runTest {
+        val id = repository.add(alarm(repeatDays = setOf(DayOfWeek.MONDAY)))
+        controller.setEnabled(id, true)
+        now = at(7)
+
+        controller.onRunSnoozed(id)
+
+        val snoozeEnd = at(7, 10).toInstant()
+        assertEquals(snoozeEnd, repository.get(id)!!.snoozedUntil)
+        assertEquals(snoozeEnd, scheduler.planned[id]?.wake?.wakeAt)
+
+        now = at(7, 10)
+        controller.onRunDismissed(id, snoozeEnd)
+
+        assertNull(repository.get(id)!!.snoozedUntil)
+        assertEquals(at(7, day = 8).toInstant(), scheduler.planned[id]?.wake?.wakeAt)
+    }
+
+    @Test
+    fun `snoozing is ignored when the alarm does not allow it`() = runTest {
+        val id = repository.add(alarm().copy(snoozeMinutes = 0))
+        controller.setEnabled(id, true)
+
+        controller.onRunSnoozed(id)
+
+        assertNull(repository.get(id)!!.snoozedUntil)
+    }
+
+    private fun ringing(repeats: Int) = RingBehavior(ringMinutes = 10, repeatCount = repeats, pauseMinutes = 5)
+
+    @Test
+    fun `unanswered run rings again after the pause and counts the repeat`() = runTest {
+        val id = repository.add(alarm().copy(ringing = ringing(repeats = 2)))
+        controller.setEnabled(id, true)
+        now = at(7, 10)
+
+        assertTrue(controller.onRunUnanswered(id, at(7).toInstant()))
+
+        assertEquals(at(7, 15).toInstant(), scheduler.planned[id]?.wake?.wakeAt)
+        assertEquals(1, repository.get(id)!!.unansweredRuns)
+        assertTrue(repository.get(id)!!.enabled)
+    }
+
+    @Test
+    fun `last repeat of a one-shot alarm ends it as missed`() = runTest {
+        val id = repository.add(alarm().copy(ringing = ringing(repeats = 1)))
+        controller.setEnabled(id, true)
+        now = at(7, 10)
+        assertTrue(controller.onRunUnanswered(id, at(7).toInstant()))
+        now = at(7, 25)
+
+        assertFalse(controller.onRunUnanswered(id, at(7, 15).toInstant()))
+
+        val alarm = repository.get(id)!!
+        assertFalse(alarm.enabled)
+        assertEquals(0, alarm.unansweredRuns)
+        assertNull(alarm.snoozedUntil)
+        assertNull(scheduler.planned[id])
+    }
+
+    @Test
+    fun `alarm without repeats is missed after its first run`() = runTest {
+        val id = repository.add(alarm().copy(ringing = ringing(repeats = 0)))
+        controller.setEnabled(id, true)
+        now = at(7, 10)
+
+        assertFalse(controller.onRunUnanswered(id, at(7).toInstant()))
+    }
+
+    @Test
+    fun `missed repeating alarm returns to its next day`() = runTest {
+        val id = repository.add(
+            alarm(repeatDays = setOf(DayOfWeek.MONDAY)).copy(ringing = ringing(repeats = 0)),
+        )
+        controller.setEnabled(id, true)
+        now = at(7, 10)
+
+        assertFalse(controller.onRunUnanswered(id, at(7).toInstant()))
+
+        assertTrue(repository.get(id)!!.enabled)
+        assertEquals(at(7, day = 8).toInstant(), scheduler.planned[id]?.wake?.wakeAt)
+    }
+
+    @Test
+    fun `alarm repeating until stopped never runs out of repeats`() = runTest {
+        val id = repository.add(alarm().copy(ringing = ringing(repeats = RingBehavior.UNTIL_STOPPED)))
+        controller.setEnabled(id, true)
+
+        repeat(50) { assertTrue(controller.onRunUnanswered(id, at(7).toInstant())) }
+    }
+
+    @Test
+    fun `stopping and snoozing give back all repeats`() = runTest {
+        val id = repository.add(
+            alarm(repeatDays = setOf(DayOfWeek.MONDAY)).copy(ringing = ringing(repeats = 2)),
+        )
+        controller.setEnabled(id, true)
+        now = at(7, 10)
+        controller.onRunUnanswered(id, at(7).toInstant())
+        assertEquals(1, repository.get(id)!!.unansweredRuns)
+
+        controller.onRunSnoozed(id)
+        assertEquals(0, repository.get(id)!!.unansweredRuns)
+
+        controller.onRunUnanswered(id, at(7).toInstant())
+        controller.onRunDismissed(id, at(7).toInstant())
+        assertEquals(0, repository.get(id)!!.unansweredRuns)
+    }
+
+    @Test
+    fun `repeat count survives a restart during the pause`() = runTest {
+        val id = repository.add(alarm().copy(ringing = ringing(repeats = 2)))
+        controller.setEnabled(id, true)
+        now = at(7, 10)
+        controller.onRunUnanswered(id, at(7).toInstant())
+
+        controller.rescheduleAll()
+
+        assertEquals(at(7, 15).toInstant(), scheduler.planned[id]?.wake?.wakeAt)
+        assertEquals(1, repository.get(id)!!.unansweredRuns)
+    }
+
+    @Test
+    fun `a locked alarm stays, even when it is set to delete itself or asked to go`() = runTest {
+        val id = repository.add(alarm().copy(deleteAfterRinging = true, lock = AlarmLock.DELETE))
+        controller.setEnabled(id, true)
+        now = at(7, 1)
+
+        controller.onRunDismissed(id, at(7).toInstant())
+        controller.delete(id)
+
+        assertEquals(false, repository.get(id)?.enabled)
+    }
+
+    @Test
+    fun `alarm set to delete itself goes away after stopping`() = runTest {
+        val id = repository.add(alarm().copy(deleteAfterRinging = true))
+        controller.setEnabled(id, true)
+        now = at(7, 1)
+
+        controller.onRunDismissed(id, at(7).toInstant())
+
+        assertNull(repository.get(id))
+        assertNull(scheduler.planned[id])
+    }
+
+    @Test
+    fun `repeating alarm stays after stopping even if set to delete itself`() = runTest {
+        val id = repository.add(
+            alarm(repeatDays = setOf(DayOfWeek.MONDAY)).copy(deleteAfterRinging = true),
+        )
+        controller.setEnabled(id, true)
+        now = at(7, 1)
+
+        controller.onRunDismissed(id, at(7).toInstant())
+
+        assertEquals(true, repository.get(id)?.enabled)
+        assertNotNull(scheduler.planned[id])
+    }
+
+    @Test
+    fun `alarm set to delete itself stays while snoozed and goes away after stopping then`() = runTest {
+        val id = repository.add(alarm().copy(deleteAfterRinging = true))
+        controller.setEnabled(id, true)
+        now = at(7)
+
+        controller.onRunSnoozed(id)
+        assertTrue(repository.get(id)!!.enabled)
+        assertEquals(at(7, 10).toInstant(), scheduler.planned[id]?.wake?.wakeAt)
+
+        now = at(7, 10)
+        controller.onRunDismissed(id, at(7, 10).toInstant())
+        assertNull(repository.get(id))
+    }
+
+    @Test
+    fun `alarm set to delete itself goes away only after its last unanswered run`() = runTest {
+        val id = repository.add(
+            alarm().copy(deleteAfterRinging = true, ringing = ringing(repeats = 1)),
+        )
+        controller.setEnabled(id, true)
+        now = at(7, 10)
+
+        assertTrue(controller.onRunUnanswered(id, at(7).toInstant()))
+        assertTrue(repository.get(id)!!.enabled)
+
+        now = at(7, 25)
+        assertFalse(controller.onRunUnanswered(id, at(7, 15).toInstant()))
+        assertNull(repository.get(id))
+        assertNull(scheduler.planned[id])
+    }
+
+    @Test
+    fun `rescheduling plans only enabled alarms`() = runTest {
+        val enabled = repository.add(alarm())
+        val disabled = repository.add(alarm(enabled = false))
+
+        controller.rescheduleAll()
+
+        assertEquals(at(7).toInstant(), scheduler.planned[enabled]?.wake?.wakeAt)
+        assertNull(scheduler.planned[disabled])
+    }
+
+    @Test
+    fun `rescheduling keeps a pending snooze`() = runTest {
+        val id = repository.add(alarm())
+        controller.setEnabled(id, true)
+        controller.onRunSnoozed(id)
+
+        controller.rescheduleAll()
+
+        assertEquals(at(6, 10).toInstant(), scheduler.planned[id]?.wake?.wakeAt)
+    }
+
+    @Test
+    fun `rescheduling keeps a planned run that is still ahead`() = runTest {
+        val id = repository.add(alarm())
+        controller.setEnabled(id, true)
+        now = at(6, 30)
+
+        controller.rescheduleAll()
+
+        assertEquals(at(7).toInstant(), scheduler.planned[id]?.wake?.wakeAt)
+    }
+
+    @Test
+    fun `regular run missed recently while the device was off rings right away`() = runTest {
+        val id = repository.add(alarm(repeatDays = setOf(DayOfWeek.MONDAY)))
+        controller.setEnabled(id, true)
+        now = at(7, 10)
+
+        controller.rescheduleAll()
+
+        assertEquals(at(7, 10).toInstant().plusSeconds(5), scheduler.planned[id]?.wake?.wakeAt)
+        assertEquals(at(7, 10).toInstant().plusSeconds(5), repository.get(id)!!.plannedWakeAt)
+    }
+
+    /** Whether the stored planning outdates [run] at [now], as the service checks a run delivered again. */
+    private suspend fun isOutdated(id: Long, run: ScheduledRun): Boolean {
+        val alarm = repository.get(id)!!
+        return RunQueue.isOutdatedBySnooze(run, alarm.snoozedUntil, now.toInstant()) ||
+            RunQueue.isOutdatedByPlanning(run, alarm.enabled, alarm.plannedWakeAt, now.toInstant())
+    }
+
+    @Test
+    fun `a run delivered again after a stop of the repeating alarm is outdated`() = runTest {
+        val id = controller.create(alarm(repeatDays = DayOfWeek.entries.toSet()))
+        val run = scheduler.planned[id]!!
+        now = at(7, 2)
+
+        controller.onRunDismissed(id, run.wake.wakeAt)
+
+        assertTrue(isOutdated(id, run))
+    }
+
+    @Test
+    fun `a run delivered again during its light or ringing still counts after the app was opened`() = runTest {
+        val id = controller.create(alarm(repeatDays = DayOfWeek.entries.toSet()))
+        val run = scheduler.planned[id]!!
+
+        // Opened during the light: the planned run stays.
+        now = at(6, 50)
+        controller.rescheduleAll()
+        assertFalse(isOutdated(id, run))
+
+        // Opened while it rings: planned again as a missed run a few seconds later, which is over by the kill.
+        now = at(7, 2)
+        controller.rescheduleAll()
+        now = at(7, 5)
+        assertFalse(isOutdated(id, run))
+
+        // The same after a change of the clock, which plans from now.
+        now = at(7, 6)
+        controller.rescheduleAll(keepPlannedRuns = false)
+        now = at(7, 8)
+        assertFalse(isOutdated(id, run))
+    }
+
+    @Test
+    fun `dismissing a recovered run returns to the regular schedule`() = runTest {
+        val id = repository.add(alarm(repeatDays = setOf(DayOfWeek.MONDAY)))
+        controller.setEnabled(id, true)
+        now = at(7, 10)
+        controller.rescheduleAll()
+        val recoveredWake = scheduler.planned[id]!!.wake.wakeAt
+
+        now = at(7, 11)
+        controller.onRunDismissed(id, recoveredWake)
+
+        assertNull(repository.get(id)!!.snoozedUntil)
+        assertEquals(at(7, day = 8).toInstant(), scheduler.planned[id]?.wake?.wakeAt)
+    }
+
+    @Test
+    fun `rescheduling twice does not delay a recovered run further than its own delay`() = runTest {
+        val id = repository.add(alarm())
+        controller.setEnabled(id, true)
+        now = at(7, 10)
+        controller.rescheduleAll()
+        val recoveredWake = scheduler.planned[id]!!.wake.wakeAt
+
+        controller.rescheduleAll()
+
+        assertEquals(recoveredWake, scheduler.planned[id]?.wake?.wakeAt)
+    }
+
+    @Test
+    fun `repeating run missed long ago returns to the regular schedule`() = runTest {
+        val id = repository.add(alarm(repeatDays = setOf(DayOfWeek.MONDAY)))
+        controller.setEnabled(id, true)
+        now = at(9)
+
+        controller.rescheduleAll()
+
+        assertTrue(repository.get(id)!!.enabled)
+        assertEquals(at(7, day = 8).toInstant(), scheduler.planned[id]?.wake?.wakeAt)
+    }
+
+    @Test
+    fun `one-shot run missed long ago turns off`() = runTest {
+        val id = repository.add(alarm())
+        controller.setEnabled(id, true)
+        now = at(9)
+
+        controller.rescheduleAll()
+
+        assertFalse(repository.get(id)!!.enabled)
+        assertNull(repository.get(id)!!.plannedWakeAt)
+        assertNull(scheduler.planned[id])
+    }
+
+    @Test
+    fun `snooze that expired recently while the device was off rings right away`() = runTest {
+        val id = repository.add(alarm())
+        controller.setEnabled(id, true)
+        controller.onRunSnoozed(id)
+        now = at(6, 30)
+
+        controller.rescheduleAll()
+
+        assertEquals(at(6, 30).toInstant().plusSeconds(5), scheduler.planned[id]?.wake?.wakeAt)
+    }
+
+    @Test
+    fun `snooze that expired long ago returns to the regular schedule`() = runTest {
+        val id = repository.add(alarm(repeatDays = setOf(DayOfWeek.MONDAY)))
+        controller.setEnabled(id, true)
+        now = at(7)
+        controller.onRunSnoozed(id)
+        now = at(9)
+
+        controller.rescheduleAll()
+
+        assertNull(repository.get(id)!!.snoozedUntil)
+        assertEquals(at(7, day = 8).toInstant(), scheduler.planned[id]?.wake?.wakeAt)
+    }
+
+    @Test
+    fun `skipping during the run stops it instead of skipping the next day`() = runTest {
+        val id = controller.create(alarm(repeatDays = DayOfWeek.entries.toSet()))
+        val planned = repository.get(id)?.plannedWakeAt
+        runControl.running = id
+
+        controller.skipNextRun(id)
+
+        assertEquals(listOf(id), runControl.stopped)
+        assertNull(repository.get(id)?.skippedDate)
+        assertEquals(planned, repository.get(id)?.plannedWakeAt)
+    }
+
+    @Test
+    fun `switching off a running alarm stops its run`() = runTest {
+        val id = controller.create(alarm())
+        runControl.running = id
+
+        controller.setEnabled(id, false)
+
+        assertEquals(listOf(id), runControl.stopped)
+        assertEquals(false, repository.get(id)?.enabled)
+    }
+
+    @Test
+    fun `deleting a running alarm stops its run`() = runTest {
+        val id = controller.create(alarm())
+        runControl.running = id
+
+        controller.delete(id)
+
+        assertEquals(listOf(id), runControl.stopped)
+        assertNull(repository.get(id))
+    }
+
+    @Test
+    fun `deleting a locked running alarm leaves the run alone`() = runTest {
+        val id = repository.add(alarm().copy(lock = AlarmLock.DELETE))
+        runControl.running = id
+
+        controller.delete(id)
+
+        assertTrue(runControl.stopped.isEmpty())
+        assertNotNull(repository.get(id))
+    }
+
+    @Test
+    fun `changing alarms that are not running stops nothing`() = runTest {
+        val id = controller.create(alarm(repeatDays = DayOfWeek.entries.toSet()))
+        runControl.running = id + 1
+
+        controller.skipNextRun(id)
+        controller.setEnabled(id, false)
+        controller.delete(id)
+
+        assertTrue(runControl.stopped.isEmpty())
+    }
+}

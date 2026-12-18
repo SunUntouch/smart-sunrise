@@ -1,0 +1,160 @@
+{
+  "formatVersion": 1,
+  "database": {
+    "version": 1,
+    "identityHash": "271aae9e009c0f55124f482b96db37b7",
+    "entities": [
+      {
+        "tableName": "alarms",
+        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, `name` TEXT NOT NULL, `minuteOfDay` INTEGER NOT NULL, `repeatDaysMask` INTEGER NOT NULL, `enabled` INTEGER NOT NULL, `snoozeMinutes` INTEGER NOT NULL, `soundUri` TEXT, `soundStartOffsetSeconds` INTEGER NOT NULL, `soundVolumePercent` INTEGER NOT NULL, `soundFadeInEnabled` INTEGER NOT NULL, `soundFadeInSeconds` INTEGER NOT NULL, `vibrationEnabled` INTEGER NOT NULL, `vibrationStrengthPercent` INTEGER NOT NULL, `screenEnabled` INTEGER NOT NULL, `screenBrightnessPercent` INTEGER NOT NULL, `screenLeadMinutes` INTEGER NOT NULL, `screenStartColor` INTEGER NOT NULL, `screenEndColor` INTEGER NOT NULL, `screenFadeBetweenColors` INTEGER NOT NULL, `ledEnabled` INTEGER NOT NULL, `ledLeadMinutes` INTEGER NOT NULL, `snoozedUntilEpochMillis` INTEGER, `plannedWakeAtEpochMillis` INTEGER)",
+        "fields": [
+          {
+            "fieldPath": "id",
+            "columnName": "id",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "name",
+            "columnName": "name",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "minuteOfDay",
+            "columnName": "minuteOfDay",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "repeatDaysMask",
+            "columnName": "repeatDaysMask",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "enabled",
+            "columnName": "enabled",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "snoozeMinutes",
+            "columnName": "snoozeMinutes",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "soundUri",
+            "columnName": "soundUri",
+            "affinity": "TEXT"
+          },
+          {
+            "fieldPath": "soundStartOffsetSeconds",
+            "columnName": "soundStartOffsetSeconds",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "soundVolumePercent",
+            "columnName": "soundVolumePercent",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "soundFadeInEnabled",
+            "columnName": "soundFadeInEnabled",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "soundFadeInSeconds",
+            "columnName": "soundFadeInSeconds",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "vibrationEnabled",
+            "columnName": "vibrationEnabled",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "vibrationStrengthPercent",
+            "columnName": "vibrationStrengthPercent",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "screenEnabled",
+            "columnName": "screenEnabled",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "screenBrightnessPercent",
+            "columnName": "screenBrightnessPercent",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "screenLeadMinutes",
+            "columnName": "screenLeadMinutes",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "screenStartColor",
+            "columnName": "screenStartColor",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "screenEndColor",
+            "columnName": "screenEndColor",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "screenFadeBetweenColors",
+            "columnName": "screenFadeBetweenColors",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "ledEnabled",
+            "columnName": "ledEnabled",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "ledLeadMinutes",
+            "columnName": "ledLeadMinutes",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "snoozedUntilEpochMillis",
+            "columnName": "snoozedUntilEpochMillis",
+            "affinity": "INTEGER"
+          },
+          {
+            "fieldPath": "plannedWakeAtEpochMillis",
+            "columnName": "plannedWakeAtEpochMillis",
+            "affinity": "INTEGER"
+          }
+        ],
+        "primaryKey": {
+          "autoGenerate": true,
+          "columnNames": [
+            "id"
+          ]
+        }
+      }
+    ],
+    "setupQueries": [
+      "CREATE TABLE IF NOT EXISTS room_master_table (id INTEGER PRIMARY KEY,identity_hash TEXT)",
+      "INSERT OR REPLACE INTO room_master_table (id,identity_hash) VALUES(42, '271aae9e009c0f55124f482b96db37b7')"
+    ]
+  }
+}

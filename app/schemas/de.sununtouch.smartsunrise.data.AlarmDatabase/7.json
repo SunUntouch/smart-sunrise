@@ -1,0 +1,258 @@
+{
+  "formatVersion": 1,
+  "database": {
+    "version": 7,
+    "identityHash": "fb4ddbdbfd359cf65d184bf6aba6c204",
+    "entities": [
+      {
+        "tableName": "alarms",
+        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, `name` TEXT NOT NULL, `minuteOfDay` INTEGER NOT NULL, `repeatDaysMask` INTEGER NOT NULL, `enabled` INTEGER NOT NULL, `snoozeMinutes` INTEGER NOT NULL, `soundUri` TEXT, `soundStartOffsetSeconds` INTEGER NOT NULL, `soundVolumePercent` INTEGER NOT NULL, `soundFadeInEnabled` INTEGER NOT NULL, `soundFadeInSeconds` INTEGER NOT NULL, `vibrationEnabled` INTEGER NOT NULL, `vibrationStrengthPercent` INTEGER NOT NULL, `screenEnabled` INTEGER NOT NULL, `screenBrightnessPercent` INTEGER NOT NULL, `screenLeadMinutes` INTEGER NOT NULL, `screenStartColor` INTEGER NOT NULL, `screenEndColor` INTEGER NOT NULL, `screenFadeBetweenColors` INTEGER NOT NULL, `ledEnabled` INTEGER NOT NULL, `ledLeadMinutes` INTEGER NOT NULL, `snoozedUntilEpochMillis` INTEGER, `plannedWakeAtEpochMillis` INTEGER, `ringMinutes` INTEGER NOT NULL DEFAULT 10, `repeatCount` INTEGER NOT NULL DEFAULT 2, `pauseMinutes` INTEGER NOT NULL DEFAULT 10, `unansweredRuns` INTEGER NOT NULL DEFAULT 0, `deleteAfterRinging` INTEGER NOT NULL DEFAULT 0, `screenEffect` TEXT NOT NULL DEFAULT 'GRADIENT', `screenSunSizePercent` INTEGER NOT NULL DEFAULT 50, `screenGlowPercent` INTEGER NOT NULL DEFAULT 50, `screenSunSmallSizePercent` INTEGER NOT NULL DEFAULT 20, `screenSunSizeMode` TEXT NOT NULL DEFAULT 'CONSTANT', `screenSunDirection` TEXT NOT NULL DEFAULT 'FROM_BOTTOM', `screenSunStyle` TEXT NOT NULL DEFAULT 'NATURAL', `screenPlasmaSizePercent` INTEGER NOT NULL DEFAULT 100, `screenPlasmaSpeedPercent` INTEGER NOT NULL DEFAULT 100)",
+        "fields": [
+          {
+            "fieldPath": "id",
+            "columnName": "id",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "name",
+            "columnName": "name",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "minuteOfDay",
+            "columnName": "minuteOfDay",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "repeatDaysMask",
+            "columnName": "repeatDaysMask",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "enabled",
+            "columnName": "enabled",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "snoozeMinutes",
+            "columnName": "snoozeMinutes",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "soundUri",
+            "columnName": "soundUri",
+            "affinity": "TEXT"
+          },
+          {
+            "fieldPath": "soundStartOffsetSeconds",
+            "columnName": "soundStartOffsetSeconds",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "soundVolumePercent",
+            "columnName": "soundVolumePercent",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "soundFadeInEnabled",
+            "columnName": "soundFadeInEnabled",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "soundFadeInSeconds",
+            "columnName": "soundFadeInSeconds",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "vibrationEnabled",
+            "columnName": "vibrationEnabled",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "vibrationStrengthPercent",
+            "columnName": "vibrationStrengthPercent",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "screenEnabled",
+            "columnName": "screenEnabled",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "screenBrightnessPercent",
+            "columnName": "screenBrightnessPercent",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "screenLeadMinutes",
+            "columnName": "screenLeadMinutes",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "screenStartColor",
+            "columnName": "screenStartColor",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "screenEndColor",
+            "columnName": "screenEndColor",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "screenFadeBetweenColors",
+            "columnName": "screenFadeBetweenColors",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "ledEnabled",
+            "columnName": "ledEnabled",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "ledLeadMinutes",
+            "columnName": "ledLeadMinutes",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "snoozedUntilEpochMillis",
+            "columnName": "snoozedUntilEpochMillis",
+            "affinity": "INTEGER"
+          },
+          {
+            "fieldPath": "plannedWakeAtEpochMillis",
+            "columnName": "plannedWakeAtEpochMillis",
+            "affinity": "INTEGER"
+          },
+          {
+            "fieldPath": "ringMinutes",
+            "columnName": "ringMinutes",
+            "affinity": "INTEGER",
+            "notNull": true,
+            "defaultValue": "10"
+          },
+          {
+            "fieldPath": "repeatCount",
+            "columnName": "repeatCount",
+            "affinity": "INTEGER",
+            "notNull": true,
+            "defaultValue": "2"
+          },
+          {
+            "fieldPath": "pauseMinutes",
+            "columnName": "pauseMinutes",
+            "affinity": "INTEGER",
+            "notNull": true,
+            "defaultValue": "10"
+          },
+          {
+            "fieldPath": "unansweredRuns",
+            "columnName": "unansweredRuns",
+            "affinity": "INTEGER",
+            "notNull": true,
+            "defaultValue": "0"
+          },
+          {
+            "fieldPath": "deleteAfterRinging",
+            "columnName": "deleteAfterRinging",
+            "affinity": "INTEGER",
+            "notNull": true,
+            "defaultValue": "0"
+          },
+          {
+            "fieldPath": "screenEffect",
+            "columnName": "screenEffect",
+            "affinity": "TEXT",
+            "notNull": true,
+            "defaultValue": "'GRADIENT'"
+          },
+          {
+            "fieldPath": "screenSunSizePercent",
+            "columnName": "screenSunSizePercent",
+            "affinity": "INTEGER",
+            "notNull": true,
+            "defaultValue": "50"
+          },
+          {
+            "fieldPath": "screenGlowPercent",
+            "columnName": "screenGlowPercent",
+            "affinity": "INTEGER",
+            "notNull": true,
+            "defaultValue": "50"
+          },
+          {
+            "fieldPath": "screenSunSmallSizePercent",
+            "columnName": "screenSunSmallSizePercent",
+            "affinity": "INTEGER",
+            "notNull": true,
+            "defaultValue": "20"
+          },
+          {
+            "fieldPath": "screenSunSizeMode",
+            "columnName": "screenSunSizeMode",
+            "affinity": "TEXT",
+            "notNull": true,
+            "defaultValue": "'CONSTANT'"
+          },
+          {
+            "fieldPath": "screenSunDirection",
+            "columnName": "screenSunDirection",
+            "affinity": "TEXT",
+            "notNull": true,
+            "defaultValue": "'FROM_BOTTOM'"
+          },
+          {
+            "fieldPath": "screenSunStyle",
+            "columnName": "screenSunStyle",
+            "affinity": "TEXT",
+            "notNull": true,
+            "defaultValue": "'NATURAL'"
+          },
+          {
+            "fieldPath": "screenPlasmaSizePercent",
+            "columnName": "screenPlasmaSizePercent",
+            "affinity": "INTEGER",
+            "notNull": true,
+            "defaultValue": "100"
+          },
+          {
+            "fieldPath": "screenPlasmaSpeedPercent",
+            "columnName": "screenPlasmaSpeedPercent",
+            "affinity": "INTEGER",
+            "notNull": true,
+            "defaultValue": "100"
+          }
+        ],
+        "primaryKey": {
+          "autoGenerate": true,
+          "columnNames": [
+            "id"
+          ]
+        }
+      }
+    ],
+    "setupQueries": [
+      "CREATE TABLE IF NOT EXISTS room_master_table (id INTEGER PRIMARY KEY,identity_hash TEXT)",
+      "INSERT OR REPLACE INTO room_master_table (id,identity_hash) VALUES(42, 'fb4ddbdbfd359cf65d184bf6aba6c204')"
+    ]
+  }
+}

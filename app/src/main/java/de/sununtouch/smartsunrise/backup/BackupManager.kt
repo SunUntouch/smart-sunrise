@@ -1,0 +1,96 @@
+package de.sununtouch.smartsunrise.backup
+
+import de.sununtouch.smartsunrise.alarm.AlarmController
+import de.sununtouch.smartsunrise.data.AlarmRepository
+import de.sununtouch.smartsunrise.data.AppLog
+import de.sununtouch.smartsunrise.data.SettingsRepository
+import de.sununtouch.smartsunrise.data.TemplateRepository
+import kotlinx.coroutines.flow.first
+import java.time.Instant
+
+/** How a backup is taken over, as the user chose it after seeing the [BackupPreview]. */
+enum class ImportMode {
+    /** Adds the alarms with new IDs and the templates. Settings, scores and records stay as they are. */
+    ADD,
+
+    /** Replaces all alarms, locked ones too, templates, settings, scores and records with those of the file. */
+    REPLACE,
+}
+
+/** The outcome of an import. */
+sealed interface ImportResult {
+    data class Done(val alarms: Int, val templates: Int) : ImportResult
+
+    /** An alarm rings, shows its light or snoozes. Nothing was changed, as the run must not lose its alarm. */
+    data object RunActive : ImportResult
+}
+
+/**
+ * Writes and takes over backup files. Reading a file is [BackupJson.read], which checks it completely, so that a file that
+ * cannot be imported changes nothing.
+ *
+ * @param isRunActive Whether an alarm is running at the moment, including its light phase.
+ * @param appVersion The version name that goes into the file.
+ */
+class BackupManager(
+    private val alarmRepository: AlarmRepository,
+    private val templateRepository: TemplateRepository,
+    private val settingsRepository: SettingsRepository,
+    private val alarmController: AlarmController,
+    private val appVersion: String?,
+    private val isRunActive: () -> Boolean,
+    private val now: () -> Instant = Instant::now,
+) {
+    /**
+     * The whole backup file. The bytes are complete before the caller opens the target, so that a crash cannot leave an
+     * empty file behind.
+     */
+    suspend fun export(): ByteArray {
+        val values = settingsRepository.readBackupValues()
+        val backup = BackupFile(
+            createdAt = now(),
+            appVersion = appVersion,
+            alarms = alarmRepository.alarms.first(),
+            templates = templateRepository.templates.first(),
+            settings = values.filterKeys { it in SettingsRepository.BackupKeys.settings },
+            games = values.filterKeys { it in SettingsRepository.BackupKeys.games },
+        )
+        AppLog.i(TAG, "Export of ${backup.alarms.size} alarms and ${backup.templates.size} templates")
+        return BackupJson.encode(backup).toByteArray(Charsets.UTF_8)
+    }
+
+    /** How many alarms this device has now. */
+    suspend fun alarmCount(): Int = alarmRepository.alarms.first().size
+
+    /**
+     * Takes over [backup] as chosen by [mode]. Every imported alarm gets a new ID and is planned like a new one.
+     *
+     * Replacing stores and plans the new alarms first and deletes the old ones after that, so that a crash in between leaves
+     * too many alarms rather than none.
+     */
+    suspend fun import(backup: BackupFile, mode: ImportMode): ImportResult {
+        if (isRunActive() || alarmRepository.alarms.first().any { it.snoozedUntil != null }) {
+            AppLog.i(TAG, "Import refused, an alarm is running or snoozing")
+            return ImportResult.RunActive
+        }
+        AppLog.i(TAG, "Import $mode of ${backup.alarms.size} alarms and ${backup.templates.size} templates")
+
+        val oldAlarms = alarmRepository.alarms.first().map { it.id }
+        val oldTemplates = templateRepository.templates.first().map { it.id }
+
+        backup.alarms.forEach { alarmController.create(it) }
+        backup.templates.forEach { templateRepository.add(it) }
+
+        if (mode == ImportMode.REPLACE) {
+            // A locked alarm goes as well, as the user chose to replace everything.
+            oldAlarms.forEach { alarmController.deleteIgnoringLock(it) }
+            oldTemplates.forEach { templateRepository.delete(it) }
+            settingsRepository.replaceBackupValues(backup.settings + backup.games)
+        }
+        return ImportResult.Done(alarms = backup.alarms.size, templates = backup.templates.size)
+    }
+
+    private companion object {
+        const val TAG = "Backup"
+    }
+}

@@ -1,0 +1,32 @@
+# Legacy projects, kept locally as a functional reference only
+/smart-sunrise/
+/SmartSunrise/
+
+# Gradle and build output
+.gradle/
+.kotlin/
+build/
+captures/
+
+# Local configuration
+local.properties
+build-number.txt
+
+# Signing material must never be committed
+*.jks
+*.keystore
+*keystore.properties
+
+# IDE
+.idea/
+*.iml
+
+# Backups of editing tools
+*.bak
+
+# Secrets and local tool settings
+.claude/settings.local.json
+.env
+.env.*
+!.env.example
+__pycache__/

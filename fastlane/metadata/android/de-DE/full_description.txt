@@ -1,0 +1,45 @@
+<p>Smart Sunrise weckt dich wie ein echter Sonnenaufgang: Das Display wird langsam von tiefem Rotorange zu hellem, kühlem Weiß, die Kamera-LED kann mitleuchten, und der Klang wird sanft lauter. Dazu ist die App eine vollständige Uhr mit Weltuhr, Stoppuhr, Timer und Widgets.</p>
+
+<p><b>Wecker</b></p>
+<ul>
+<li>Einmalig oder an gewählten Wochentagen, mit Vorlaufzeit für das Licht, Helligkeit, Schlummern, Vibration und Klingeldauer</li>
+<li>Vier Lichteffekte mit eigenen Einstellungen: Verlauf, Sonne, Plasma und Fraktal, jeweils mit Vollbild-Vorschau, die beim Einstellen live mitläuft</li>
+<li>Abwechslung von Tag zu Tag: immer gleich, der Reihe nach, zufällig oder ein eigener Look je Wochentag</li>
+<li>Klang: Systemtöne, eine eigene Audiodatei, mitgelieferte Vogel- und Meeresaufnahmen, ein Gong oder künstlicher Vogelgesang, Meer und Wind, die die App selbst erzeugt</li>
+<li>Ein leiser Klang vor dem Wecken und auf Wunsch Licht nur, solange es im Zimmer noch dunkel ist</li>
+<li>Die Zeit am Zifferblatt oder per Tastatur eingeben; nach dem Speichern steht da, in wie langer Zeit der Wecker klingelt</li>
+<li>Ein Himmelsstreifen mit dem nächsten Wecker in den Farben seines Sonnenaufgangs, auf Tablets zwei Spalten</li>
+<li>Läuft ein Wecker, liegen Schlummern und Stopp direkt in der Weckerliste</li>
+<li>Optionale Aufgabe zum Ausschalten: Rechenaufgaben, die Sonne ziehen, farbige Felder nachtippen oder das Handy schütteln; mit aktivem Screenreader eine Rechenaufgabe</li>
+<li>Fertige und eigene Vorlagen, Duplizieren, Sperren gegen Löschen und ein einfacher oder ausführlicher Editor</li>
+</ul>
+
+<p><b>Mehr als ein Wecker</b></p>
+<ul>
+<li>Weltuhr als Liste, Kacheln oder Weltkarte mit Tag und Nacht, mit über 34.000 Städten</li>
+<li>Stoppuhr mit Runden und Timer, die auch bei geschlossener App weiterlaufen, mit Knöpfen in der Benachrichtigung</li>
+<li>Widgets für den nächsten Wecker und eine frei gestaltbare Uhr</li>
+<li>Helles, dunkles oder System-Design mit eigener Akzentfarbe, auf Deutsch und Englisch</li>
+</ul>
+
+<p><b>Gebaut, um zu klingeln</b></p>
+<p>Lässt sich der gewählte Klang nicht abspielen, springt ein Ersatzton ein. Nach einem Neustart werden die Wecker neu geplant, und ein Wecker, der höchstens 30 Minuten bei ausgeschaltetem Handy verpasst wurde, klingelt sofort. Fehlt eine Berechtigung, weist die Weckerliste darauf hin.</p>
+
+<p><b>Datenschutz</b></p>
+<p>Die App hat keine Internet-Berechtigung, keine Werbung und keine Tracker. Alles bleibt auf deinem Handy. Ein Protokoll der App hilft, einem ausgefallenen Wecker auf den Grund zu gehen; es verlässt das Gerät nur, wenn du es selbst exportierst.</p>
+
+<p><b>Freie Software</b></p>
+<p>Smart Sunrise ist quelloffen unter der GNU GPL, Version 3 oder neuer.</p>
+
+<p><b>Berechtigungen und wofür</b></p>
+<ul>
+<li>Genaue Wecker: damit der Wecker auf die Minute klingelt</li>
+<li>Beim Start ausführen: plant die Wecker nach einem Neustart neu</li>
+<li>Vordergrunddienst und Wach bleiben: Sonnenaufgang und Klingeln laufen auch bei ausgeschaltetem Display weiter</li>
+<li>Vollbild-Benachrichtigung: zeigt den Weckbildschirm über dem Sperrbildschirm</li>
+<li>Benachrichtigungen: laufender Wecker, anstehende Wecker, Timer und Stoppuhr</li>
+<li>Hervorgehobene Benachrichtigungen: Live-Anzeige in der Statusleiste ab Android 16</li>
+<li>Vibration: für Wecker, Timer und das Einrasten der Schieberegler</li>
+<li>Akku-Optimierung ignorieren: damit kein Energiesparmodus einen Wecker verzögert</li>
+<li>Ungefährer Standort: nur für die optionale Lichteinstellung „Sonne nach letztem bekannten Standort“ und erst dann abgefragt, wenn du sie wählst</li>
+</ul>

@@ -1,0 +1,381 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+    Like widget_clock with the date beside the time, for a wide and low widget, each in half of the width. A layout of
+    its own, as a widget cannot change the orientation of a layout: the launcher would refuse the whole view with an
+    error.
+-->
+<FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:tools="http://schemas.android.com/tools"
+    android:id="@+id/widget_clock_root"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    tools:ignore="NestedWeights,RtlHardcoded">
+
+    <!-- A picture, as a widget can only color and fade an image while it keeps its round corners. -->
+    <ImageView
+        android:id="@+id/widget_clock_background"
+        android:layout_width="match_parent"
+        android:layout_height="match_parent"
+        android:importantForAccessibility="no"
+        android:scaleType="fitXY"
+        android:src="@drawable/widget_clock_background" />
+
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="match_parent"
+        android:orientation="vertical"
+        android:padding="8dp">
+
+        <FrameLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content">
+
+            <include
+                android:id="@+id/widget_clock_note_above_outline1"
+                layout="@layout/widget_clock_note_line"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginLeft="-1.5dp"
+                android:layout_marginTop="-1.5dp"
+                android:layout_marginRight="1.5dp"
+                android:layout_marginBottom="1.5dp" />
+
+            <include
+                android:id="@+id/widget_clock_note_above_outline2"
+                layout="@layout/widget_clock_note_line"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginLeft="1.5dp"
+                android:layout_marginTop="-1.5dp"
+                android:layout_marginRight="-1.5dp"
+                android:layout_marginBottom="1.5dp" />
+
+            <include
+                android:id="@+id/widget_clock_note_above_outline3"
+                layout="@layout/widget_clock_note_line"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginLeft="-1.5dp"
+                android:layout_marginTop="1.5dp"
+                android:layout_marginRight="1.5dp"
+                android:layout_marginBottom="-1.5dp" />
+
+            <include
+                android:id="@+id/widget_clock_note_above_outline4"
+                layout="@layout/widget_clock_note_line"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginLeft="1.5dp"
+                android:layout_marginTop="1.5dp"
+                android:layout_marginRight="-1.5dp"
+                android:layout_marginBottom="-1.5dp" />
+
+            <include
+                android:id="@+id/widget_clock_note_above"
+                layout="@layout/widget_clock_note_line"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content" />
+        </FrameLayout>
+
+        <LinearLayout
+            android:id="@+id/widget_clock_worlds_above"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:baselineAligned="false"
+            android:orientation="horizontal"
+            android:visibility="gone" />
+
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="0dp"
+            android:layout_weight="1"
+            android:baselineAligned="false"
+            android:gravity="center_vertical"
+            android:orientation="horizontal">
+
+            <FrameLayout
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content">
+
+                <include
+                    android:id="@+id/widget_clock_note_left_outline1"
+                    layout="@layout/widget_clock_note_side"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:layout_marginLeft="-1.5dp"
+                    android:layout_marginTop="-1.5dp"
+                    android:layout_marginRight="1.5dp"
+                    android:layout_marginBottom="1.5dp" />
+
+                <include
+                    android:id="@+id/widget_clock_note_left_outline2"
+                    layout="@layout/widget_clock_note_side"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:layout_marginLeft="1.5dp"
+                    android:layout_marginTop="-1.5dp"
+                    android:layout_marginRight="-1.5dp"
+                    android:layout_marginBottom="1.5dp" />
+
+                <include
+                    android:id="@+id/widget_clock_note_left_outline3"
+                    layout="@layout/widget_clock_note_side"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:layout_marginLeft="-1.5dp"
+                    android:layout_marginTop="1.5dp"
+                    android:layout_marginRight="1.5dp"
+                    android:layout_marginBottom="-1.5dp" />
+
+                <include
+                    android:id="@+id/widget_clock_note_left_outline4"
+                    layout="@layout/widget_clock_note_side"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:layout_marginLeft="1.5dp"
+                    android:layout_marginTop="1.5dp"
+                    android:layout_marginRight="-1.5dp"
+                    android:layout_marginBottom="-1.5dp" />
+
+                <include
+                    android:id="@+id/widget_clock_note_left"
+                    layout="@layout/widget_clock_note_side"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content" />
+            </FrameLayout>
+
+            <LinearLayout
+                android:id="@+id/widget_clock_worlds_left"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:baselineAligned="false"
+                android:orientation="vertical"
+                android:visibility="gone" />
+
+
+            <FrameLayout
+                android:id="@+id/widget_clock_time_frame"
+                android:layout_width="0dp"
+                android:layout_height="match_parent"
+                android:layout_weight="1">
+
+                <include
+                    android:id="@+id/widget_clock_time_outline1"
+                    layout="@layout/widget_clock_time_text"
+                    android:layout_width="match_parent"
+                    android:layout_height="match_parent"
+                    android:layout_marginLeft="-1.5dp"
+                    android:layout_marginTop="-1.5dp"
+                    android:layout_marginRight="1.5dp"
+                    android:layout_marginBottom="1.5dp" />
+
+                <include
+                    android:id="@+id/widget_clock_time_outline2"
+                    layout="@layout/widget_clock_time_text"
+                    android:layout_width="match_parent"
+                    android:layout_height="match_parent"
+                    android:layout_marginLeft="1.5dp"
+                    android:layout_marginTop="-1.5dp"
+                    android:layout_marginRight="-1.5dp"
+                    android:layout_marginBottom="1.5dp" />
+
+                <include
+                    android:id="@+id/widget_clock_time_outline3"
+                    layout="@layout/widget_clock_time_text"
+                    android:layout_width="match_parent"
+                    android:layout_height="match_parent"
+                    android:layout_marginLeft="-1.5dp"
+                    android:layout_marginTop="1.5dp"
+                    android:layout_marginRight="1.5dp"
+                    android:layout_marginBottom="-1.5dp" />
+
+                <include
+                    android:id="@+id/widget_clock_time_outline4"
+                    layout="@layout/widget_clock_time_text"
+                    android:layout_width="match_parent"
+                    android:layout_height="match_parent"
+                    android:layout_marginLeft="1.5dp"
+                    android:layout_marginTop="1.5dp"
+                    android:layout_marginRight="-1.5dp"
+                    android:layout_marginBottom="-1.5dp" />
+
+                <include
+                    android:id="@+id/widget_clock_time"
+                    layout="@layout/widget_clock_time_text"
+                    android:layout_width="match_parent"
+                    android:layout_height="match_parent" />
+            </FrameLayout>
+
+            <FrameLayout
+                android:layout_width="0dp"
+                android:layout_height="match_parent"
+                android:layout_marginStart="12dp"
+                android:layout_weight="1">
+
+                <include
+                    android:id="@+id/widget_clock_date_outline1"
+                    layout="@layout/widget_clock_date_text"
+                    android:layout_width="match_parent"
+                    android:layout_height="match_parent"
+                    android:layout_marginLeft="-1.5dp"
+                    android:layout_marginTop="-1.5dp"
+                    android:layout_marginRight="1.5dp"
+                    android:layout_marginBottom="1.5dp" />
+
+                <include
+                    android:id="@+id/widget_clock_date_outline2"
+                    layout="@layout/widget_clock_date_text"
+                    android:layout_width="match_parent"
+                    android:layout_height="match_parent"
+                    android:layout_marginLeft="1.5dp"
+                    android:layout_marginTop="-1.5dp"
+                    android:layout_marginRight="-1.5dp"
+                    android:layout_marginBottom="1.5dp" />
+
+                <include
+                    android:id="@+id/widget_clock_date_outline3"
+                    layout="@layout/widget_clock_date_text"
+                    android:layout_width="match_parent"
+                    android:layout_height="match_parent"
+                    android:layout_marginLeft="-1.5dp"
+                    android:layout_marginTop="1.5dp"
+                    android:layout_marginRight="1.5dp"
+                    android:layout_marginBottom="-1.5dp" />
+
+                <include
+                    android:id="@+id/widget_clock_date_outline4"
+                    layout="@layout/widget_clock_date_text"
+                    android:layout_width="match_parent"
+                    android:layout_height="match_parent"
+                    android:layout_marginLeft="1.5dp"
+                    android:layout_marginTop="1.5dp"
+                    android:layout_marginRight="-1.5dp"
+                    android:layout_marginBottom="-1.5dp" />
+
+                <include
+                    android:id="@+id/widget_clock_date"
+                    layout="@layout/widget_clock_date_text"
+                    android:layout_width="match_parent"
+                    android:layout_height="match_parent" />
+            </FrameLayout>
+
+            <FrameLayout
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content">
+
+                <include
+                    android:id="@+id/widget_clock_note_right_outline1"
+                    layout="@layout/widget_clock_note_side"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:layout_marginLeft="-1.5dp"
+                    android:layout_marginTop="-1.5dp"
+                    android:layout_marginRight="1.5dp"
+                    android:layout_marginBottom="1.5dp" />
+
+                <include
+                    android:id="@+id/widget_clock_note_right_outline2"
+                    layout="@layout/widget_clock_note_side"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:layout_marginLeft="1.5dp"
+                    android:layout_marginTop="-1.5dp"
+                    android:layout_marginRight="-1.5dp"
+                    android:layout_marginBottom="1.5dp" />
+
+                <include
+                    android:id="@+id/widget_clock_note_right_outline3"
+                    layout="@layout/widget_clock_note_side"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:layout_marginLeft="-1.5dp"
+                    android:layout_marginTop="1.5dp"
+                    android:layout_marginRight="1.5dp"
+                    android:layout_marginBottom="-1.5dp" />
+
+                <include
+                    android:id="@+id/widget_clock_note_right_outline4"
+                    layout="@layout/widget_clock_note_side"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:layout_marginLeft="1.5dp"
+                    android:layout_marginTop="1.5dp"
+                    android:layout_marginRight="-1.5dp"
+                    android:layout_marginBottom="-1.5dp" />
+
+                <include
+                    android:id="@+id/widget_clock_note_right"
+                    layout="@layout/widget_clock_note_side"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content" />
+            </FrameLayout>
+
+            <LinearLayout
+                android:id="@+id/widget_clock_worlds_right"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:baselineAligned="false"
+                android:orientation="vertical"
+                android:visibility="gone" />
+        </LinearLayout>
+
+        <FrameLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content">
+
+            <include
+                android:id="@+id/widget_clock_note_below_outline1"
+                layout="@layout/widget_clock_note_line"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginLeft="-1.5dp"
+                android:layout_marginTop="-1.5dp"
+                android:layout_marginRight="1.5dp"
+                android:layout_marginBottom="1.5dp" />
+
+            <include
+                android:id="@+id/widget_clock_note_below_outline2"
+                layout="@layout/widget_clock_note_line"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginLeft="1.5dp"
+                android:layout_marginTop="-1.5dp"
+                android:layout_marginRight="-1.5dp"
+                android:layout_marginBottom="1.5dp" />
+
+            <include
+                android:id="@+id/widget_clock_note_below_outline3"
+                layout="@layout/widget_clock_note_line"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginLeft="-1.5dp"
+                android:layout_marginTop="1.5dp"
+                android:layout_marginRight="1.5dp"
+                android:layout_marginBottom="-1.5dp" />
+
+            <include
+                android:id="@+id/widget_clock_note_below_outline4"
+                layout="@layout/widget_clock_note_line"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginLeft="1.5dp"
+                android:layout_marginTop="1.5dp"
+                android:layout_marginRight="-1.5dp"
+                android:layout_marginBottom="-1.5dp" />
+
+            <include
+                android:id="@+id/widget_clock_note_below"
+                layout="@layout/widget_clock_note_line"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content" />
+        </FrameLayout>
+
+        <LinearLayout
+            android:id="@+id/widget_clock_worlds_below"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:baselineAligned="false"
+            android:orientation="horizontal"
+            android:visibility="gone" />
+    </LinearLayout>
+</FrameLayout>

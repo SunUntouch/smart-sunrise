@@ -1,0 +1,67 @@
+package de.sununtouch.smartsunrise.ui.common
+
+import android.graphics.Paint
+import android.graphics.RadialGradient
+import android.graphics.Shader
+import androidx.compose.foundation.Canvas
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.drawscope.drawIntoCanvas
+import androidx.compose.ui.graphics.nativeCanvas
+import de.sununtouch.smartsunrise.domain.ScreenLight
+import de.sununtouch.smartsunrise.domain.SunFrame
+import de.sununtouch.smartsunrise.domain.SunScene
+
+/** The disc fades out over its outer part, so that it has a soft edge. */
+private const val SOLID_DISC_FRACTION = 0.85f
+
+/** A radial gradient needs a radius above zero. */
+private const val MIN_RADIUS = 1f
+
+/** Removes the alpha value of a color, for the transparent edge of the disc. */
+private const val COLOR_MASK = 0x00FFFFFF
+
+/** Draws the rising sun. It is shared by the alarm screen and the previews in the editor. */
+@Composable
+fun SunSceneCanvas(
+    light: ScreenLight,
+    progress: Float,
+    flatness: Float,
+    modifier: Modifier = Modifier,
+) {
+    val scene = remember(light) { SunScene(light) }
+    val paint = remember { sceneryPaint() }
+    Canvas(modifier = modifier) {
+        val frame = scene.frameAt(progress, size.width, size.height, flatness)
+        drawIntoCanvas { canvas -> drawSunFrame(canvas.nativeCanvas, size.width, size.height, frame, paint) }
+    }
+}
+
+/** Dithering removes the visible rings of a slow gradient, which are strongest in dark colors. */
+internal fun sceneryPaint() = Paint(Paint.ANTI_ALIAS_FLAG or Paint.DITHER_FLAG)
+
+/** Draws one moment of the sun, on a screen as well as into a still picture. */
+internal fun drawSunFrame(canvas: android.graphics.Canvas, width: Float, height: Float, frame: SunFrame, paint: Paint) {
+    paint.shader = RadialGradient(
+        frame.sunX,
+        frame.sunY,
+        frame.glowRadius.coerceAtLeast(MIN_RADIUS),
+        frame.sky.map { it.color }.toIntArray(),
+        frame.sky.map { it.fraction }.toFloatArray(),
+        Shader.TileMode.CLAMP,
+    )
+    canvas.drawRect(0f, 0f, width, height, paint)
+
+    if (frame.sunRadius >= MIN_RADIUS) {
+        paint.shader = RadialGradient(
+            frame.sunX,
+            frame.sunY,
+            frame.sunRadius,
+            intArrayOf(frame.sunColor, frame.sunColor, frame.sunColor and COLOR_MASK),
+            floatArrayOf(0f, SOLID_DISC_FRACTION, 1f),
+            Shader.TileMode.CLAMP,
+        )
+        canvas.drawCircle(frame.sunX, frame.sunY, frame.sunRadius, paint)
+    }
+}

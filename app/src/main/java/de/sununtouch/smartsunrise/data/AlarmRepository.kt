@@ -1,0 +1,30 @@
+package de.sununtouch.smartsunrise.data
+
+import de.sununtouch.smartsunrise.domain.Alarm
+import de.sununtouch.smartsunrise.domain.SunriseEffect
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.map
+import java.time.LocalDate
+
+class AlarmRepository(private val dao: AlarmDao) {
+
+    /** All alarms, sorted by time of day. Emits again on every change. */
+    val alarms: Flow<List<Alarm>> =
+        dao.observeAll().map { entities -> entities.map(AlarmEntity::toDomain) }
+
+    /** Null if the alarm was deleted, which a run that is already due has to reckon with. */
+    suspend fun get(id: Long): Alarm? = dao.findById(id)?.toDomain()
+
+    /** Stores a new alarm and returns its assigned ID. The ID of [alarm] is ignored. */
+    suspend fun add(alarm: Alarm): Long = dao.insert(alarm.copy(id = 0).toEntity())
+
+    /** Replaces all settings of the alarm with the same ID. */
+    suspend fun update(alarm: Alarm) = dao.update(alarm.toEntity())
+
+    /** Remembers what a rotating alarm showed, so that the next run continues from there. */
+    suspend fun saveRotation(id: Long, effect: SunriseEffect, day: LocalDate) =
+        dao.updateRotation(id, effect.name, day.toEpochDay())
+
+    /** Only the data. Taking back its planned run is up to `AlarmController`. */
+    suspend fun delete(id: Long) = dao.deleteById(id)
+}

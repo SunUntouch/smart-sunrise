@@ -1,0 +1,72 @@
+name: Bug report
+description: Something does not work as it should, for example an alarm that was late, silent or did not ring.
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for taking the time. Please do not post personal data such as real alarm names, places or
+        contacts. Security problems belong in a private report instead, see SECURITY.md.
+  - type: textarea
+    id: what-happened
+    attributes:
+      label: What happened
+      description: What did you see, and what did you expect instead?
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to reproduce
+      description: The settings of the alarm or feature matter, for example effect, lead time, sound and snooze.
+      placeholder: |
+        1. Create an alarm for ...
+        2. Lock the phone
+        3. ...
+    validations:
+      required: true
+  - type: input
+    id: device
+    attributes:
+      label: Device
+      description: Model of the phone or tablet.
+      placeholder: e.g. Pixel 8, Redmi Note 13
+    validations:
+      required: true
+  - type: input
+    id: manufacturer
+    attributes:
+      label: Manufacturer and system
+      description: Vendors change how alarms and background work behave, so this matters.
+      placeholder: e.g. Google, Xiaomi with HyperOS 2, Samsung with One UI 7
+    validations:
+      required: true
+  - type: input
+    id: android-version
+    attributes:
+      label: Android version
+      placeholder: e.g. Android 15
+    validations:
+      required: true
+  - type: input
+    id: app-version
+    attributes:
+      label: App version
+      description: Shown in the about dialog of the settings.
+      placeholder: e.g. 0.9.47.12
+    validations:
+      required: true
+  - type: textarea
+    id: log
+    attributes:
+      label: Log
+      description: |
+        For alarms that were late or silent, the log helps most: Settings, "Export the log". It stays on the phone
+        unless you export it. Please look through it before attaching it, as it may contain the names of sound
+        files, and remove what you do not want to share.
+      placeholder: Attach the exported file or paste the relevant lines.
+  - type: textarea
+    id: more
+    attributes:
+      label: Anything else
+      description: Screenshots, battery or autostart settings, other alarm apps on the phone.

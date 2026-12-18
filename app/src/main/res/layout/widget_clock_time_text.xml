@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The time, fitted by the system into its room. The shadow keeps a light text readable on a light wallpaper. -->
+<TextClock xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:autoSizeMaxTextSize="400sp"
+    android:autoSizeMinTextSize="8sp"
+    android:autoSizeStepGranularity="1sp"
+    android:autoSizeTextType="uniform"
+    android:format12Hour="h:mm"
+    android:format24Hour="HH:mm"
+    android:gravity="center"
+    android:includeFontPadding="false"
+    android:maxLines="1"
+    android:shadowColor="@color/widget_text_shadow"
+    android:shadowDy="@dimen/widget_text_shadow_dy"
+    android:shadowRadius="@dimen/widget_text_shadow_radius"
+    android:textColor="#FFFFFFFF" />

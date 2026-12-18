@@ -1,0 +1,166 @@
+import java.util.Properties
+
+plugins {
+    alias(libs.plugins.android.application)
+    alias(libs.plugins.kotlin.compose)
+    alias(libs.plugins.ksp)
+    alias(libs.plugins.room)
+}
+
+/**
+ * Loads the signing credentials from the file named by `keystore.properties` in the untracked
+ * `local.properties`. Returns null on machines without them, e.g. CI, which then build unsigned.
+ */
+fun loadSigningProperties(): Properties? {
+    val localFile = rootProject.file("local.properties")
+    if (!localFile.exists()) return null
+
+    val local = Properties().apply { localFile.inputStream().use(::load) }
+    val signingFile = local.getProperty("keystore.properties")?.let(::file) ?: return null
+    if (!signingFile.exists()) return null
+
+    return Properties().apply { signingFile.inputStream().use(::load) }
+}
+
+/** The version name, kept in `gradle.properties` together with the version code, the one place to change for a release. */
+val appVersionName: String = providers.gradleProperty("appVersionName").orNull
+    ?: throw GradleException("gradle.properties needs appVersionName, e.g. appVersionName=1.0.0")
+
+/**
+ * The version code, which has to be major * 10000 + minor * 100 + patch, so 1.0.0 is 10000 and every higher version
+ * gets a higher code. Stops the build for any other form of the name, and if `appVersionCode` in `gradle.properties`
+ * does not match it. F-Droid reads the code from there, as it cannot calculate it from the name.
+ */
+val appVersionCode: Int = run {
+    val parts = Regex("""(\d+)\.(\d+)\.(\d+)""").matchEntire(appVersionName)?.destructured?.toList()
+        ?.map { it.toInt() }
+        ?: throw GradleException("appVersionName \"$appVersionName\" must have the form X.Y.Z, e.g. 1.0.0")
+    val (major, minor, patch) = parts
+    if (minor > 99 || patch > 99) {
+        throw GradleException("appVersionName \"$appVersionName\": minor and patch must each be at most 99")
+    }
+    val expected = major * 10000 + minor * 100 + patch
+    val written = providers.gradleProperty("appVersionCode").orNull
+    if (written != expected.toString()) {
+        throw GradleException("gradle.properties needs appVersionCode=$expected for version $appVersionName, but has $written")
+    }
+    expected
+}
+
+android {
+    namespace = "de.sununtouch.smartsunrise"
+    // 37.1: Compose BOM 2026.12.00 (foundation/animation 1.13) requires compiling against API 37.1.
+    // targetSdk stays at 37, so runtime behaviour is unchanged.
+    compileSdk {
+        version = release(37) {
+            minorApiLevel = 1
+        }
+    }
+
+    defaultConfig {
+        applicationId = "de.sununtouch.smartsunrise"
+        minSdk = 26
+        targetSdk = 37
+        versionCode = appVersionCode
+        versionName = appVersionName
+    }
+
+    signingConfigs {
+        loadSigningProperties()?.let { signing ->
+            create("release") {
+                storeFile = file(signing.getProperty("storeFile"))
+                storePassword = signing.getProperty("storePassword")
+                keyAlias = signing.getProperty("keyAlias")
+                keyPassword = signing.getProperty("keyPassword")
+            }
+        }
+    }
+
+    // The list of libraries that the plugin puts into the signing block is encrypted for Google Play only. F-Droid
+    // rejects an APK that contains it. An app bundle keeps it.
+    dependenciesInfo {
+        includeInApk = false
+    }
+
+    buildTypes {
+        release {
+            isMinifyEnabled = true
+            isShrinkResources = true
+            proguardFiles(
+                getDefaultProguardFile("proguard-android-optimize.txt"),
+                "proguard-rules.pro",
+            )
+            signingConfig = signingConfigs.findByName("release")
+        }
+    }
+
+    compileOptions {
+        sourceCompatibility = JavaVersion.VERSION_17
+        targetCompatibility = JavaVersion.VERSION_17
+    }
+
+    // The language can be chosen in the app (Android 13 and later), so an app bundle must keep every language in the
+    // base APK instead of installing only the one of the system.
+    bundle {
+        language {
+            enableSplit = false
+        }
+    }
+
+    buildFeatures {
+        compose = true
+        buildConfig = true
+    }
+
+    testOptions {
+        unitTests.isIncludeAndroidResources = true
+        unitTests.all {
+            // Robolectric accesses JDK internals that recent JDKs no longer expose by default.
+            it.jvmArgs("--add-opens=java.base/jdk.internal.access=ALL-UNNAMED")
+            // ManualTest reads the user manual, which is no source of the app: without this input a change of the
+            // text alone would leave the test task up to date (or take it from the build cache) and skip the test.
+            it.inputs.dir(rootProject.layout.projectDirectory.dir("docs/manual"))
+                .withPropertyName("manual")
+                .withPathSensitivity(PathSensitivity.RELATIVE)
+            // The screenshot matrix (see ui/screenshot/Screenshots.kt) only runs with -Pscreenshots, so the normal
+            // check and the CI stay as fast as before.
+            if (project.hasProperty("screenshots")) {
+                val screenshotDir = layout.buildDirectory.dir("screenshots").get().asFile
+                it.systemProperty("screenshots", "true")
+                it.systemProperty("screenshotDir", screenshotDir.path)
+                it.outputs.dir(screenshotDir)
+                it.outputs.upToDateWhen { false }
+            } else {
+                it.exclude("**/*ScreenshotTest*")
+            }
+        }
+    }
+}
+
+room {
+    schemaDirectory("$projectDir/schemas")
+}
+
+dependencies {
+    implementation(libs.androidx.core.ktx)
+    implementation(libs.androidx.activity.compose)
+    implementation(libs.androidx.lifecycle.runtime.compose)
+    implementation(libs.androidx.lifecycle.viewmodel.compose)
+    implementation(libs.androidx.navigation.compose)
+    implementation(libs.androidx.room.runtime)
+    implementation(libs.androidx.datastore.preferences)
+    ksp(libs.androidx.room.compiler)
+
+    implementation(platform(libs.compose.bom))
+    implementation(libs.compose.material3)
+    implementation(libs.compose.ui.tooling.preview)
+    debugImplementation(libs.compose.ui.tooling)
+    debugImplementation(libs.compose.ui.test.manifest)
+
+    testImplementation(libs.junit)
+    testImplementation(libs.kotlinx.coroutines.test)
+    testImplementation(libs.robolectric)
+    testImplementation(libs.androidx.test.core)
+    testImplementation(platform(libs.compose.bom))
+    testImplementation(libs.compose.ui.test.junit4)
+}

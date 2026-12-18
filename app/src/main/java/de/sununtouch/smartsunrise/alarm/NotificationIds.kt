@@ -1,0 +1,52 @@
+package de.sununtouch.smartsunrise.alarm
+
+/**
+ * The notification IDs of the whole app in one place. A notification with the same ID replaces the one before it, so
+ * every fixed one needs its own number, which once was not so for the watch alert of an alarm and the coming one.
+ */
+internal object NotificationIds {
+    /** The run of an alarm, which keeps the service in the foreground. */
+    const val RUN_STATUS = 1
+
+    /** The alert of a ringing or lit alarm, with the full-screen intent. */
+    const val ALARM_ALERT = 2
+
+    /** The next alarm that is coming. */
+    const val UPCOMING = 3
+
+    /** The plain alert of a ringing timer, for a fitness watch. */
+    const val WEARABLE_TIMER = 4
+
+    /** The plain alert of a ringing alarm, for a fitness watch. */
+    const val WEARABLE_ALARM = 5
+
+    /** The daily backup has failed for days. */
+    const val BACKUP_FAILED = 6
+
+    /** A missed alarm gets its own notification, counting up from here by the ID of the alarm. */
+    const val MISSED_ALARM_BASE = 1000
+
+    const val STOPWATCH = 7301
+    const val TIMER_RINGING = 7302
+    const val TIMER_MISSED = 7303
+
+    /** Holds the notifications of a ringing timer together in the shade of the phone. */
+    const val TIMER_GROUP_SUMMARY = 7304
+
+    /** A running timer gets its own notification, counting up from here by the ID of the timer. */
+    const val TIMER_BASE = 7400
+
+    /** All IDs that stand for exactly one notification. */
+    val fixed = listOf(
+        RUN_STATUS,
+        ALARM_ALERT,
+        UPCOMING,
+        WEARABLE_TIMER,
+        WEARABLE_ALARM,
+        BACKUP_FAILED,
+        STOPWATCH,
+        TIMER_RINGING,
+        TIMER_MISSED,
+        TIMER_GROUP_SUMMARY,
+    )
+}

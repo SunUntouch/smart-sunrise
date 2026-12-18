@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+    The text shadow of the clock widget (smart-sunrise#58 WM1): it keeps white text readable on a light wallpaper while
+    the background stays see-through. A TextView takes its shadow in pixels and a widget cannot set it from code, so
+    each density has its own values for the same 4 dp blur and 1 dp offset.
+-->
+<resources>
+    <color name="widget_text_shadow">#A6000000</color>
+    <item name="widget_text_shadow_radius" format="float" type="dimen">4</item>
+    <item name="widget_text_shadow_dy" format="float" type="dimen">1</item>
+</resources>

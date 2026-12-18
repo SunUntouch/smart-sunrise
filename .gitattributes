@@ -1,0 +1,8 @@
+* text=auto
+gradlew text eol=lf
+*.bat text eol=crlf
+*.jar binary
+*.png binary
+# The text files in res/raw go into the APK as they are, so a Windows checkout with CRLF would build a different APK
+# than Linux. Reproducible builds (F-Droid) need the same bytes everywhere.
+app/src/main/res/raw/*.txt text eol=lf

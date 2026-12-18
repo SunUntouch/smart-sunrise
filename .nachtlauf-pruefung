@@ -1,0 +1,5 @@
+# Night-run check (smart-home#385): the Claude sandbox reads this file from main before each run and
+# runs it afterwards. Same tasks as the GitHub CI (.github/workflows/ci.yml). "sh" because the Gradle
+# wrapper is not executable in Windows-made repositories.
+set -e
+sh ./gradlew --console=plain assembleDebug lintDebug testDebugUnitTest

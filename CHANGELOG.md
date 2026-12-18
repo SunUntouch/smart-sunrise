@@ -1,0 +1,208 @@
+# Changelog
+
+All notable changes to Smart Sunrise are listed here, newest first. The format follows
+[Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
+
+There are no tagged releases yet. From 1.0.0 on, versions read `major.minor.patch` (see
+[Version numbers](docs/development.md#version-numbers)). Before that, the third part counted the commits within the minor
+version, so each 0.9 section names the last version of that day. Version 0.9.0 stands for everything built before a
+version scheme existed.
+
+## [Unreleased]
+
+### Added
+
+- Project files for contributors: this changelog, issue templates, a [security policy](SECURITY.md) and a
+  [contribution guide](CONTRIBUTING.md)
+- A new look for the alarm overview, the editor and the alarm screen: a sky band with the next alarm, cards with a
+  menu, a two-pane layout on tablets and a navigation rail on wide screens
+- A time picker with keyboard input, and a note after saving that says in how long the alarm rings
+- A banner with Snooze and Stop in the alarm list while an alarm runs
+- A new look for the settings: a short main list with one page per topic, side by side on tablets and in landscape,
+  a language choice in the app from Android 13 on, and buttons that put the widgets on the home screen
+- Back up and restore in the settings: alarms, templates, settings and game scores in one file, which a new phone can
+  add to its alarms or take over as a whole
+- An optional daily backup into a folder of your choice, which keeps the last seven files and which an app such as
+  Nextcloud can upload. A silent notification tells if it fails for three days
+- World clocks can be removed with a swipe, which can be undone, and have a menu for color and removing
+- A new look for the games: a grid with a picture per game, a tab for the trainings and color gradients in every
+  game; Sun 2048 has a layout of its own in landscape
+- The about page names everything the app builds on, now also the Material Icons, the time zone database and Protocol
+  Buffers, and shows the license texts without internet access
+- A link to support the app with a donation on Liberapay, at the end of the about page
+- A silent test alarm in the guided tour, so that Android's one-time full screen hint shows up while awake and not
+  over the first real alarm
+- A user manual in English and German ([docs/manual](docs/manual/en.md)), arranged by tasks and with a FAQ
+
+### Changed
+
+- Saving no longer asks whether the alarm should be on or off unless it is switched off (the setting can turn the
+  question back on)
+- The alarm screen turns with the device instead of staying in portrait, and offers a sum as the dismiss task when a
+  screen reader is on
+- Timer and stopwatch: a labelled "Screen on" switch instead of the sun button, a "+1 min" button, a ring whose time
+  grows with it, a landscape layout with the ring beside the buttons, and a lap table; the logo behind them is gone
+- The Next alarm widget is calmer and counts down once a minute on the last day; the clock widget text has a shadow
+- Notifications of alarms, timers and the stopwatch each have their own small icon, and the timer buttons fit at large
+  font sizes
+- Sun Hopper starts flying with "Start" instead of waiting for a first tap
+- Android's own backup now covers the alarms, templates and settings only, and no logs or generated sounds
+- Versions read `major.minor.patch` and no longer count commits and builds
+- The README is shorter, and the details moved to `docs/`
+
+### Fixed
+
+- A full storage while an alarm or template is saved or deleted no longer ends the app. The app says that it was not
+  saved, and an alarm that rang or was snoozed still gets its next system alarm
+- A damaged settings file no longer ends the app or keeps an alarm or timer from ringing: it is put aside and replaced
+  by the defaults, and a card on the alarm list tells about it, without asking for the editor mode again or starting
+  the guided tour over. A file that cannot be read for a while leaves alarms
+  and timers ringing with the defaults, without overwriting anything
+- The app could crash as an alarm started and come back two seconds later, sometimes without the alarm screen
+- A snoozing alarm no longer holds back other alarms, and changing it during the snooze no longer switches it off
+- The notification of a running alarm no longer pops up or stays over the alarm screen, also when the screen is opened
+  from the app
+- The alarm screen stays open when a second alarm takes over from a ringing one, instead of closing on an unlocked
+  phone, and waits for its alarm after Android restarted the app
+- A game pauses when an alarm or a timer rings while it is played, and a running game is no longer lost when
+  the phone is turned
+- With light before the alarm, the lock screen, the quick settings and other apps showed the start of the light instead
+  of the wake-up time as the next alarm
+- A stopped repeating alarm no longer rings again after Android ended the app in the background, and a stop or snooze
+  pressed just as an alarm ends no longer hits the next one
+- The world clocks no longer run below the system buttons in landscape, and the buttons of the time picker and of the
+  city search and the offers to undo stay readable at 200 % font size
+- The training tasks of the games fit on a phone in landscape as a whole, without scrolling
+- Dragging the sun to stop an alarm fits on a tablet in landscape as a whole, without scrolling
+- Light beam has a larger grid in landscape, with the texts beside it. In Rooster against alarm the choice of players no
+  longer covers the round at a large font size, and the score at the top counts as the lower player sees it
+- The arrow of "Recent" and "Most played" in the list of games points down, as the latest or most played game comes first
+- The notification of a ringing timer looks like the one of the running timer and counts the time since its end. Over
+  another app it now pops up with its buttons
+- The snooze button of the alarm notification is no longer cut off at a large font size in German, and the
+  notifications of a ringing alarm or timer follow a change of language or font size at once
+
+## [0.9.47] - 2026-12-08
+
+### Added
+
+- An introduction at the first start: what the sunrise does, the permissions an alarm needs with their live state,
+  and the choice between the simple and the detailed editor, followed by a guided tour of the real screens that can
+  be skipped at any step and started again from the settings
+- A visible status while an alarm runs, naming its phase (waiting, light, light ended, ringing, snoozed) with a
+  counting time and the fitting buttons to stop it, end the light or snooze
+- An optional live update of the running alarm in the status bar from Android 16 on, and the island on HyperOS,
+  switched off by default
+
+## [0.9.44] - 2026-12-02
+
+### Fixed
+
+- Skipping, switching off or deleting an alarm while its light already runs now stops that run instead of letting it
+  ring
+- The watch alert of an alarm no longer replaces the notification of the coming alarm
+- A ringing timer no longer rings a second time and keeps its island on HyperOS
+
+## [0.9.42] - 2026-11-04
+
+### Added
+
+- Ready-made templates (normal, gentle sunrise, deep sleeper) next to the own ones, and a simple editor as an
+  alternative to the detailed one
+- Start and end cards, a best five, sounds, vibration and a pause for the small games, which got polished
+- Four new games: time sense, star signs, counting sheep and light beam
+- A training of the tasks that can stop an alarm, with best times per level
+- The log records alarm changes, settings and the start of each planned run
+
+### Fixed
+
+- Opening the app no longer brings back a run that was stopped during its light
+- A kept run keeps its whole light phase when alarms are planned again
+
+## [0.9.34] - 2026-11-03
+
+### Added
+
+- An alarm can end its light and LED when the room is bright anyway, decided by the light sensor or by the height of
+  the sun at the place of the time zone or the last known location (off by default)
+- An optional plain notification while an alarm or timer rings, for fitness watches that skip ongoing notifications
+- An optional task to stop an alarm: sums, dragging the sun, repeating colored tiles or shaking
+- A world map layout of the world clock with day, night and dusk, and more than 34,000 cities to add
+
+### Fixed
+
+- An unknown screen route no longer crashes the app
+
+## [0.9.27] - 2026-11-02
+
+### Added
+
+- Alarms can be duplicated from the list or the editor, and saved as templates
+- Sorting of the alarm list by time, next ring, name or creation
+- Marks on all sliders for defaults, neutral and round values, which catch the slider with a short vibration
+- Effects on the stopwatch time at chosen intervals, and a button that keeps the screen on
+- A lock per alarm that protects it from deleting or locks it completely
+- Other apps can set, show, stop and snooze alarms and timers through the Android alarm intents, each switchable
+- Timer and stopwatch as live updates in the status bar from Android 16 on, and on the island of HyperOS
+- Both widgets may go on the lock screen where the system allows it
+- Five small games behind the logo in the about dialog
+
+### Changed
+
+- New alarms start with gentler defaults: a red orange to cool white sunrise, half volume fading in over a minute,
+  half vibration and the light staying on during up to three snoozes; existing alarms keep their settings
+- Delete protection shows a shield, the variation is chosen from a list and clock faces from a menu
+
+### Fixed
+
+- The logo stays sharp on Android 8
+- A slider no longer catches a mark that is not drawn, and a locked alarm can no longer be deleted from the list
+
+## [0.9.13] - 2026-11-01
+
+### Added
+
+- Alarm cards show a still of their effect, and saving asks whether the alarm is on or off
+- An about dialog with the version and the credits of the recordings and map data
+- A home screen widget for the next alarm, and a configurable clock widget
+- An exportable log of what the app does, including crashes
+- Skipping only the next run of a repeating alarm, and volume key actions to snooze or stop
+- A due alarm takes over from one that still rings, a notification one hour before an alarm, a limit for snoozes, the
+  light staying on during a snooze and a camera LED that grows brighter on phones that can dim it
+- Bird song, sea and wind sounds, an artificial bird, a separate sound before the alarm and soft blending into longer
+  sounds
+- A world clock with list, compact and tile layouts, own colors and clock faces
+- A stopwatch with laps and a notification with its buttons, and a timer with its own sound and settings
+- An adjustable time for undo messages
+
+### Changed
+
+- The settings are grouped and can open the date and time of the phone
+- Generated sounds are filtered of high frequencies
+
+### Fixed
+
+- A recording with doubts about its license was replaced with a verified one
+
+## [0.9.0] - 2026-10-31
+
+The first version of the rewrite.
+
+### Added
+
+- Alarms that rise like a sunrise with screen light, camera LED, sound and vibration, run in a foreground service
+- Alarms ring after a reboot without unlocking, and an alarm missed by up to 30 minutes rings right away
+- Fallbacks against killed services, lost system alarms and vendor restrictions, with checks in the alarm list that
+  link to the matching system screen
+- An alarm list, an editor in collapsible sections with live previews of sound, light and vibration, and settings
+- Configurable ring duration and repeats of unanswered alarms, delete after ringing, and swipe to delete with undo
+- The effects rising sun (following how the phone lies), plasma and Mandelbrot zoom, with a time-lapse preview and a
+  color wheel
+- Variety from day to day: rotating effects, random looks or a look per weekday
+- A selectable theme color, the app icon, and support for screen readers
+
+### Fixed
+
+- Compared with the earlier app: correct times across daylight saving changes, and a snooze always lasts its full
+  duration
+

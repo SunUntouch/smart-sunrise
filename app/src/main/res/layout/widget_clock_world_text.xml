@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- One world clock, with the time first, as the end of a line that is too long gets cut off. ClockWidget sets the rest. -->
+<TextClock xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="wrap_content"
+    android:layout_height="wrap_content"
+    android:ellipsize="end"
+    android:gravity="center"
+    android:includeFontPadding="false"
+    android:maxLines="1"
+    android:maxWidth="200dp"
+    android:paddingHorizontal="4dp"
+    android:paddingVertical="1dp"
+    android:shadowColor="@color/widget_text_shadow"
+    android:shadowDy="@dimen/widget_text_shadow_dy"
+    android:shadowRadius="@dimen/widget_text_shadow_radius"
+    android:textColor="#FFFFFFFF"
+    android:textSize="12sp" />

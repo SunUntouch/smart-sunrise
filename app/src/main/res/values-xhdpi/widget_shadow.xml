@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- 4 dp and 1 dp in pixels at this density, see values/widget_shadow.xml. -->
+<resources>
+    <item name="widget_text_shadow_radius" format="float" type="dimen">8</item>
+    <item name="widget_text_shadow_dy" format="float" type="dimen">2</item>
+</resources>

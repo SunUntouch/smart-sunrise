@@ -1,0 +1,231 @@
+package de.sununtouch.smartsunrise.domain
+
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
+import org.junit.Test
+import java.time.DayOfWeek
+import java.time.Duration
+import java.time.LocalTime
+import java.time.ZoneId
+import java.time.ZonedDateTime
+
+class NextAlarmCalculatorTest {
+
+    private val berlin = ZoneId.of("Europe/Berlin")
+
+    /** 2026-06-01 is a Monday. */
+    private fun at(month: Int, day: Int, hour: Int, minute: Int = 0): ZonedDateTime =
+        ZonedDateTime.of(2026, month, day, hour, minute, 0, 0, berlin)
+
+    private fun alarm(
+        hour: Int,
+        minute: Int = 0,
+        repeatDays: Set<DayOfWeek> = emptySet(),
+        screenLead: Int? = null,
+        ledLead: Int? = null,
+    ) = Alarm(
+        time = LocalTime.of(hour, minute),
+        repeatDays = repeatDays,
+        screenLight = ScreenLight(enabled = screenLead != null, leadMinutes = screenLead ?: 0),
+        ledLight = LedLight(enabled = ledLead != null, leadMinutes = ledLead ?: 0),
+    )
+
+    @Test
+    fun `one-shot alarm fires today when its time is still ahead`() {
+        val wake = NextAlarmCalculator.next(alarm(7), at(6, 1, 6))
+
+        assertEquals(at(6, 1, 7).toInstant(), wake.wakeAt)
+    }
+
+    @Test
+    fun `one-shot alarm fires tomorrow when its time has passed`() {
+        val wake = NextAlarmCalculator.next(alarm(7), at(6, 1, 8))
+
+        assertEquals(at(6, 2, 7).toInstant(), wake.wakeAt)
+    }
+
+    @Test
+    fun `alarm set for exactly now fires at the next occurrence`() {
+        val wake = NextAlarmCalculator.next(alarm(7), at(6, 1, 7))
+
+        assertEquals(at(6, 2, 7).toInstant(), wake.wakeAt)
+    }
+
+    @Test
+    fun `repeating alarm skips to its next weekday`() {
+        val alarm = alarm(7, repeatDays = setOf(DayOfWeek.THURSDAY))
+
+        val wake = NextAlarmCalculator.next(alarm, at(6, 1, 6))
+
+        assertEquals(at(6, 4, 7).toInstant(), wake.wakeAt)
+    }
+
+    @Test
+    fun `repeating alarm on a single weekday returns one week later once its time has passed`() {
+        val alarm = alarm(7, repeatDays = setOf(DayOfWeek.MONDAY))
+
+        val wake = NextAlarmCalculator.next(alarm, at(6, 1, 8))
+
+        assertEquals(at(6, 8, 7).toInstant(), wake.wakeAt)
+    }
+
+    @Test
+    fun `repeating alarm wraps from Sunday to Monday`() {
+        val alarm = alarm(7, repeatDays = setOf(DayOfWeek.MONDAY))
+
+        // 2026-06-07 is a Sunday.
+        val wake = NextAlarmCalculator.next(alarm, at(6, 7, 12))
+
+        assertEquals(at(6, 8, 7).toInstant(), wake.wakeAt)
+    }
+
+    @Test
+    fun `lights start their lead time before the wake-up time`() {
+        val wake = NextAlarmCalculator.next(alarm(7, screenLead = 30, ledLead = 10), at(6, 1, 5))
+
+        assertEquals(at(6, 1, 6, 30).toInstant(), wake.screenStartAt)
+        assertEquals(at(6, 1, 6, 50).toInstant(), wake.ledStartAt)
+        assertEquals(at(6, 1, 6, 30).toInstant(), wake.triggerAt)
+    }
+
+    @Test
+    fun `lead sound starts before everything else and sets the trigger`() {
+        val alarm = alarm(7, screenLead = 30).copy(leadSound = LeadSound(enabled = true, leadMinutes = 40))
+
+        val wake = NextAlarmCalculator.next(alarm, at(6, 1, 5))
+
+        assertEquals(at(6, 1, 6, 20).toInstant(), wake.leadSoundStartAt)
+        assertEquals(at(6, 1, 6, 20).toInstant(), wake.triggerAt)
+    }
+
+    @Test
+    fun `lead sound is off when disabled and after a snooze`() {
+        val lead = LeadSound(enabled = false, leadMinutes = 40)
+        assertNull(NextAlarmCalculator.next(alarm(7).copy(leadSound = lead), at(6, 1, 5)).leadSoundStartAt)
+
+        val now = at(6, 1, 5)
+        val snoozed = alarm(7).copy(
+            leadSound = lead.copy(enabled = true),
+            snoozedUntil = now.toInstant().plusSeconds(600),
+        )
+        assertNull(NextAlarmCalculator.next(snoozed, now).leadSoundStartAt)
+    }
+
+    @Test
+    fun `lead sound moves between its volumes and can stay at one`() {
+        val fading = LeadSound(fades = true, startVolumePercent = 10, endVolumePercent = 30)
+
+        assertEquals(10, fading.volumeAt(-0.5))
+        assertEquals(20, fading.volumeAt(0.5))
+        assertEquals(30, fading.volumeAt(1.5))
+        assertEquals(30, fading.copy(fades = false).volumeAt(0.0))
+    }
+
+    @Test
+    fun `disabled lights have no start time and the alarm triggers at the wake-up time`() {
+        val wake = NextAlarmCalculator.next(alarm(7), at(6, 1, 5))
+
+        assertNull(wake.screenStartAt)
+        assertNull(wake.ledStartAt)
+        assertEquals(at(6, 1, 7).toInstant(), wake.triggerAt)
+    }
+
+    /** Legacy bug: the alarm moved to the next day although its wake-up time was still ahead. */
+    @Test
+    fun `repeating alarm keeps today when only the light start has passed`() {
+        val now = at(6, 1, 6, 45)
+        val alarm = alarm(7, repeatDays = setOf(DayOfWeek.MONDAY), screenLead = 30)
+
+        val wake = NextAlarmCalculator.next(alarm, now)
+
+        assertEquals(at(6, 1, 7).toInstant(), wake.wakeAt)
+        assertEquals(now.toInstant(), wake.screenStartAt)
+    }
+
+    @Test
+    fun `one-shot alarm shortens the light when its start has passed`() {
+        val now = at(6, 1, 6, 45)
+
+        val wake = NextAlarmCalculator.next(alarm(7, screenLead = 30), now)
+
+        assertEquals(at(6, 1, 7).toInstant(), wake.wakeAt)
+        assertEquals(now.toInstant(), wake.screenStartAt)
+    }
+
+    /** Legacy bug: the alarm rang again after about 25 seconds when the lead exceeded the snooze. */
+    @Test
+    fun `snooze shorter than the light lead waits for the full snooze time`() {
+        val now = at(6, 1, 7).toInstant()
+        val alarm = alarm(7, screenLead = 30, ledLead = 30).copy(snoozeMinutes = 10)
+
+        val snoozed = alarm.copy(snoozedUntil = NextAlarmCalculator.snoozeUntil(alarm, now))
+        val wake = NextAlarmCalculator.next(snoozed, at(6, 1, 7))
+
+        assertEquals(now.plus(Duration.ofMinutes(10)), wake.wakeAt)
+        assertEquals(wake.wakeAt, wake.triggerAt)
+        assertNull(wake.screenStartAt)
+        assertNull(wake.ledStartAt)
+    }
+
+    @Test
+    fun `elapsed snooze is ignored`() {
+        val alarm = alarm(7).copy(snoozedUntil = at(6, 1, 7, 10).toInstant())
+
+        val wake = NextAlarmCalculator.next(alarm, at(6, 1, 8))
+
+        assertEquals(at(6, 2, 7).toInstant(), wake.wakeAt)
+    }
+
+    @Test(expected = IllegalArgumentException::class)
+    fun `snoozing is rejected when the snooze time is zero`() {
+        NextAlarmCalculator.snoozeUntil(alarm(7).copy(snoozeMinutes = 0), at(6, 1, 7).toInstant())
+    }
+
+    /** Legacy bug: days were added as fixed 24 hours, so the alarm was off by one hour. */
+    @Test
+    fun `wake-up time keeps its wall-clock time across the spring change`() {
+        val wake = NextAlarmCalculator.next(alarm(7), at(3, 28, 22))
+
+        assertEquals(ZonedDateTime.of(2026, 3, 29, 7, 0, 0, 0, berlin).toInstant(), wake.wakeAt)
+    }
+
+    /** Legacy bug: days were added as fixed 24 hours, so the alarm was off by one hour. */
+    @Test
+    fun `wake-up time keeps its wall-clock time across the autumn change`() {
+        val wake = NextAlarmCalculator.next(alarm(7), at(10, 24, 22))
+
+        assertEquals(ZonedDateTime.of(2026, 10, 25, 7, 0, 0, 0, berlin).toInstant(), wake.wakeAt)
+    }
+
+    @Test
+    fun `time skipped by the spring change moves forward by the gap`() {
+        val wake = NextAlarmCalculator.next(alarm(2, 30), at(3, 29, 0))
+
+        assertEquals(ZonedDateTime.of(2026, 3, 29, 3, 30, 0, 0, berlin).toInstant(), wake.wakeAt)
+    }
+
+    @Test
+    fun `time occurring twice in autumn uses its first occurrence`() {
+        val wake = NextAlarmCalculator.next(alarm(2, 30), at(10, 25, 0))
+
+        val firstOccurrence = ZonedDateTime.of(2026, 10, 25, 2, 30, 0, 0, berlin).withEarlierOffsetAtOverlap()
+        assertEquals(firstOccurrence.toInstant(), wake.wakeAt)
+    }
+
+    @Test
+    fun `time occurring twice in autumn does not fire again during the second occurrence`() {
+        val secondPass = ZonedDateTime.of(2026, 10, 25, 2, 45, 0, 0, berlin).withLaterOffsetAtOverlap()
+
+        val wake = NextAlarmCalculator.next(alarm(2, 30), secondPass)
+
+        assertEquals(ZonedDateTime.of(2026, 10, 26, 2, 30, 0, 0, berlin).toInstant(), wake.wakeAt)
+    }
+
+    @Test
+    fun `light lead counts real minutes across a daylight saving change`() {
+        val wake = NextAlarmCalculator.next(alarm(3, 15, screenLead = 30), at(3, 29, 0))
+
+        // 03:15 summer time minus 30 real minutes is 01:45 winter time.
+        assertEquals(ZonedDateTime.of(2026, 3, 29, 1, 45, 0, 0, berlin).toInstant(), wake.screenStartAt)
+    }
+}

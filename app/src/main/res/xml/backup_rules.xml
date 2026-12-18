@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Auto Backup up to Android 11, the same as data_extraction_rules.xml, which explains the choice. -->
+<full-backup-content>
+    <!-- Alarms and settings live in device-protected storage, so that alarms ring before the first unlock. -->
+    <include domain="device_database" path="alarms.db" />
+    <include domain="device_database" path="alarms.db-wal" />
+    <include domain="device_file" path="datastore/settings.preferences_pb" />
+    <!-- Templates are only needed with the phone unlocked and live in regular storage. -->
+    <include domain="database" path="templates.db" />
+    <include domain="database" path="templates.db-wal" />
+</full-backup-content>
