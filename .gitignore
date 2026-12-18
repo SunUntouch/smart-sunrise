@@ -30,3 +30,7 @@ build-number.txt
 .env.*
 !.env.example
 __pycache__/
+
+# Python bytecode (server/)
+__pycache__/
+*.pyc
