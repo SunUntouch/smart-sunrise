@@ -886,7 +886,7 @@
     <string name="remote_log_open">View log</string>
     <string name="remote_log_title">Log</string>
     <string name="remote_log_empty">No commands yet.</string>
-    <string name="remote_log_close">Close</string>
+    <string name="remote_log_close">Hide log</string>
     <string name="remote_client_unknown">Someone</string>
     <string name="remote_op_state_snapshot">Alarms read</string>
     <string name="remote_op_command_status">Status queried</string>

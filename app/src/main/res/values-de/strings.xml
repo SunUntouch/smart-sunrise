@@ -882,7 +882,7 @@
     <string name="remote_log_open">Protokoll ansehen</string>
     <string name="remote_log_title">Protokoll</string>
     <string name="remote_log_empty">Noch keine Befehle.</string>
-    <string name="remote_log_close">Schließen</string>
+    <string name="remote_log_close">Protokoll ausblenden</string>
     <string name="remote_client_unknown">Jemand</string>
     <string name="remote_op_state_snapshot">Wecker abgefragt</string>
     <string name="remote_op_command_status">Status abgefragt</string>
