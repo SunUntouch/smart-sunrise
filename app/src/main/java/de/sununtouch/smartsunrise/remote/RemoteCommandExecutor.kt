@@ -18,6 +18,7 @@ import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import java.time.Duration
 import java.time.ZonedDateTime
+import java.util.Locale
 
 /**
  * Runs the commands of the remote control (smart-sunrise#4), see `docs/remote-protocol.md`.
@@ -253,7 +254,7 @@ class RemoteCommandExecutor(
             SnapshotAlarm(
                 id = alarm.id,
                 name = alarm.name,
-                time = "%02d:%02d".format(alarm.time.hour, alarm.time.minute),
+                time = String.format(Locale.ROOT, "%02d:%02d", alarm.time.hour, alarm.time.minute),
                 days = alarm.repeatDays.map { it.value }.sorted(),
                 enabled = alarm.enabled,
                 skippedDate = alarm.skippedDate?.toString(),

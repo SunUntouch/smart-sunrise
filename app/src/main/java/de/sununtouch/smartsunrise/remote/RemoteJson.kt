@@ -5,6 +5,7 @@ import org.json.JSONException
 import org.json.JSONObject
 import java.time.DayOfWeek
 import java.time.LocalTime
+import java.util.Locale
 
 /** What reading a command gave: the command, or the ID of a command that is not well-formed (empty if unreadable). */
 sealed interface ParsedCommand {
@@ -136,7 +137,7 @@ object RemoteJson {
         val args = JSONObject()
         command.alarmId?.let { args.put("alarmId", it) }
         val fields = command.fields
-        fields.time?.let { args.put("time", "%02d:%02d".format(it.hour, it.minute)) }
+        fields.time?.let { args.put("time", String.format(Locale.ROOT, "%02d:%02d", it.hour, it.minute)) }
         fields.days?.let { days -> args.put("days", JSONArray(days.map { it.value }.sorted())) }
         fields.name?.let { args.put("name", it) }
         fields.light?.let { args.put("light", it) }

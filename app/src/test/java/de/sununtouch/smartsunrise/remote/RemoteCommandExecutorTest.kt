@@ -1,0 +1,443 @@
+package de.sununtouch.smartsunrise.remote
+
+import android.app.Application
+import de.sununtouch.smartsunrise.domain.Alarm
+import de.sununtouch.smartsunrise.domain.AlarmLock
+import de.sununtouch.smartsunrise.domain.DismissTask
+import de.sununtouch.smartsunrise.domain.DismissTaskKind
+import de.sununtouch.smartsunrise.domain.ScreenLight
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.test.runTest
+import org.junit.After
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotEquals
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.annotation.Config
+import java.time.DayOfWeek
+import java.time.LocalDate
+import java.time.LocalTime
+
+@RunWith(RobolectricTestRunner::class)
+@Config(sdk = [36], application = Application::class)
+class RemoteCommandExecutorTest {
+
+    private val harness = RemoteHarness()
+    private val repository get() = harness.repository
+    private val executor get() = harness.executor
+
+    private val weekdays = setOf(
+        DayOfWeek.MONDAY,
+        DayOfWeek.TUESDAY,
+        DayOfWeek.WEDNESDAY,
+        DayOfWeek.THURSDAY,
+        DayOfWeek.FRIDAY,
+    )
+
+    @After
+    fun tearDown() = harness.close()
+
+    /** A weekday alarm at 07:00, one hour after the start time of the harness. */
+    private suspend fun addAlarm(
+        enabled: Boolean = true,
+        lock: AlarmLock = AlarmLock.NONE,
+        task: Boolean = false,
+        time: LocalTime = LocalTime.of(7, 0),
+    ): Long {
+        val id = harness.controller.create(
+            Alarm(
+                name = "Work",
+                time = time,
+                repeatDays = weekdays,
+                enabled = enabled,
+                screenLight = ScreenLight(leadMinutes = 20),
+                dismissTask = if (task) DismissTask(kind = DismissTaskKind.MATH) else DismissTask(),
+            ),
+        )
+        if (lock != AlarmLock.NONE) harness.controller.setLock(id, lock)
+        return id
+    }
+
+    private suspend fun run(op: String, args: Map<String, Any?> = emptyMap(), id: String? = null): RemoteResult =
+        if (id == null) executor.execute(harness.command(op, args)) else executor.execute(harness.command(op, args, id))
+
+    private fun RemoteResult.assertRefused(reason: RefusalReason) {
+        assertEquals(RemoteStatus.REFUSED, status)
+        assertEquals(reason, this.reason)
+    }
+
+    // ---- Every op reaches the right AlarmController call ----
+
+    @Test
+    fun enableSwitchesOnAndPlansTheSystemAlarm() = runTest {
+        val id = addAlarm(enabled = false)
+        assertTrue(harness.systemAlarms().isEmpty())
+
+        assertEquals(RemoteStatus.DONE, run("alarm.enable", mapOf("alarmId" to id)).status)
+
+        assertTrue(repository.get(id)!!.enabled)
+        assertTrue(harness.systemAlarms().isNotEmpty())
+    }
+
+    @Test
+    fun disableSwitchesOffAndTakesBackTheSystemAlarm() = runTest {
+        val id = addAlarm()
+
+        assertEquals(RemoteStatus.DONE, run("alarm.disable", mapOf("alarmId" to id)).status)
+
+        assertFalse(repository.get(id)!!.enabled)
+        assertTrue(harness.systemAlarms().isEmpty())
+    }
+
+    @Test
+    fun skipAndCancelSkipChangeTheSkippedDay() = runTest {
+        val id = addAlarm()
+        val planned = harness.systemAlarms()
+
+        assertEquals(RemoteStatus.DONE, run("alarm.skip_next", mapOf("alarmId" to id)).status)
+        assertEquals(LocalDate.of(2026, 6, 1), repository.get(id)!!.skippedDate)
+        assertNotEquals(planned, harness.systemAlarms())
+
+        assertEquals(RemoteStatus.DONE, run("alarm.cancel_skip", mapOf("alarmId" to id)).status)
+        assertNull(repository.get(id)!!.skippedDate)
+        assertEquals(planned, harness.systemAlarms())
+    }
+
+    @Test
+    fun createStoresAndPlansANewAlarm() = runTest {
+        val result = run(
+            "alarm.create",
+            mapOf("time" to "08:15", "days" to listOf(6, 7), "name" to "Weekend", "light" to false, "leadMinutes" to 5),
+        )
+
+        assertEquals(RemoteStatus.DONE, result.status)
+        val alarm = repository.alarms.first().single()
+        assertEquals(LocalTime.of(8, 15), alarm.time)
+        assertEquals(setOf(DayOfWeek.SATURDAY, DayOfWeek.SUNDAY), alarm.repeatDays)
+        assertEquals("Weekend", alarm.name)
+        assertFalse(alarm.screenLight.enabled)
+        assertEquals(5, alarm.screenLight.leadMinutes)
+        assertTrue(alarm.enabled)
+        assertTrue(harness.systemAlarms().isNotEmpty())
+        assertEquals(alarm.id, result.snapshot!!.alarms.single().id)
+    }
+
+    @Test
+    fun updateChangesOnlyTheNamedFields() = runTest {
+        val id = addAlarm()
+        val before = repository.get(id)!!
+
+        assertEquals(RemoteStatus.DONE, run("alarm.update", mapOf("alarmId" to id, "time" to "06:45")).status)
+
+        val after = repository.get(id)!!
+        assertEquals(LocalTime.of(6, 45), after.time)
+        assertEquals(before.copy(time = after.time, plannedWakeAt = after.plannedWakeAt), after)
+    }
+
+    @Test
+    fun deleteRemovesTheAlarmAndItsSystemAlarm() = runTest {
+        val id = addAlarm()
+
+        assertEquals(RemoteStatus.DONE, run("alarm.delete", mapOf("alarmId" to id)).status)
+
+        assertNull(repository.get(id))
+        assertTrue(harness.systemAlarms().isEmpty())
+    }
+
+    @Test
+    fun snapshotDescribesTheAlarms() = runTest {
+        val id = addAlarm()
+
+        val snapshot = run("state.snapshot").snapshot!!
+
+        val alarm = snapshot.alarms.single()
+        assertEquals(id, alarm.id)
+        assertEquals("07:00", alarm.time)
+        assertEquals(listOf(1, 2, 3, 4, 5), alarm.days)
+        assertEquals("NONE", alarm.lock)
+        assertEquals(20, alarm.leadMinutes)
+        assertEquals(harness.now.withHour(7).toInstant().toEpochMilli(), alarm.nextRun!!.alarmTime)
+        assertEquals(harness.now.withHour(6).withMinute(40).toInstant().toEpochMilli(), alarm.nextRun!!.lightStart)
+        assertNull(snapshot.run)
+    }
+
+    // ---- Group 4 ----
+
+    @Test
+    fun runCommandsReachTheRunningAlarm() = runTest {
+        val id = addAlarm()
+        harness.runPort.running = CurrentRun(id, "RINGING")
+
+        assertEquals(RemoteStatus.DONE, run("run.snooze", mapOf("alarmId" to id)).status)
+        assertEquals(RemoteStatus.DONE, run("run.end_light", mapOf("alarmId" to id)).status)
+        assertEquals(RemoteStatus.DONE, run("run.stop", mapOf("alarmId" to id)).status)
+
+        assertEquals(listOf("snooze $id", "endLight $id", "stop $id"), harness.runPort.calls)
+    }
+
+    @Test
+    fun stopWithADismissTaskOpensTheTask() = runTest {
+        val id = addAlarm(task = true)
+        harness.runPort.running = CurrentRun(id, "RINGING")
+
+        assertEquals(RemoteStatus.TASK_ON_PHONE, run("run.stop", mapOf("alarmId" to id)).status)
+        assertEquals(listOf("stop $id"), harness.runPort.calls)
+    }
+
+    @Test
+    fun runCommandsForAnAlarmThatDoesNotRunAreRefused() = runTest {
+        val id = addAlarm()
+        val other = addAlarm()
+
+        run("run.stop", mapOf("alarmId" to id)).assertRefused(RefusalReason.NOT_RUNNING)
+        harness.runPort.running = CurrentRun(other, "RINGING")
+        run("run.snooze", mapOf("alarmId" to id)).assertRefused(RefusalReason.NOT_RUNNING)
+
+        assertTrue(harness.runPort.calls.isEmpty())
+    }
+
+    // ---- Refusals change nothing ----
+
+    @Test
+    fun aDisabledGroupChangesNothing() = runTest {
+        val id = addAlarm()
+        harness.settings = harness.settings.copy(remoteGroup2Enabled = false)
+        val before = harness.fingerprint()
+
+        run("alarm.disable", mapOf("alarmId" to id)).assertRefused(RefusalReason.GROUP_DISABLED)
+
+        assertEquals(before, harness.fingerprint())
+    }
+
+    @Test
+    fun allGroupsAreOffByDefault() = runTest {
+        val id = addAlarm()
+        harness.settings = de.sununtouch.smartsunrise.domain.AppSettings()
+        val before = harness.fingerprint()
+
+        run("state.snapshot").assertRefused(RefusalReason.GROUP_DISABLED)
+        run("alarm.delete", mapOf("alarmId" to id)).assertRefused(RefusalReason.GROUP_DISABLED)
+
+        assertEquals(before, harness.fingerprint())
+    }
+
+    @Test
+    fun aLockedAlarmChangesNothing() = runTest {
+        val deleteLocked = addAlarm(lock = AlarmLock.DELETE)
+        val fullLocked = addAlarm(lock = AlarmLock.FULL)
+        harness.runPort.running = CurrentRun(fullLocked, "RINGING")
+        val before = harness.fingerprint()
+
+        listOf(deleteLocked, fullLocked).forEach { id ->
+            listOf("alarm.disable", "alarm.skip_next", "alarm.delete").forEach { op ->
+                run(op, mapOf("alarmId" to id)).assertRefused(RefusalReason.LOCKED)
+            }
+            run("alarm.update", mapOf("alarmId" to id, "time" to "09:00")).assertRefused(RefusalReason.LOCKED)
+        }
+        run("run.stop", mapOf("alarmId" to fullLocked)).assertRefused(RefusalReason.LOCKED)
+
+        assertEquals(before, harness.fingerprint())
+        assertTrue(harness.runPort.calls.isEmpty())
+        assertEquals(RemoteStatus.DONE, run("state.snapshot").status)
+    }
+
+    @Test
+    fun anExpiredCommandChangesNothing() = runTest {
+        val id = addAlarm()
+        val text = harness.command("alarm.disable", mapOf("alarmId" to id))
+        val before = harness.fingerprint()
+        harness.now = harness.now.plusSeconds(91)
+
+        executor.execute(text).assertRefused(RefusalReason.EXPIRED)
+
+        assertEquals(before, harness.fingerprint())
+    }
+
+    @Test
+    fun aReplayChangesNothing() = runTest {
+        val id = addAlarm(enabled = false)
+        assertEquals(RemoteStatus.DONE, run("alarm.enable", mapOf("alarmId" to id), id = "same").status)
+        val before = harness.fingerprint()
+
+        run("alarm.disable", mapOf("alarmId" to id), id = "same").assertRefused(RefusalReason.REPLAY)
+        // Also after a restart of the app.
+        harness.executor = harness.newExecutor()
+        run("alarm.disable", mapOf("alarmId" to id), id = "same").assertRefused(RefusalReason.REPLAY)
+
+        assertEquals(before, harness.fingerprint())
+    }
+
+    @Test
+    fun aRefusedCommandCannotComeBackOnceItsGroupIsOn() = runTest {
+        val id = addAlarm()
+        harness.settings = harness.settings.copy(remoteGroup2Enabled = false)
+        run("alarm.disable", mapOf("alarmId" to id), id = "again").assertRefused(RefusalReason.GROUP_DISABLED)
+        harness.settings = harness.settings.copy(remoteGroup2Enabled = true)
+
+        run("alarm.disable", mapOf("alarmId" to id), id = "again").assertRefused(RefusalReason.REPLAY)
+        assertTrue(repository.get(id)!!.enabled)
+    }
+
+    @Test
+    fun theRateLimitStopsTheTwentyFirstChangeInAnHourButNotReading() = runTest {
+        val id = addAlarm()
+        repeat(25) { assertEquals(RemoteStatus.DONE, run("state.snapshot").status) }
+        repeat(RemoteCommandExecutor.MAX_CHANGES_PER_HOUR) {
+            assertEquals(RemoteStatus.DONE, run("alarm.cancel_skip", mapOf("alarmId" to id)).status)
+        }
+        val before = harness.fingerprint()
+
+        run("alarm.disable", mapOf("alarmId" to id)).assertRefused(RefusalReason.RATE_LIMITED)
+        assertEquals(before, harness.fingerprint())
+
+        harness.now = harness.now.plusMinutes(61)
+        assertEquals(RemoteStatus.DONE, run("alarm.disable", mapOf("alarmId" to id)).status)
+    }
+
+    @Test
+    fun anUnknownAlarmIsRefused() = runTest {
+        run("alarm.disable", mapOf("alarmId" to 999)).assertRefused(RefusalReason.UNKNOWN_ALARM)
+    }
+
+    @Test
+    fun anInvalidCommandChangesNothing() = runTest {
+        val id = addAlarm()
+        val before = harness.fingerprint()
+
+        run("alarm.disable", mapOf("alarmId" to "$id")).assertRefused(RefusalReason.INVALID)
+        executor.execute("{").assertRefused(RefusalReason.INVALID)
+        run("alarm.explode", mapOf("alarmId" to id)).assertRefused(RefusalReason.INVALID)
+
+        assertEquals(before, harness.fingerprint())
+    }
+
+    // ---- Guard window ----
+
+    @Test
+    fun aWeakeningCommandCloseToTheRunWaitsForTheTap() = runTest {
+        val id = addAlarm()
+        harness.settings = harness.settings.copy(remoteGuardHours = 12)
+        val before = harness.fingerprint()
+
+        val result = run("alarm.disable", mapOf("alarmId" to id), id = "close")
+
+        assertEquals(RemoteStatus.WAITING_FOR_PHONE, result.status)
+        assertEquals(before, harness.fingerprint())
+        assertEquals(listOf("close"), executor.pendingApprovals.value.map { it.command.id })
+
+        assertEquals(RemoteStatus.DONE, executor.approve("close")!!.status)
+        assertFalse(repository.get(id)!!.enabled)
+        assertTrue(executor.pendingApprovals.value.isEmpty())
+        assertNull(executor.approve("close"))
+    }
+
+    @Test
+    fun aRejectedCommandNeverRuns() = runTest {
+        val id = addAlarm()
+        harness.settings = harness.settings.copy(remoteGuardHours = 12)
+        val before = harness.fingerprint()
+        run("alarm.delete", mapOf("alarmId" to id), id = "close")
+
+        assertTrue(executor.reject("close"))
+
+        assertNull(executor.approve("close"))
+        assertEquals(before, harness.fingerprint())
+    }
+
+    @Test
+    fun aWaitingCommandExpiresAfterTenMinutes() = runTest {
+        val id = addAlarm()
+        harness.settings = harness.settings.copy(remoteGuardHours = 12)
+        run("alarm.disable", mapOf("alarmId" to id), id = "close")
+        harness.now = harness.now.plusMinutes(10)
+
+        assertNull(executor.approve("close"))
+        assertTrue(repository.get(id)!!.enabled)
+    }
+
+    @Test
+    fun strengtheningCommandsDoNotWait() = runTest {
+        val id = addAlarm(enabled = false)
+        harness.settings = harness.settings.copy(remoteGuardHours = 24)
+
+        assertEquals(RemoteStatus.DONE, run("alarm.enable", mapOf("alarmId" to id)).status)
+        assertEquals(RemoteStatus.DONE, run("alarm.update", mapOf("alarmId" to id, "time" to "06:30")).status)
+        assertEquals(RemoteStatus.DONE, run("alarm.create", mapOf("time" to "06:10")).status)
+    }
+
+    // ---- Undo ----
+
+    private suspend fun assertUndoRestoresExactly(op: String, args: (Long) -> Map<String, Any?>) {
+        val id = addAlarm()
+        val before = harness.fingerprint()
+        val alarm = repository.get(id)
+
+        assertEquals(RemoteStatus.DONE, run(op, args(id), id = "undo-$op").status)
+        assertNotEquals(before, harness.fingerprint())
+
+        assertTrue(executor.undo("undo-$op"))
+        assertEquals(alarm, repository.get(id))
+        assertEquals(before, harness.fingerprint())
+        assertFalse(executor.undo("undo-$op"))
+    }
+
+    @Test
+    fun undoRestoresADisabledAlarmExactly() = runTest {
+        assertUndoRestoresExactly("alarm.disable") { mapOf("alarmId" to it) }
+    }
+
+    @Test
+    fun undoRestoresASkippedAlarmExactly() = runTest {
+        assertUndoRestoresExactly("alarm.skip_next") { mapOf("alarmId" to it) }
+    }
+
+    @Test
+    fun undoRestoresAChangedAlarmExactly() = runTest {
+        assertUndoRestoresExactly("alarm.update") { mapOf("alarmId" to it, "time" to "09:30", "days" to listOf(6)) }
+    }
+
+    @Test
+    fun undoRestoresADeletedAlarmExactly() = runTest {
+        assertUndoRestoresExactly("alarm.delete") { mapOf("alarmId" to it) }
+    }
+
+    @Test
+    fun undoRemovesACreatedAlarm() = runTest {
+        val before = harness.fingerprint()
+        run("alarm.create", mapOf("time" to "08:00"), id = "made")
+
+        assertTrue(executor.undo("made"))
+
+        assertEquals(before, harness.fingerprint())
+    }
+
+    @Test
+    fun undoEndsWithTheNextRun() = runTest {
+        val id = addAlarm()
+        run("alarm.update", mapOf("alarmId" to id, "name" to "Renamed"), id = "late")
+        harness.now = harness.now.plusHours(1)
+
+        assertFalse(executor.undo("late"))
+        assertEquals("Renamed", repository.get(id)!!.name)
+    }
+
+    // ---- Log ----
+
+    @Test
+    fun theLogKeepsTheLastTwoHundredCommands() = runTest {
+        repeat(205) { run("state.snapshot", id = "log-$it") }
+
+        val log = executor.log()
+
+        assertEquals(RemoteStateStore.MAX_LOG_ENTRIES, log.size)
+        assertEquals("log-5", log.first().commandId)
+        assertEquals("log-204", log.last().commandId)
+        assertEquals("test", log.last().client)
+        assertEquals("state.snapshot", log.last().op)
+        assertEquals(RemoteStatus.DONE, log.last().status)
+    }
+}

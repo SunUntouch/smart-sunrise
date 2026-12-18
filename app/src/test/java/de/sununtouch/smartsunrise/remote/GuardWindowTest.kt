@@ -1,0 +1,139 @@
+package de.sununtouch.smartsunrise.remote
+
+import de.sununtouch.smartsunrise.domain.Alarm
+import de.sununtouch.smartsunrise.domain.GuardWindow
+import de.sununtouch.smartsunrise.domain.ScreenLight
+import org.junit.Assert.assertEquals
+import org.junit.Test
+import java.time.DayOfWeek
+import java.time.LocalDate
+import java.time.LocalTime
+import java.time.ZoneId
+import java.time.ZonedDateTime
+
+/** Table test of [GuardWindow]: which remote changes need a tap on the phone. */
+class GuardWindowTest {
+
+    private class Case(
+        val name: String,
+        val before: Alarm?,
+        val after: Alarm?,
+        val now: ZonedDateTime,
+        val guardHours: Int,
+        val needsApproval: Boolean,
+    )
+
+    private val berlin = ZoneId.of("Europe/Berlin")
+    private val weekdays = setOf(
+        DayOfWeek.MONDAY,
+        DayOfWeek.TUESDAY,
+        DayOfWeek.WEDNESDAY,
+        DayOfWeek.THURSDAY,
+        DayOfWeek.FRIDAY,
+    )
+
+    /** Monday 1 June 2026. */
+    private fun june(hour: Int, minute: Int = 0, day: Int = 1) = ZonedDateTime.of(2026, 6, day, hour, minute, 0, 0, berlin)
+
+    private fun alarm(hour: Int = 7, minute: Int = 0, days: Set<DayOfWeek> = weekdays, enabled: Boolean = true) = Alarm(
+        id = 1,
+        time = LocalTime.of(hour, minute),
+        repeatDays = days,
+        enabled = enabled,
+        screenLight = ScreenLight(enabled = false),
+    )
+
+    private val cases = listOf(
+        Case("off, run in 1 h", alarm(), alarm().copy(enabled = false), june(6), 12, true),
+        Case("off, guard off", alarm(), alarm().copy(enabled = false), june(6), 0, false),
+        Case("off, next run in 23 h", alarm(), alarm().copy(enabled = false), june(8), 12, false),
+        Case("off, next run in 23 h, 24 h window", alarm(), alarm().copy(enabled = false), june(8), 24, true),
+        Case("deleted", alarm(), null, june(6), 12, true),
+        Case("switched on", alarm(enabled = false), alarm(), june(6), 12, false),
+        Case("created", null, alarm(), june(6), 12, false),
+        Case("later time", alarm(), alarm(hour = 8), june(6), 12, true),
+        Case("earlier time", alarm(), alarm(hour = 6, minute = 30), june(6), 12, false),
+        Case("today's day removed", alarm(), alarm(days = weekdays - DayOfWeek.MONDAY), june(6), 12, true),
+        Case("other day removed", alarm(), alarm(days = weekdays - DayOfWeek.FRIDAY), june(6), 12, false),
+        Case("skipped", alarm(), alarm().copy(skippedDate = LocalDate.of(2026, 6, 1)), june(6), 12, true),
+        Case(
+            "already skipped, next run in 25 h, switched off",
+            alarm().copy(skippedDate = LocalDate.of(2026, 6, 1)),
+            alarm().copy(skippedDate = LocalDate.of(2026, 6, 1), enabled = false),
+            june(6),
+            24,
+            false,
+        ),
+        Case(
+            "skip taken back",
+            alarm().copy(skippedDate = LocalDate.of(2026, 6, 1)),
+            alarm(),
+            june(6),
+            12,
+            false,
+        ),
+        Case(
+            "snoozing, moved later",
+            alarm(hour = 5, minute = 50).copy(snoozedUntil = june(6, 5).toInstant()),
+            alarm(hour = 7),
+            june(6),
+            2,
+            true,
+        ),
+        Case(
+            "snoozing, ends in the snooze moment",
+            alarm(hour = 5, minute = 50).copy(snoozedUntil = june(6, 5).toInstant()),
+            alarm(hour = 5, minute = 50).copy(snoozedUntil = june(6, 5).toInstant()),
+            june(6),
+            2,
+            false,
+        ),
+        Case("exactly at the edge", alarm(hour = 18), alarm(hour = 18, enabled = false), june(6), 12, true),
+        Case("one minute past the edge", alarm(hour = 18, minute = 1), alarm(hour = 18, minute = 1, enabled = false), june(6), 12, false),
+        Case("no next run", alarm(days = emptySet(), enabled = false), null, june(6), 12, false),
+        Case("invalid window counts as the default", alarm(hour = 17), null, june(6), 1, true),
+        // Night of 29 March 2026 loses an hour: 20:00 CET to 07:00 CEST is 10 real hours, 11 on the clock.
+        Case(
+            "spring forward, real hours count",
+            alarm(days = setOf(DayOfWeek.SUNDAY)),
+            null,
+            ZonedDateTime.of(2026, 3, 28, 20, 0, 0, 0, berlin),
+            10,
+            true,
+        ),
+        // Night of 25 October 2026 gains an hour: 20:00 CEST to 07:00 CET is 12 real hours, 11 on the clock.
+        Case(
+            "fall back, real hours count, outside",
+            alarm(days = setOf(DayOfWeek.SUNDAY)),
+            null,
+            ZonedDateTime.of(2026, 10, 24, 20, 0, 0, 0, berlin),
+            11,
+            false,
+        ),
+        Case(
+            "fall back, real hours count, edge",
+            alarm(days = setOf(DayOfWeek.SUNDAY)),
+            null,
+            ZonedDateTime.of(2026, 10, 24, 20, 0, 0, 0, berlin),
+            12,
+            true,
+        ),
+    )
+
+    @Test
+    fun decidesEveryCaseOfTheTable() {
+        cases.forEach { case ->
+            assertEquals(case.name, case.needsApproval, GuardWindow.needsApproval(case.before, case.after, case.now, case.guardHours))
+        }
+    }
+
+    @Test
+    fun sanitizeKeepsOffAndTheRangeOnly() {
+        assertEquals(0, GuardWindow.sanitize(0))
+        assertEquals(2, GuardWindow.sanitize(2))
+        assertEquals(24, GuardWindow.sanitize(24))
+        assertEquals(12, GuardWindow.sanitize(1))
+        assertEquals(12, GuardWindow.sanitize(25))
+        assertEquals(12, GuardWindow.sanitize(-3))
+    }
+}
