@@ -25,7 +25,8 @@ import java.util.Locale
  *
  * Each command passes these checks in order, and the first that fails refuses it without changing anything:
  * 1. it can be read ([RefusalReason.INVALID]);
- * 2. it has not expired ([RefusalReason.EXPIRED]);
+ * 2. it was not issued more than [MAX_CLOCK_SKEW] ahead of the clock of the phone ([RefusalReason.CLOCK_SKEW]), and
+ *    it has not expired ([RefusalReason.EXPIRED]);
  * 3. its ID was not seen in the last 24 hours ([RefusalReason.REPLAY]);
  * 4. its group is switched on in [AppSettings] ([RefusalReason.GROUP_DISABLED]);
  * 5. at most [MAX_CHANGES_PER_HOUR] changing commands in the sliding hour ([RefusalReason.RATE_LIMITED]);
@@ -33,6 +34,9 @@ import java.util.Locale
  * 7. the alarm is not locked ([RefusalReason.LOCKED]);
  * 8. outside the [GuardWindow], or it waits for a tap on the phone ([RemoteStatus.WAITING_FOR_PHONE]);
  * 9. it runs through the [AlarmController], or the [RemoteRunPort] for the run in progress.
+ *
+ * `command.status` reads the latest outcome of an earlier command from the log, so that the server learns what became
+ * of one that waited for a tap: approved, [RefusalReason.REJECTED] or [RefusalReason.APPROVAL_TIMEOUT].
  *
  * Every error leaves the alarm as it is, and nothing is retried. Each command and its outcome goes into the log of
  * [store].
@@ -79,6 +83,7 @@ class RemoteCommandExecutor(
 
     private suspend fun checkAndRun(command: RemoteCommand): RemoteResult {
         val nowMillis = now().toInstant().toEpochMilli()
+        if (command.issuedAt > nowMillis + MAX_CLOCK_SKEW.toMillis()) return refused(command.id, RefusalReason.CLOCK_SKEW)
         if (command.expiresAt < nowMillis) return refused(command.id, RefusalReason.EXPIRED)
         if (command.id in store.seen) return refused(command.id, RefusalReason.REPLAY)
         // Remembered before any further check, so that a refused command cannot come back once the reason is gone.
@@ -87,6 +92,7 @@ class RemoteCommandExecutor(
         val current = settings()
         if (!current.isRemoteGroupEnabled(command.op.group)) return refused(command.id, RefusalReason.GROUP_DISABLED)
         if (command.op == RemoteOp.STATE_SNAPSHOT) return done(command.id)
+        if (command.op == RemoteOp.COMMAND_STATUS) return status(command)
         if (store.changes.size >= MAX_CHANGES_PER_HOUR) return refused(command.id, RefusalReason.RATE_LIMITED)
         store.changes += nowMillis
 
@@ -111,7 +117,7 @@ class RemoteCommandExecutor(
             // Like RunQueue.isStopFor: a command for another alarm must never reach the run that follows.
             return refused(command.id, RefusalReason.NOT_RUNNING)
         }
-        if (command.op == RemoteOp.RUN_SNOOZE && !before.canSnooze) return refused(command.id, RefusalReason.INVALID)
+        if (command.op == RemoteOp.RUN_SNOOZE && !before.canSnooze) return refused(command.id, RefusalReason.CANNOT_SNOOZE)
         return null
     }
 
@@ -138,7 +144,7 @@ class RemoteCommandExecutor(
         val nowMillis = now().toInstant().toEpochMilli()
         val alarmId = command.alarmId ?: 0L
         val status = when (command.op) {
-            RemoteOp.STATE_SNAPSHOT -> RemoteStatus.DONE
+            RemoteOp.STATE_SNAPSHOT, RemoteOp.COMMAND_STATUS -> RemoteStatus.DONE
             RemoteOp.ALARM_ENABLE -> change(command, before) { controller.setEnabled(alarmId, true) }
             RemoteOp.ALARM_DISABLE -> change(command, before) { controller.setEnabled(alarmId, false) }
             RemoteOp.ALARM_SKIP_NEXT -> change(command, before) { controller.skipNextRun(alarmId) }
@@ -221,8 +227,7 @@ class RemoteCommandExecutor(
         prune()
         val approval = store.pending.firstOrNull { it.command.id == commandId } ?: return@withLock false
         removePending(commandId)
-        // Logged as refused without a reason, which tells a rejection on the phone apart from the checks.
-        log(RemoteResult(commandId, RemoteStatus.REFUSED), approval.command.client, approval.command.op.wire)
+        log(RemoteResult(commandId, RemoteStatus.REFUSED, RefusalReason.REJECTED), approval.command.client, approval.command.op.wire)
         store.save()
         true
     }
@@ -309,6 +314,17 @@ class RemoteCommandExecutor(
 
     private suspend fun done(id: String) = RemoteResult(id, RemoteStatus.DONE, snapshot = snapshotOrNull())
 
+    /**
+     * Answers `command.status`: the latest entry of the log for the command asked about. A replay carries the same ID
+     * but says nothing about the command itself, so it is passed over.
+     */
+    private suspend fun status(command: RemoteCommand): RemoteResult {
+        val entry = store.log().lastOrNull { it.commandId == command.targetId && it.reason != RefusalReason.REPLAY }
+            ?: return refused(command.id, RefusalReason.UNKNOWN_COMMAND)
+        val outcome = CommandOutcome(entry.commandId, entry.status, entry.reason, entry.at)
+        return RemoteResult(command.id, RemoteStatus.DONE, snapshot = snapshotOrNull(), outcome = outcome)
+    }
+
     private fun refused(id: String, reason: RefusalReason) = RemoteResult(id, RemoteStatus.REFUSED, reason)
 
     private fun log(result: RemoteResult, client: String, op: String) {
@@ -323,11 +339,32 @@ class RemoteCommandExecutor(
         store.seen.entries.removeAll { it.value <= nowMillis - SEEN_MEMORY.toMillis() }
         store.changes.removeAll { it <= nowMillis - RATE_WINDOW.toMillis() }
         store.undo.removeAll { it.validUntil <= nowMillis }
-        if (store.pending.removeAll { it.validUntil <= nowMillis }) mutablePending.value = store.pending.toList()
+        val timedOut = store.pending.filter { it.validUntil <= nowMillis }
+        if (timedOut.isEmpty()) return
+        store.pending.removeAll(timedOut)
+        mutablePending.value = store.pending.toList()
+        timedOut.forEach { approval ->
+            // Logged, so that command.status can tell the server that nobody tapped.
+            AppLog.i(TAG, "Command ${approval.command.id} got no tap and is dropped")
+            store.appendLog(
+                RemoteLogEntry(
+                    approval.validUntil,
+                    approval.command.id,
+                    approval.command.client,
+                    approval.command.op.wire,
+                    RemoteStatus.REFUSED,
+                    RefusalReason.APPROVAL_TIMEOUT,
+                ),
+            )
+        }
+        store.save()
     }
 
     companion object {
         private const val TAG = "RemoteCommandExecutor"
+
+        /** How far `issuedAt` may lie ahead of the clock of the phone before a command is refused. */
+        val MAX_CLOCK_SKEW: Duration = Duration.ofMinutes(2)
 
         /** How many changing commands the sliding [RATE_WINDOW] allows. Reading does not count. */
         const val MAX_CHANGES_PER_HOUR = 20

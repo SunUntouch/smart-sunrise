@@ -13,6 +13,9 @@ enum class RemoteOp(val wire: String, val group: Int) {
     /** Reads the state of all alarms, changes nothing. */
     STATE_SNAPSHOT("state.snapshot", 1),
 
+    /** Reads the latest outcome of an earlier command, such as one that waited for a tap on the phone. */
+    COMMAND_STATUS("command.status", 1),
+
     /** Switches an alarm on. */
     ALARM_ENABLE("alarm.enable", 2),
 
@@ -48,7 +51,7 @@ enum class RemoteOp(val wire: String, val group: Int) {
     val isChanging: Boolean get() = group != 1
 
     /** Whether the operation names an existing alarm in `alarmId`. */
-    val needsAlarmId: Boolean get() = this != STATE_SNAPSHOT && this != ALARM_CREATE
+    val needsAlarmId: Boolean get() = group != 1 && this != ALARM_CREATE
 
     companion object {
         /** The operation called [wire] in the JSON, or null for an unknown one. */
@@ -81,11 +84,12 @@ data class AlarmFields(
  *
  * @property id The ID the client chose, unique per command, used for replay protection, approval and undo.
  * @property op What to do.
- * @property alarmId The alarm the command is about, or null for [RemoteOp.STATE_SNAPSHOT] and [RemoteOp.ALARM_CREATE].
+ * @property alarmId The alarm the command is about, or null for the reading operations and [RemoteOp.ALARM_CREATE].
  * @property fields The alarm fields of [RemoteOp.ALARM_CREATE] and [RemoteOp.ALARM_UPDATE], otherwise empty.
  * @property issuedAt When the server issued the command, in epoch milliseconds.
  * @property expiresAt After when the command must not run any more, in epoch milliseconds.
  * @property client Who sent the command, such as `claude`.
+ * @property targetId The command that [RemoteOp.COMMAND_STATUS] asks about, otherwise null.
  */
 data class RemoteCommand(
     val id: String,
@@ -95,6 +99,7 @@ data class RemoteCommand(
     val issuedAt: Long,
     val expiresAt: Long,
     val client: String,
+    val targetId: String? = null,
 )
 
 /** The outcome of a command, see `docs/remote-protocol.md`. */
@@ -152,6 +157,21 @@ enum class RefusalReason(val wire: String) {
 
     /** The named alarm does not run (any more). */
     NOT_RUNNING("not_running"),
+
+    /** `issuedAt` lies too far ahead of the clock of the phone, see [RemoteCommandExecutor.MAX_CLOCK_SKEW]. */
+    CLOCK_SKEW("clock_skew"),
+
+    /** `run.snooze` of an alarm that cannot snooze (any more). */
+    CANNOT_SNOOZE("cannot_snooze"),
+
+    /** A command that waited for a tap on the phone was rejected there. */
+    REJECTED("rejected"),
+
+    /** A command that waited for a tap on the phone got none within [RemoteCommandExecutor.APPROVAL_VALIDITY]. */
+    APPROVAL_TIMEOUT("approval_timeout"),
+
+    /** `command.status` asks about a command the log does not know (any more). */
+    UNKNOWN_COMMAND("unknown_command"),
     ;
 
     companion object {
@@ -166,12 +186,29 @@ enum class RefusalReason(val wire: String) {
  * @property id The ID of the command, or an empty string when it could not be read.
  * @property reason Why the command was refused, only for [RemoteStatus.REFUSED].
  * @property snapshot The state after the command, or null when it could not be read.
+ * @property outcome For `command.status`: the latest outcome of the command it asks about, otherwise null.
  */
 data class RemoteResult(
     val id: String,
     val status: RemoteStatus,
     val reason: RefusalReason? = null,
     val snapshot: RemoteSnapshot? = null,
+    val outcome: CommandOutcome? = null,
+)
+
+/**
+ * The latest outcome of an earlier command, as `command.status` reports it.
+ *
+ * @property commandId The ID of the command asked about.
+ * @property status Its latest status: `waiting_for_phone` while it waits, then the outcome of the tap or the timeout.
+ * @property reason Why it was refused, only for [RemoteStatus.REFUSED].
+ * @property at When that outcome came about, in epoch milliseconds.
+ */
+data class CommandOutcome(
+    val commandId: String,
+    val status: RemoteStatus,
+    val reason: RefusalReason?,
+    val at: Long,
 )
 
 /**

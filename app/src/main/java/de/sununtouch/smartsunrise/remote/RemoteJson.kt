@@ -69,6 +69,7 @@ object RemoteJson {
 
         val allowed = when (op) {
             RemoteOp.STATE_SNAPSHOT -> emptySet()
+            RemoteOp.COMMAND_STATUS -> setOf("commandId")
             RemoteOp.ALARM_CREATE -> FIELD_NAMES
             RemoteOp.ALARM_UPDATE -> FIELD_NAMES + "alarmId"
             else -> setOf("alarmId")
@@ -87,7 +88,12 @@ object RemoteJson {
         }
         if (op == RemoteOp.ALARM_CREATE && fields.time == null) return invalid
         if (op == RemoteOp.ALARM_UPDATE && fields.isEmpty) return invalid
-        return ParsedCommand.Valid(RemoteCommand(id, op, alarmId, fields, issuedAt, expiresAt, client))
+        val targetId = if (op == RemoteOp.COMMAND_STATUS) {
+            (args.opt("commandId") as? String)?.takeIf { it.isNotBlank() && it.length <= MAX_ID_LENGTH } ?: return invalid
+        } else {
+            null
+        }
+        return ParsedCommand.Valid(RemoteCommand(id, op, alarmId, fields, issuedAt, expiresAt, client, targetId))
     }
 
     /** The alarm fields in [args], or null when one of them has the wrong type or value. */
@@ -142,6 +148,7 @@ object RemoteJson {
         fields.name?.let { args.put("name", it) }
         fields.light?.let { args.put("light", it) }
         fields.leadMinutes?.let { args.put("leadMinutes", it) }
+        command.targetId?.let { args.put("commandId", it) }
         return JSONObject()
             .put("id", command.id)
             .put("op", command.op.wire)
@@ -157,6 +164,13 @@ object RemoteJson {
         .put("status", result.status.wire)
         .put("reason", result.reason?.wire ?: JSONObject.NULL)
         .put("snapshot", result.snapshot?.let(::snapshotToJson) ?: JSONObject.NULL)
+        .put("outcome", result.outcome?.let(::outcomeToJson) ?: JSONObject.NULL)
+
+    private fun outcomeToJson(outcome: CommandOutcome): JSONObject = JSONObject()
+        .put("commandId", outcome.commandId)
+        .put("status", outcome.status.wire)
+        .put("reason", outcome.reason?.wire ?: JSONObject.NULL)
+        .put("at", outcome.at)
 
     /** Writes [snapshot] as JSON. */
     fun snapshotToJson(snapshot: RemoteSnapshot): JSONObject = JSONObject()
@@ -200,15 +214,28 @@ object RemoteJson {
         val reasonValue = json.opt("reason")
         val reason = if (reasonValue == null || reasonValue == JSONObject.NULL) null else RefusalReason.fromWire(reasonValue as String)
         val snapshot = json.opt("snapshot")
+        val outcomeValue = json.opt("outcome")
+        val outcome = if (outcomeValue == null || outcomeValue == JSONObject.NULL) null else parseOutcome(outcomeValue as JSONObject)
         when {
             status == null -> null
             (status == RemoteStatus.REFUSED) != (reason != null) -> null
             snapshot != null && snapshot != JSONObject.NULL && snapshot !is JSONObject -> null
-            else -> RemoteResult(id, status, reason)
+            outcomeValue != null && outcomeValue != JSONObject.NULL && outcome == null -> null
+            else -> RemoteResult(id, status, reason, outcome = outcome)
         }
     } catch (e: JSONException) {
         null
     } catch (e: ClassCastException) {
         null
+    }
+
+    /** The outcome of `command.status`, or null when it breaks the rules of the protocol. */
+    private fun parseOutcome(json: JSONObject): CommandOutcome? {
+        val status = RemoteStatus.fromWire(json.getString("status")) ?: return null
+        val reasonValue = json.opt("reason")
+        val reason = if (reasonValue == null || reasonValue == JSONObject.NULL) null else RefusalReason.fromWire(reasonValue as String)
+        if ((status == RemoteStatus.REFUSED) != (reason != null)) return null
+        val at = json.integer("at") ?: return null
+        return CommandOutcome(json.getString("commandId"), status, reason, at)
     }
 }

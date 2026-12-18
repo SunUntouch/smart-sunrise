@@ -13,6 +13,7 @@
     "id": "c-15",
     "status": "refused",
     "reason": "not_running",
-    "snapshot": null
+    "snapshot": null,
+    "outcome": null
   }
 }

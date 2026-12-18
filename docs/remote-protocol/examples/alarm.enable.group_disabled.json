@@ -13,6 +13,7 @@
     "id": "c-16",
     "status": "refused",
     "reason": "group_disabled",
-    "snapshot": null
+    "snapshot": null,
+    "outcome": null
   }
 }

@@ -13,6 +13,7 @@
     "id": "c-10",
     "status": "refused",
     "reason": "locked",
-    "snapshot": null
+    "snapshot": null,
+    "outcome": null
   }
 }

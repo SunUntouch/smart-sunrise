@@ -26,7 +26,7 @@ Implemented in the app by `de.sununtouch.smartsunrise.remote` (`RemoteJson`, `Re
 | `id` | string | 1 to 64 characters, unique per command. Used for replay protection, approval and undo. |
 | `op` | string | One of the operations below. |
 | `args` | object | The arguments of the operation. May be left out when the operation has none. |
-| `issuedAt` | integer | Epoch milliseconds, when the server issued the command. |
+| `issuedAt` | integer | Epoch milliseconds, when the server issued the command. At most 120 s ahead of the clock of the phone. |
 | `expiresAt` | integer | Epoch milliseconds. `issuedAt < expiresAt <= issuedAt + 90000` (the TTL is 90 s). |
 | `client` | string | 1 to 64 characters, who asked, such as `claude`. Goes into the log. |
 
@@ -39,6 +39,7 @@ understand must never be dropped silently.
 | Group | Op | Args |
 |---|---|---|
 | 1 read | `state.snapshot` | none |
+| 1 read | `command.status` | `commandId` |
 | 2 | `alarm.enable` | `alarmId` |
 | 2 | `alarm.disable` | `alarmId` |
 | 2 | `alarm.skip_next` | `alarmId` |
@@ -53,6 +54,7 @@ understand must never be dropped silently.
 Arguments:
 
 - `alarmId`: integer > 0.
+- `commandId`: string, the `id` of an earlier command, 1 to 64 characters.
 - `time`: `"HH:MM"`, 24 hours, two digits each (`"06:30"`, not `"6:30"`).
 - `days`: array of distinct integers 1 to 7, Monday = 1. An empty array means a one-time alarm.
 - `name`: string, at most 100 characters.
@@ -67,10 +69,10 @@ Each group is switched on separately on the phone; all four are off by default.
 ## Result
 
 ```json
-{ "id": "c-17", "status": "done", "reason": null, "snapshot": { "...": "..." } }
+{ "id": "c-17", "status": "done", "reason": null, "snapshot": { "...": "..." }, "outcome": null }
 ```
 
-All four keys are always present. `id` is the ID of the command, or `""` when it could not be read.
+All five keys are always present. `id` is the ID of the command, or `""` when it could not be read.
 
 | `status` | Set by | Meaning |
 |---|---|---|
@@ -86,7 +88,8 @@ All four keys are always present. `id` is the ID of the command, or `""` when it
 
 | `reason` | Meaning |
 |---|---|
-| `invalid` | The command breaks a rule of this document; also `run.snooze` of an alarm that cannot snooze (any more). |
+| `invalid` | The command breaks a rule of this document. |
+| `clock_skew` | `issuedAt` lies more than 120 s ahead of the clock of the phone: one of the two clocks is wrong. |
 | `expired` | `expiresAt` lies before the time of the phone. |
 | `replay` | A command with this `id` was already seen in the last 24 hours. |
 | `group_disabled` | The group of the operation is switched off. |
@@ -94,9 +97,31 @@ All four keys are always present. `id` is the ID of the command, or `""` when it
 | `unknown_alarm` | No alarm has this `alarmId`. |
 | `locked` | The alarm is locked (`DELETE` or `FULL`): from outside, only reading is allowed then. |
 | `not_running` | Group 4: the named alarm does not run (any more). Never passed on to the next alarm. |
+| `cannot_snooze` | `run.snooze` of an alarm that cannot snooze (any more), for example after its last allowed snooze. |
+| `rejected` | Only in an `outcome`: the command waited for a tap, and the user rejected it on the phone. |
+| `approval_timeout` | Only in an `outcome`: the command waited for a tap, and nobody tapped within 10 minutes. |
+| `unknown_command` | `command.status` asks about an `id` the log of the app does not hold (never seen, or pushed out). |
 
 `snapshot` is the state after the command, for `done`, `waiting_for_phone`, `task_on_phone` and `failed`, and `null`
 for `refused` or when the state could not be read.
+
+`outcome` is set for a `done` answer to `command.status` only, otherwise `null`:
+
+```json
+{ "commandId": "c-4", "status": "refused", "reason": "rejected", "at": 1781813100000 }
+```
+
+It holds the latest status of the command asked about, with `reason` by the same rule as above and `at` in epoch
+milliseconds. A command that waits shows `waiting_for_phone`; once the user taps or the 10 minutes pass, it shows
+`done`, `task_on_phone`, `failed`, or `refused` with `rejected`, `approval_timeout` or the reason of a check that failed
+on approval (the group, the alarm and its lock are checked again then). A replay of an `id` does not count as its
+outcome.
+
+### Waiting for the phone
+
+`waiting_for_phone` is not the end of a command. The server asks with `command.status` until the outcome is no longer
+`waiting_for_phone`, at most 10 minutes plus one more question. Each question is a new command with its own `id`, so
+it is checked like any other (group 1 must be on) but does not count for the rate limit.
 
 ## Snapshot
 
@@ -124,12 +149,13 @@ for `refused` or when the state could not be read.
 ## Order of checks in the app
 
 1. Read the command (`invalid`).
-2. `expiresAt` before now (`expired`).
+2. `issuedAt` more than 120 s after now (`clock_skew`), then `expiresAt` before now (`expired`).
 3. ID seen in the last 24 hours (`replay`). From here on the ID counts as seen, whatever follows.
 4. Group switched off (`group_disabled`).
 5. Rate limit for changing commands (`rate_limited`). A command that passes counts, whatever follows.
 6. Alarm unknown (`unknown_alarm`).
-7. Alarm locked (`locked`); group 4 also: alarm not running (`not_running`).
+7. Alarm locked (`locked`); group 4 also: alarm not running (`not_running`), and for `run.snooze` an alarm that
+   cannot snooze (`cannot_snooze`).
 8. Guard window (`waiting_for_phone`).
 9. Run it.
 
@@ -142,7 +168,7 @@ held back, as it only acts on a run in progress.
 A weakening command waits for a tap on the phone when the next run before the change lies within `guardHours` from
 now, the edge included (a run exactly `guardHours` ahead is inside). `guardHours` is set on the phone: 0 (off, nothing
 waits) or 2 to 24, default 12. A command that waits is approved or rejected on the phone within 10 minutes, and
-otherwise dropped. The app never retries anything on its own.
+otherwise dropped (`approval_timeout`). The app never retries anything on its own.
 
 ## Undo and log (in the app)
 
@@ -154,6 +180,6 @@ hours. Every command goes into a log on the phone with time, client, op, status 
 
 - `examples/<name>.json`: `{"command": {...}, "result": {...}}`, at least one per operation. The result shows what
   the app answers in the situation the file name describes (`.waiting`, `.locked`, `.task`, ...); the snapshot values
-  are illustrative.
+  and the clock of the phone are illustrative.
 - `examples/invalid/*.json`: a command, or a broken JSON text, that the app must answer with
   `{"status": "refused", "reason": "invalid"}` without changing anything.

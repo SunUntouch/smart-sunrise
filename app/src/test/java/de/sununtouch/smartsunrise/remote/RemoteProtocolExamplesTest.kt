@@ -50,6 +50,8 @@ class RemoteProtocolExamplesTest {
             assertNotNull("${file.name}: result", result)
             assertEquals(file.name, command.id, result!!.id)
             assertTrue(file.name, result.status != RemoteStatus.NOT_REACHED && result.status != RemoteStatus.EXPIRED)
+            assertEquals(file.name, setOf("id", "status", "reason", "snapshot", "outcome"), json.getJSONObject("result").keys().asSequence().toSet())
+            assertEquals(file.name, command.op == RemoteOp.COMMAND_STATUS && result.status == RemoteStatus.DONE, result.outcome != null)
         }
     }
 

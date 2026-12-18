@@ -200,6 +200,112 @@ class RemoteCommandExecutorTest {
         assertTrue(harness.runPort.calls.isEmpty())
     }
 
+    @Test
+    fun snoozeOfAnAlarmThatCannotSnoozeIsRefusedWithItsOwnReason() = runTest {
+        val id = harness.controller.create(Alarm(time = LocalTime.of(7, 0), enabled = true, snoozeMinutes = 0))
+        harness.runPort.running = CurrentRun(id, "RINGING")
+
+        run("run.snooze", mapOf("alarmId" to id)).assertRefused(RefusalReason.CANNOT_SNOOZE)
+
+        assertTrue(harness.runPort.calls.isEmpty())
+    }
+
+    // ---- Clock skew ----
+
+    @Test
+    fun aCommandIssuedTooFarAheadOfThePhoneIsRefused() = runTest {
+        val id = addAlarm()
+        val ahead = harness.command("alarm.disable", mapOf("alarmId" to id))
+        harness.now = harness.now.minusMinutes(3)
+
+        executor.execute(ahead).assertRefused(RefusalReason.CLOCK_SKEW)
+        assertTrue(repository.get(id)!!.enabled)
+    }
+
+    @Test
+    fun aSmallClockSkewIsAccepted() = runTest {
+        val id = addAlarm()
+        val ahead = harness.command("alarm.disable", mapOf("alarmId" to id))
+        harness.now = harness.now.minusMinutes(2)
+
+        assertEquals(RemoteStatus.DONE, executor.execute(ahead).status)
+    }
+
+    // ---- command.status ----
+
+    private suspend fun statusOf(commandId: String): CommandOutcome? {
+        val result = run("command.status", mapOf("commandId" to commandId))
+        assertEquals(RemoteStatus.DONE, result.status)
+        return result.outcome
+    }
+
+    @Test
+    fun statusFollowsAWaitingCommandToItsApproval() = runTest {
+        val id = addAlarm()
+        harness.settings = harness.settings.copy(remoteGuardHours = 12)
+        run("alarm.disable", mapOf("alarmId" to id), id = "close")
+
+        assertEquals(RemoteStatus.WAITING_FOR_PHONE, statusOf("close")!!.status)
+        executor.approve("close")
+
+        val outcome = statusOf("close")!!
+        assertEquals(RemoteStatus.DONE, outcome.status)
+        assertNull(outcome.reason)
+    }
+
+    @Test
+    fun statusTellsARejectionOnThePhone() = runTest {
+        val id = addAlarm()
+        harness.settings = harness.settings.copy(remoteGuardHours = 12)
+        run("alarm.delete", mapOf("alarmId" to id), id = "close")
+
+        executor.reject("close")
+
+        val outcome = statusOf("close")!!
+        assertEquals(RemoteStatus.REFUSED, outcome.status)
+        assertEquals(RefusalReason.REJECTED, outcome.reason)
+        assertEquals(RefusalReason.REJECTED, executor.log().last { it.commandId == "close" }.reason)
+    }
+
+    @Test
+    fun statusTellsThatNobodyTapped() = runTest {
+        val id = addAlarm()
+        harness.settings = harness.settings.copy(remoteGuardHours = 12)
+        run("alarm.disable", mapOf("alarmId" to id), id = "close")
+        harness.now = harness.now.plusMinutes(10)
+
+        val outcome = statusOf("close")!!
+        assertEquals(RemoteStatus.REFUSED, outcome.status)
+        assertEquals(RefusalReason.APPROVAL_TIMEOUT, outcome.reason)
+        assertTrue(executor.pendingApprovals.value.isEmpty())
+        assertTrue(repository.get(id)!!.enabled)
+    }
+
+    @Test
+    fun statusPassesOverAReplayOfTheSameId() = runTest {
+        val id = addAlarm()
+        run("alarm.disable", mapOf("alarmId" to id), id = "once")
+        run("alarm.disable", mapOf("alarmId" to id), id = "once").assertRefused(RefusalReason.REPLAY)
+
+        assertEquals(RemoteStatus.DONE, statusOf("once")!!.status)
+    }
+
+    @Test
+    fun statusOfAnUnknownCommandIsRefused() = runTest {
+        run("command.status", mapOf("commandId" to "never")).assertRefused(RefusalReason.UNKNOWN_COMMAND)
+    }
+
+    @Test
+    fun statusNeedsTheReadingGroupAndDoesNotCountForTheRateLimit() = runTest {
+        val id = addAlarm()
+        run("alarm.disable", mapOf("alarmId" to id), id = "first")
+        repeat(RemoteCommandExecutor.MAX_CHANGES_PER_HOUR + 5) { statusOf("first") }
+        assertEquals(RemoteStatus.DONE, run("alarm.enable", mapOf("alarmId" to id)).status)
+
+        harness.settings = harness.settings.copy(remoteGroup1Enabled = false)
+        run("command.status", mapOf("commandId" to "first")).assertRefused(RefusalReason.GROUP_DISABLED)
+    }
+
     // ---- Refusals change nothing ----
 
     @Test

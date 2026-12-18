@@ -13,6 +13,7 @@
     "id": "c-7",
     "status": "done",
     "reason": null,
-    "snapshot": null
+    "snapshot": null,
+    "outcome": null
   }
 }

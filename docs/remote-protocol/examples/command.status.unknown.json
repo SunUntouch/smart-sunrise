@@ -1,0 +1,19 @@
+{
+  "command": {
+    "id": "c-22",
+    "op": "command.status",
+    "args": {
+      "commandId": "c-999"
+    },
+    "issuedAt": 1781813400000,
+    "expiresAt": 1781813490000,
+    "client": "claude"
+  },
+  "result": {
+    "id": "c-22",
+    "status": "refused",
+    "reason": "unknown_command",
+    "snapshot": null,
+    "outcome": null
+  }
+}
