@@ -1,0 +1,19 @@
+{
+  "command": {
+    "id": "c-7",
+    "op": "alarm.create",
+    "args": {
+      "time": "05:45"
+    },
+    "issuedAt": 1781762400000,
+    "expiresAt": 1781762490000,
+    "client": "claude"
+  },
+  "result": {
+    "id": "c-7",
+    "status": "done",
+    "reason": null,
+    "snapshot": null,
+    "outcome": null
+  }
+}

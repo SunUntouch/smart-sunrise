@@ -18,6 +18,9 @@ class AlarmRepository(private val dao: AlarmDao) {
     /** Stores a new alarm and returns its assigned ID. The ID of [alarm] is ignored. */
     suspend fun add(alarm: Alarm): Long = dao.insert(alarm.copy(id = 0).toEntity())
 
+    /** Stores a deleted alarm again under its own ID, for undoing a remote deletion, and returns that ID. */
+    suspend fun restore(alarm: Alarm): Long = dao.insert(alarm.toEntity())
+
     /** Replaces all settings of the alarm with the same ID. */
     suspend fun update(alarm: Alarm) = dao.update(alarm.toEntity())
 

@@ -1,0 +1,410 @@
+package de.sununtouch.smartsunrise.remote
+
+import de.sununtouch.smartsunrise.alarm.AlarmController
+import de.sununtouch.smartsunrise.data.AlarmRepository
+import de.sununtouch.smartsunrise.data.AppLog
+import de.sununtouch.smartsunrise.domain.Alarm
+import de.sununtouch.smartsunrise.domain.AlarmLock
+import de.sununtouch.smartsunrise.domain.AppSettings
+import de.sununtouch.smartsunrise.domain.GuardWindow
+import de.sununtouch.smartsunrise.domain.NextAlarmCalculator
+import de.sununtouch.smartsunrise.domain.ScreenLight
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
+import java.time.Duration
+import java.time.ZonedDateTime
+import java.util.Locale
+
+/**
+ * Runs the commands of the remote control (smart-sunrise#4), see `docs/remote-protocol.md`.
+ *
+ * Each command passes these checks in order, and the first that fails refuses it without changing anything:
+ * 1. it can be read ([RefusalReason.INVALID]);
+ * 2. it was not issued more than [MAX_CLOCK_SKEW] ahead of the clock of the phone ([RefusalReason.CLOCK_SKEW]), and
+ *    it has not expired ([RefusalReason.EXPIRED]);
+ * 3. its ID was not seen in the last 24 hours ([RefusalReason.REPLAY]);
+ * 4. its group is switched on in [AppSettings] ([RefusalReason.GROUP_DISABLED]);
+ * 5. at most [MAX_CHANGES_PER_HOUR] changing commands in the sliding hour ([RefusalReason.RATE_LIMITED]);
+ * 6. the alarm exists ([RefusalReason.UNKNOWN_ALARM]);
+ * 7. the alarm is not locked ([RefusalReason.LOCKED]);
+ * 8. outside the [GuardWindow], or it waits for a tap on the phone ([RemoteStatus.WAITING_FOR_PHONE]);
+ * 9. it runs through the [AlarmController], or the [RemoteRunPort] for the run in progress.
+ *
+ * `command.status` reads the latest outcome of an earlier command from the log, so that the server learns what became
+ * of one that waited for a tap: approved, [RefusalReason.REJECTED] or [RefusalReason.APPROVAL_TIMEOUT].
+ *
+ * Every error leaves the alarm as it is, and nothing is retried. Each command and its outcome goes into the log of
+ * [store].
+ *
+ * @param settings Reads the current settings.
+ * @param now The current time, in the zone of the phone.
+ */
+class RemoteCommandExecutor(
+    private val controller: AlarmController,
+    private val repository: AlarmRepository,
+    private val runPort: RemoteRunPort,
+    private val store: RemoteStateStore,
+    private val settings: suspend () -> AppSettings,
+    private val now: () -> ZonedDateTime = ZonedDateTime::now,
+) {
+    private val lock = Mutex()
+
+    private val mutablePending = MutableStateFlow(store.pending.toList())
+
+    /** The commands that wait for a tap on the phone, for the notification that asks for it. */
+    val pendingApprovals: StateFlow<List<PendingApproval>> = mutablePending.asStateFlow()
+
+    /** Reads [text] as a command, checks it and runs it. Never throws, apart from cancellation. */
+    suspend fun execute(text: String): RemoteResult = lock.withLock {
+        prune()
+        val parsed = RemoteJson.parseCommand(text)
+        val result = when (parsed) {
+            is ParsedCommand.Invalid -> refused(parsed.id, RefusalReason.INVALID)
+            is ParsedCommand.Valid -> try {
+                checkAndRun(parsed.command)
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                // Reading the settings or the alarm failed before anything changed.
+                AppLog.e(TAG, "Command ${parsed.command.id} could not be checked", e)
+                RemoteResult(parsed.command.id, RemoteStatus.FAILED)
+            }
+        }
+        val command = (parsed as? ParsedCommand.Valid)?.command
+        log(result, command?.client.orEmpty(), command?.op?.wire.orEmpty())
+        store.save()
+        result
+    }
+
+    private suspend fun checkAndRun(command: RemoteCommand): RemoteResult {
+        val nowMillis = now().toInstant().toEpochMilli()
+        if (command.issuedAt > nowMillis + MAX_CLOCK_SKEW.toMillis()) return refused(command.id, RefusalReason.CLOCK_SKEW)
+        if (command.expiresAt < nowMillis) return refused(command.id, RefusalReason.EXPIRED)
+        if (command.id in store.seen) return refused(command.id, RefusalReason.REPLAY)
+        // Remembered before any further check, so that a refused command cannot come back once the reason is gone.
+        store.seen[command.id] = nowMillis
+
+        val current = settings()
+        if (!current.isRemoteGroupEnabled(command.op.group)) return refused(command.id, RefusalReason.GROUP_DISABLED)
+        if (command.op == RemoteOp.STATE_SNAPSHOT) return done(command.id)
+        if (command.op == RemoteOp.COMMAND_STATUS) return status(command)
+        if (store.changes.size >= MAX_CHANGES_PER_HOUR) return refused(command.id, RefusalReason.RATE_LIMITED)
+        store.changes += nowMillis
+
+        val before = command.alarmId?.let { repository.get(it) }
+        checkAlarm(command, before)?.let { return it }
+
+        if (command.op.group != 4 && GuardWindow.needsApproval(before, after(command, before), now(), current.remoteGuardHours)) {
+            store.pending += PendingApproval(command, nowMillis + APPROVAL_VALIDITY.toMillis())
+            mutablePending.value = store.pending.toList()
+            AppLog.i(TAG, "Command ${command.id} waits for a tap on the phone")
+            return RemoteResult(command.id, RemoteStatus.WAITING_FOR_PHONE, snapshot = snapshotOrNull())
+        }
+        return run(command, before)
+    }
+
+    /** Steps 6 and 7, and whether the run named by a command of group 4 is in progress. */
+    private fun checkAlarm(command: RemoteCommand, before: Alarm?): RemoteResult? {
+        if (command.alarmId == null) return null
+        if (before == null) return refused(command.id, RefusalReason.UNKNOWN_ALARM)
+        if (before.lock != AlarmLock.NONE) return refused(command.id, RefusalReason.LOCKED)
+        if (command.op.group == 4 && runPort.currentRun()?.alarmId != command.alarmId) {
+            // Like RunQueue.isStopFor: a command for another alarm must never reach the run that follows.
+            return refused(command.id, RefusalReason.NOT_RUNNING)
+        }
+        if (command.op == RemoteOp.RUN_SNOOZE && !before.canSnooze) return refused(command.id, RefusalReason.CANNOT_SNOOZE)
+        return null
+    }
+
+    /** What the alarm looks like after [command], for the [GuardWindow]; null when it is gone. */
+    private fun after(command: RemoteCommand, before: Alarm?): Alarm? {
+        if (before == null) return null
+        return when (command.op) {
+            RemoteOp.ALARM_ENABLE -> before.copy(enabled = true, snoozedUntil = null, skippedDate = null)
+            RemoteOp.ALARM_DISABLE -> before.copy(enabled = false)
+            RemoteOp.ALARM_SKIP_NEXT -> {
+                val regular = before.copy(snoozedUntil = null, skippedDate = null)
+                val date = NextAlarmCalculator.next(regular, now()).wakeAt.atZone(now().zone).toLocalDate()
+                regular.copy(skippedDate = date)
+            }
+            RemoteOp.ALARM_CANCEL_SKIP -> before.copy(skippedDate = null)
+            RemoteOp.ALARM_UPDATE -> merged(before, command.fields).copy(snoozedUntil = null)
+            RemoteOp.ALARM_DELETE -> null
+            else -> before
+        }
+    }
+
+    /** Step 9: runs the command and keeps what is needed to undo it. */
+    private suspend fun run(command: RemoteCommand, before: Alarm?): RemoteResult = try {
+        val nowMillis = now().toInstant().toEpochMilli()
+        val alarmId = command.alarmId ?: 0L
+        val status = when (command.op) {
+            RemoteOp.STATE_SNAPSHOT, RemoteOp.COMMAND_STATUS -> RemoteStatus.DONE
+            RemoteOp.ALARM_ENABLE -> change(command, before) { controller.setEnabled(alarmId, true) }
+            RemoteOp.ALARM_DISABLE -> change(command, before) { controller.setEnabled(alarmId, false) }
+            RemoteOp.ALARM_SKIP_NEXT -> change(command, before) { controller.skipNextRun(alarmId) }
+            RemoteOp.ALARM_CANCEL_SKIP -> change(command, before) { controller.cancelSkip(alarmId) }
+            RemoteOp.ALARM_UPDATE -> change(command, before) { controller.update(merged(before!!, command.fields)) }
+            RemoteOp.ALARM_DELETE -> change(command, before) { controller.delete(alarmId) }
+            RemoteOp.ALARM_CREATE -> {
+                val id = controller.create(created(command.fields))
+                val alarm = repository.get(id)
+                store.undo += UndoEntry(command.id, id, null, undoLimit(alarm, nowMillis))
+                RemoteStatus.DONE
+            }
+            RemoteOp.RUN_SNOOZE -> RemoteStatus.DONE.also { runPort.snooze(alarmId) }
+            RemoteOp.RUN_END_LIGHT -> RemoteStatus.DONE.also { runPort.endLight(alarmId) }
+            RemoteOp.RUN_STOP -> {
+                runPort.stop(alarmId)
+                if (before?.dismissTask?.isEnabled == true) RemoteStatus.TASK_ON_PHONE else RemoteStatus.DONE
+            }
+        }
+        AppLog.i(TAG, "Command ${command.id} ${command.op.wire}: ${status.wire}")
+        RemoteResult(command.id, status, snapshot = snapshotOrNull())
+    } catch (e: CancellationException) {
+        throw e
+    } catch (e: Exception) {
+        // The AlarmController leaves the alarm as it was when a write fails.
+        AppLog.e(TAG, "Command ${command.id} ${command.op.wire} failed", e)
+        RemoteResult(command.id, RemoteStatus.FAILED, snapshot = snapshotOrNull())
+    }
+
+    /** Keeps [before] for an undo, then runs [action]. The undo entry stays only if the action went through. */
+    private suspend fun change(command: RemoteCommand, before: Alarm?, action: suspend () -> Unit): RemoteStatus {
+        val previous = requireNotNull(before)
+        val entry = UndoEntry(command.id, previous.id, previous, undoLimit(previous, now().toInstant().toEpochMilli()))
+        action()
+        store.undo += entry
+        return RemoteStatus.DONE
+    }
+
+    /** Until the next run of [alarm], at most [UNDO_VALIDITY] from now. */
+    private fun undoLimit(alarm: Alarm?, nowMillis: Long): Long {
+        val latest = nowMillis + UNDO_VALIDITY.toMillis()
+        val next = GuardWindow.nextRun(alarm, now())?.toEpochMilli() ?: return latest
+        return minOf(next, latest)
+    }
+
+    /**
+     * Runs the waiting command [commandId] after the tap on the phone. Group, alarm and lock are checked again, as
+     * they may have changed in the meantime.
+     *
+     * @return The result, or null when no such command waits (any more).
+     */
+    suspend fun approve(commandId: String): RemoteResult? = lock.withLock {
+        prune()
+        val approval = store.pending.firstOrNull { it.command.id == commandId } ?: return@withLock null
+        removePending(commandId)
+        val command = approval.command
+        val result = try {
+            val before = command.alarmId?.let { repository.get(it) }
+            when {
+                !settings().isRemoteGroupEnabled(command.op.group) -> refused(command.id, RefusalReason.GROUP_DISABLED)
+                else -> checkAlarm(command, before) ?: run(command, before)
+            }
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            AppLog.e(TAG, "Approved command $commandId could not be checked", e)
+            RemoteResult(command.id, RemoteStatus.FAILED)
+        }
+        log(result, command.client, command.op.wire)
+        store.save()
+        result
+    }
+
+    /**
+     * Drops the waiting command [commandId], which then never runs.
+     *
+     * @return Whether such a command waited.
+     */
+    suspend fun reject(commandId: String): Boolean = lock.withLock {
+        prune()
+        val approval = store.pending.firstOrNull { it.command.id == commandId } ?: return@withLock false
+        removePending(commandId)
+        log(RemoteResult(commandId, RemoteStatus.REFUSED, RefusalReason.REJECTED), approval.command.client, approval.command.op.wire)
+        store.save()
+        true
+    }
+
+    private fun removePending(commandId: String) {
+        store.pending.removeAll { it.command.id == commandId }
+        mutablePending.value = store.pending.toList()
+    }
+
+    /**
+     * Puts the alarm that the command [commandId] changed back exactly as it was before: the previous state of an
+     * alarm that was switched, skipped, changed or deleted, and a created alarm goes away. Possible until the next run
+     * of the alarm, at most 24 hours. An alarm that was locked in the meantime stays as it is, as the previous state
+     * would take the lock away again.
+     *
+     * @return Whether the change was undone.
+     */
+    suspend fun undo(commandId: String): Boolean = lock.withLock {
+        prune()
+        val entry = store.undo.firstOrNull { it.commandId == commandId } ?: return@withLock false
+        try {
+            if (repository.get(entry.alarmId)?.lock?.let { it != AlarmLock.NONE } == true) {
+                AppLog.i(TAG, "Alarm ${entry.alarmId} was locked since, command $commandId stays")
+                return@withLock false
+            }
+            val previous = entry.previous
+            if (previous == null) controller.delete(entry.alarmId) else controller.restore(previous)
+            store.undo.remove(entry)
+            AppLog.i(TAG, "Command $commandId undone")
+            true
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            AppLog.e(TAG, "Could not undo command $commandId", e)
+            false
+        } finally {
+            store.save()
+        }
+    }
+
+    /** The commands handled last, oldest first. */
+    fun log(): List<RemoteLogEntry> = store.log()
+
+    /** The state of all alarms now, as `state.snapshot` returns it. */
+    suspend fun snapshot(): RemoteSnapshot {
+        val current = now()
+        val alarms = repository.alarms.first().map { alarm ->
+            val next = if (alarm.enabled) NextAlarmCalculator.next(alarm, current) else null
+            SnapshotAlarm(
+                id = alarm.id,
+                name = alarm.name,
+                time = String.format(Locale.ROOT, "%02d:%02d", alarm.time.hour, alarm.time.minute),
+                days = alarm.repeatDays.map { it.value }.sorted(),
+                enabled = alarm.enabled,
+                skippedDate = alarm.skippedDate?.toString(),
+                lock = alarm.lock.name,
+                leadMinutes = alarm.screenLight.leadMinutes,
+                light = alarm.screenLight.enabled,
+                hasTask = alarm.dismissTask.isEnabled,
+                nextRun = next?.let { SnapshotNextRun(it.screenStartAt?.toEpochMilli(), it.wakeAt.toEpochMilli()) },
+            )
+        }
+        val run = runPort.currentRun()?.let { running ->
+            val alarm = repository.get(running.alarmId)
+            SnapshotRun(
+                alarmId = running.alarmId,
+                phase = running.phase,
+                snoozeCount = alarm?.snoozeCount ?: 0,
+                snoozeUntil = alarm?.snoozedUntil?.toEpochMilli(),
+                taskRequired = alarm?.dismissTask?.isEnabled ?: false,
+            )
+        }
+        return RemoteSnapshot(alarms, run, current.toInstant().toEpochMilli())
+    }
+
+    private suspend fun snapshotOrNull(): RemoteSnapshot? = try {
+        snapshot()
+    } catch (e: CancellationException) {
+        throw e
+    } catch (e: Exception) {
+        AppLog.w(TAG, "Could not read the state for the answer", e)
+        null
+    }
+
+    private suspend fun done(id: String) = RemoteResult(id, RemoteStatus.DONE, snapshot = snapshotOrNull())
+
+    /**
+     * Answers `command.status`: the latest entry of the log for the command asked about. A replay carries the same ID
+     * but says nothing about the command itself, so it is passed over.
+     */
+    private suspend fun status(command: RemoteCommand): RemoteResult {
+        val entry = store.log().lastOrNull { it.commandId == command.targetId && it.reason != RefusalReason.REPLAY }
+            ?: return refused(command.id, RefusalReason.UNKNOWN_COMMAND)
+        val outcome = CommandOutcome(entry.commandId, entry.status, entry.reason, entry.at)
+        return RemoteResult(command.id, RemoteStatus.DONE, snapshot = snapshotOrNull(), outcome = outcome)
+    }
+
+    private fun refused(id: String, reason: RefusalReason) = RemoteResult(id, RemoteStatus.REFUSED, reason)
+
+    private fun log(result: RemoteResult, client: String, op: String) {
+        store.appendLog(
+            RemoteLogEntry(now().toInstant().toEpochMilli(), result.id, client, op, result.status, result.reason),
+        )
+    }
+
+    /** Forgets what is over: seen IDs after 24 hours, the rate limit after an hour, old undo data and approvals. */
+    private fun prune() {
+        val nowMillis = now().toInstant().toEpochMilli()
+        store.seen.entries.removeAll { it.value <= nowMillis - SEEN_MEMORY.toMillis() }
+        store.changes.removeAll { it <= nowMillis - RATE_WINDOW.toMillis() }
+        store.undo.removeAll { it.validUntil <= nowMillis }
+        val timedOut = store.pending.filter { it.validUntil <= nowMillis }
+        if (timedOut.isEmpty()) return
+        store.pending.removeAll(timedOut)
+        mutablePending.value = store.pending.toList()
+        timedOut.forEach { approval ->
+            // Logged, so that command.status can tell the server that nobody tapped.
+            AppLog.i(TAG, "Command ${approval.command.id} got no tap and is dropped")
+            store.appendLog(
+                RemoteLogEntry(
+                    approval.validUntil,
+                    approval.command.id,
+                    approval.command.client,
+                    approval.command.op.wire,
+                    RemoteStatus.REFUSED,
+                    RefusalReason.APPROVAL_TIMEOUT,
+                ),
+            )
+        }
+        store.save()
+    }
+
+    companion object {
+        private const val TAG = "RemoteCommandExecutor"
+
+        /** How far `issuedAt` may lie ahead of the clock of the phone before a command is refused. */
+        val MAX_CLOCK_SKEW: Duration = Duration.ofMinutes(2)
+
+        /** How many changing commands the sliding [RATE_WINDOW] allows. Reading does not count. */
+        const val MAX_CHANGES_PER_HOUR = 20
+
+        /** The sliding window of the rate limit. */
+        val RATE_WINDOW: Duration = Duration.ofHours(1)
+
+        /** How long the IDs of commands are remembered against replays. */
+        val SEEN_MEMORY: Duration = Duration.ofHours(24)
+
+        /** How long a command waits for a tap on the phone. */
+        val APPROVAL_VALIDITY: Duration = Duration.ofMinutes(10)
+
+        /** How long a change can be undone at most. */
+        val UNDO_VALIDITY: Duration = Duration.ofHours(24)
+
+        /** [before] with the given [fields] changed, and nothing else. */
+        internal fun merged(before: Alarm, fields: AlarmFields): Alarm = before.copy(
+            time = fields.time ?: before.time,
+            repeatDays = fields.days ?: before.repeatDays,
+            name = fields.name ?: before.name,
+            screenLight = before.screenLight.copy(
+                enabled = fields.light ?: before.screenLight.enabled,
+                leadMinutes = fields.leadMinutes ?: before.screenLight.leadMinutes,
+            ),
+        )
+
+        /** A new alarm from [fields], switched on, with the defaults of the app for everything else. */
+        internal fun created(fields: AlarmFields): Alarm {
+            val defaults = ScreenLight()
+            return Alarm(
+                name = fields.name.orEmpty(),
+                time = requireNotNull(fields.time),
+                repeatDays = fields.days.orEmpty(),
+                enabled = true,
+                screenLight = defaults.copy(
+                    enabled = fields.light ?: defaults.enabled,
+                    leadMinutes = fields.leadMinutes ?: defaults.leadMinutes,
+                ),
+            )
+        }
+    }
+}

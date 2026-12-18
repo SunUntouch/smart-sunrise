@@ -1,0 +1,10 @@
+{
+  "id": "x-7",
+  "op": "alarm.enable",
+  "args": {
+    "alarmId": 65
+  },
+  "issuedAt": 1781762400000,
+  "expiresAt": 1781762399999,
+  "client": "claude"
+}

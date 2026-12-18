@@ -1,0 +1,46 @@
+{
+  "command": {
+    "id": "c-4",
+    "op": "alarm.disable",
+    "args": {
+      "alarmId": 65
+    },
+    "issuedAt": 1781812800000,
+    "expiresAt": 1781812890000,
+    "client": "claude"
+  },
+  "result": {
+    "id": "c-4",
+    "status": "waiting_for_phone",
+    "reason": null,
+    "snapshot": {
+      "alarms": [
+        {
+          "id": 65,
+          "name": "Work",
+          "time": "06:30",
+          "days": [
+            1,
+            2,
+            3,
+            4,
+            5
+          ],
+          "enabled": true,
+          "skippedDate": null,
+          "lock": "NONE",
+          "leadMinutes": 30,
+          "light": true,
+          "hasTask": false,
+          "nextRun": {
+            "lightStart": 1781843400000,
+            "alarmTime": 1781845200000
+          }
+        }
+      ],
+      "run": null,
+      "takenAt": 1781812801500
+    },
+    "outcome": null
+  }
+}

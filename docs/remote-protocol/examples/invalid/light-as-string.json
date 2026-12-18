@@ -1,0 +1,11 @@
+{
+  "id": "x-15",
+  "op": "alarm.update",
+  "args": {
+    "alarmId": 65,
+    "light": "true"
+  },
+  "issuedAt": 1781762400000,
+  "expiresAt": 1781762490000,
+  "client": "claude"
+}

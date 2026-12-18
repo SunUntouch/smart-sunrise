@@ -1,0 +1,51 @@
+{
+  "command": {
+    "id": "c-21",
+    "op": "command.status",
+    "args": {
+      "commandId": "c-4"
+    },
+    "issuedAt": 1781813400000,
+    "expiresAt": 1781813490000,
+    "client": "claude"
+  },
+  "result": {
+    "id": "c-21",
+    "status": "done",
+    "reason": null,
+    "snapshot": {
+      "alarms": [
+        {
+          "id": 65,
+          "name": "Work",
+          "time": "06:30",
+          "days": [
+            1,
+            2,
+            3,
+            4,
+            5
+          ],
+          "enabled": true,
+          "skippedDate": null,
+          "lock": "NONE",
+          "leadMinutes": 30,
+          "light": true,
+          "hasTask": false,
+          "nextRun": {
+            "lightStart": 1781843400000,
+            "alarmTime": 1781845200000
+          }
+        }
+      ],
+      "run": null,
+      "takenAt": 1781813401500
+    },
+    "outcome": {
+      "commandId": "c-4",
+      "status": "refused",
+      "reason": "rejected",
+      "at": 1781813100000
+    }
+  }
+}

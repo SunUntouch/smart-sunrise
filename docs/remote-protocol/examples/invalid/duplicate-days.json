@@ -1,0 +1,14 @@
+{
+  "id": "x-14",
+  "op": "alarm.create",
+  "args": {
+    "time": "06:30",
+    "days": [
+      1,
+      1
+    ]
+  },
+  "issuedAt": 1781762400000,
+  "expiresAt": 1781762490000,
+  "client": "claude"
+}

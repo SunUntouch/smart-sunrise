@@ -1,0 +1,8 @@
+{
+  "id": "x-30",
+  "op": "command.status",
+  "args": {},
+  "issuedAt": 1781813400000,
+  "expiresAt": 1781813490000,
+  "client": "claude"
+}

@@ -1,0 +1,46 @@
+{
+  "command": {
+    "id": "c-2",
+    "op": "alarm.enable",
+    "args": {
+      "alarmId": 65
+    },
+    "issuedAt": 1781762400000,
+    "expiresAt": 1781762490000,
+    "client": "claude"
+  },
+  "result": {
+    "id": "c-2",
+    "status": "done",
+    "reason": null,
+    "snapshot": {
+      "alarms": [
+        {
+          "id": 65,
+          "name": "Work",
+          "time": "06:30",
+          "days": [
+            1,
+            2,
+            3,
+            4,
+            5
+          ],
+          "enabled": true,
+          "skippedDate": null,
+          "lock": "NONE",
+          "leadMinutes": 30,
+          "light": true,
+          "hasTask": false,
+          "nextRun": {
+            "lightStart": 1781843400000,
+            "alarmTime": 1781845200000
+          }
+        }
+      ],
+      "run": null,
+      "takenAt": 1781762401500
+    },
+    "outcome": null
+  }
+}

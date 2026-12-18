@@ -17,6 +17,7 @@ import de.sununtouch.smartsunrise.domain.GameRecord
 import de.sununtouch.smartsunrise.domain.GameRecords
 import de.sununtouch.smartsunrise.domain.GameSort
 import de.sununtouch.smartsunrise.domain.GameSortKey
+import de.sununtouch.smartsunrise.domain.GuardWindow
 import de.sununtouch.smartsunrise.domain.MiniGame
 import de.sununtouch.smartsunrise.domain.StopwatchEffectRule
 import de.sununtouch.smartsunrise.domain.AppSettings
@@ -144,6 +145,11 @@ class SettingsRepository(private val dataStore: DataStore<Preferences>) {
                 failedSince = preferences[AUTO_EXPORT_FAILED_SINCE]?.let(Instant::ofEpochMilli),
                 isFailureReported = preferences[AUTO_EXPORT_REPORTED] ?: false,
             ),
+            remoteGroup1Enabled = preferences[REMOTE_GROUP_1] ?: false,
+            remoteGroup2Enabled = preferences[REMOTE_GROUP_2] ?: false,
+            remoteGroup3Enabled = preferences[REMOTE_GROUP_3] ?: false,
+            remoteGroup4Enabled = preferences[REMOTE_GROUP_4] ?: false,
+            remoteGuardHours = GuardWindow.sanitize(preferences[REMOTE_GUARD_HOURS] ?: GuardWindow.DEFAULT_HOURS),
         )
     }
 
@@ -431,6 +437,25 @@ class SettingsRepository(private val dataStore: DataStore<Preferences>) {
         save { it[ALARM_LIVE_UPDATE] = enabled }
     }
 
+    /** Allows or forbids the remote control the operations of [group], 1 to 4, see [AppSettings.isRemoteGroupEnabled]. */
+    suspend fun setRemoteGroupEnabled(group: Int, enabled: Boolean) {
+        val key = when (group) {
+            1 -> REMOTE_GROUP_1
+            2 -> REMOTE_GROUP_2
+            3 -> REMOTE_GROUP_3
+            4 -> REMOTE_GROUP_4
+            else -> throw IllegalArgumentException("No remote group $group")
+        }
+        AppLog.i(TAG, "setRemoteGroupEnabled $group $enabled")
+        save { it[key] = enabled }
+    }
+
+    /** Sets the guard window of the remote control, 0 for off or 2 to 24 hours, see [GuardWindow]. */
+    suspend fun setRemoteGuardHours(hours: Int) {
+        AppLog.i(TAG, "setRemoteGuardHours $hours")
+        save { it[REMOTE_GUARD_HOURS] = GuardWindow.sanitize(hours) }
+    }
+
     suspend fun setWearableAlerts(enabled: Boolean) {
         AppLog.i(TAG, "setWearableAlerts $enabled")
         save { it[WEARABLE_ALERTS] = enabled }
@@ -618,7 +643,8 @@ class SettingsRepository(private val dataStore: DataStore<Preferences>) {
 
         /**
          * What belongs to this device or to the moment: running stopwatch and timers, the hints already seen, the file log
-         * and the folder of the daily backup, which another device has no access to. The first-start question counts as seen, as the tutorial reads it as done, see [AppSettings.tutorialDone].
+         * and the folder of the daily backup, which another device has no access to. The permissions of the remote control
+         * stay off after a restore, as they open the phone to another device and have to be given on purpose. The first-start question counts as seen, as the tutorial reads it as done, see [AppSettings.tutorialDone].
          */
         val notBackedUp: Set<String> = setOf(
             STOPWATCH,
@@ -635,6 +661,11 @@ class SettingsRepository(private val dataStore: DataStore<Preferences>) {
             AUTO_EXPORT_FAILED_SINCE,
             AUTO_EXPORT_REPORTED,
             AUTO_EXPORT_FILES,
+            REMOTE_GROUP_1,
+            REMOTE_GROUP_2,
+            REMOTE_GROUP_3,
+            REMOTE_GROUP_4,
+            REMOTE_GUARD_HOURS,
         ).mapTo(mutableSetOf()) { it.name }
 
         @JvmName("booleanEntry")
@@ -722,6 +753,11 @@ class SettingsRepository(private val dataStore: DataStore<Preferences>) {
         val AUTO_EXPORT_FAILED_SINCE = longPreferencesKey("auto_export_failed_since")
         val AUTO_EXPORT_REPORTED = booleanPreferencesKey("auto_export_reported")
         val AUTO_EXPORT_FILES = stringPreferencesKey("auto_export_files")
+        val REMOTE_GROUP_1 = booleanPreferencesKey("remote_group_1")
+        val REMOTE_GROUP_2 = booleanPreferencesKey("remote_group_2")
+        val REMOTE_GROUP_3 = booleanPreferencesKey("remote_group_3")
+        val REMOTE_GROUP_4 = booleanPreferencesKey("remote_group_4")
+        val REMOTE_GUARD_HOURS = intPreferencesKey("remote_guard_hours")
 
         /** Cannot be part of an address, unlike the comma. */
         const val FILE_SEPARATOR = "\n"
