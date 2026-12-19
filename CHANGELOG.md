@@ -20,6 +20,8 @@ version scheme existed.
   names Obtainium; the app still has no internet access
 - Debug builds install next to the release app under their own name, "Smart Sunrise Debug", with an orange badge on
   the icon, and answer no requests of other apps by default
+- A timer set by another app, such as a voice assistant asked for "a timer for pizza", shows its label in the timer
+  page and its notifications instead of "Timer"
 
 ### Changed
 
@@ -33,6 +35,9 @@ version scheme existed.
   longer overlap; the switch to the clock face stays
 - Long titles at the top of a page break at their hyphen instead of in the middle of a word, for example
   "Stoppuhr- / Einstellungen" at a large font size
+- A link to the editor of an alarm that no longer exists goes back to the list with a short note, instead of an empty
+  editor whose save button did nothing
+- Restoring a backup is no longer refused because of a snooze that ended long ago
 
 ## [1.0.0] - 2026-12-19
 
