@@ -1,7 +1,8 @@
 package de.sununtouch.smartsunrise.ui.alarm
 
 import androidx.compose.animation.Crossfade
-import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.VectorConverter
+import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.BorderStroke
@@ -79,6 +80,7 @@ import java.time.Instant
 import java.time.ZonedDateTime
 import java.time.format.DateTimeFormatter
 import java.time.format.FormatStyle
+import kotlin.math.abs
 import kotlin.random.Random
 
 /**
@@ -119,7 +121,9 @@ internal fun AlarmScreen(
         LaunchedEffect(run.timeline) {
             while (true) {
                 val nextFrame = run.timeline?.frameAt(Instant.now())
-                if (nextFrame != null && nextFrame != frame) onBrightnessChange(nextFrame.brightness)
+                // Every change of the window brightness costs a new layout of the window, and the brightness moves in
+                // far fewer steps than the color does, so it is only set when it really changes.
+                if (nextFrame != null && nextFrame.brightness != frame?.brightness) onBrightnessChange(nextFrame.brightness)
                 frame = nextFrame
                 time = ZonedDateTime.now()
                 // Once the sunrise is over only the clock changes, which needs far fewer updates.
@@ -270,22 +274,48 @@ private class ContentColors(
     val buttonVeil: Color,
 )
 
-/** Fades instead of jumping, in case a brighter light makes the content change from white to black. */
+/**
+ * Fades instead of jumping, in case a brighter light makes the content change from white to black. The light itself
+ * moves in steps of one shade, and the colors that follow it take such a step at once: fading it would run the screen
+ * at its full frame rate for the whole fade, several times a minute, for a change nobody can see.
+ */
 @Composable
 private fun animated(target: AlarmScreenColors): ContentColors {
     @Composable
-    fun fade(color: Color, label: String): Color =
-        animateColorAsState(color, animationSpec = tween(CONTENT_FADE_MILLIS), label = label).value
+    fun fade(color: Color): Color {
+        val animatable = remember { Animatable(color, Color.VectorConverter(color.colorSpace)) }
+        LaunchedEffect(color) {
+            if (isUnseenStep(animatable.value, color)) {
+                animatable.snapTo(color)
+            } else {
+                animatable.animateTo(color, tween(CONTENT_FADE_MILLIS))
+            }
+        }
+        return animatable.value
+    }
     return ContentColors(
-        time = fade(Color(target.time), "time"),
-        secondary = fade(Color(target.secondary), "secondary"),
-        stopFill = fade(Color(target.stopFill), "stopFill"),
-        stopEdge = fade(Color(target.stopEdge), "stopEdge"),
-        stopText = fade(Color(target.stopText), "stopText"),
-        outline = fade(Color(target.outline), "outline"),
-        textVeil = fade(Color(target.textScrim).copy(alpha = target.textScrimAlpha), "textVeil"),
-        buttonVeil = fade(Color(target.buttonScrim).copy(alpha = target.buttonScrimAlpha), "buttonVeil"),
+        time = fade(Color(target.time)),
+        secondary = fade(Color(target.secondary)),
+        stopFill = fade(Color(target.stopFill)),
+        stopEdge = fade(Color(target.stopEdge)),
+        stopText = fade(Color(target.stopText)),
+        outline = fade(Color(target.outline)),
+        textVeil = fade(Color(target.textScrim).copy(alpha = target.textScrimAlpha)),
+        buttonVeil = fade(Color(target.buttonScrim).copy(alpha = target.buttonScrimAlpha)),
     )
+}
+
+/**
+ * Whether going from [from] to [to] is too small a step to fade: invisible on both sides, or no channel, opacity
+ * included, moving by more than [UNSEEN_STEP] shades of 255.
+ */
+internal fun isUnseenStep(from: Color, to: Color): Boolean {
+    if (from.alpha == 0f && to.alpha == 0f) return true
+    val step = UNSEEN_STEP / 255f
+    return abs(from.red - to.red) <= step &&
+        abs(from.green - to.green) <= step &&
+        abs(from.blue - to.blue) <= step &&
+        abs(from.alpha - to.alpha) <= step
 }
 
 /** Turns the content clockwise, also swapping width and height for it on a quarter turn. */
@@ -524,6 +554,9 @@ private fun TextStyle.resized(fromSp: Float, toSp: Float, lineHeight: Float): Te
 
 private const val IDLE_FRAME_INTERVAL_MILLIS = 1_000L
 private const val CONTENT_FADE_MILLIS = 1500
+
+/** The largest step of a content color, in shades of 255 per channel, that is taken at once instead of faded. */
+private const val UNSEEN_STEP = 2.5f
 private const val POSE_FADE_MILLIS = 2000
 private const val TEXT_HEIGHT_FRACTION = 0.2f
 private const val BUTTON_HEIGHT_FRACTION = 0.85f
