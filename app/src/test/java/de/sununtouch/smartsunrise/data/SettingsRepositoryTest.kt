@@ -4,6 +4,7 @@ import android.app.Application
 import androidx.datastore.preferences.core.PreferenceDataStoreFactory
 import de.sununtouch.smartsunrise.BuildConfig
 import de.sununtouch.smartsunrise.domain.AppSettings
+import de.sununtouch.smartsunrise.domain.ExternalRequests
 import de.sununtouch.smartsunrise.domain.ThemeMode
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -116,5 +117,24 @@ class SettingsRepositoryTest {
 
         repository.setBrightnessSteps(1000)
         assertEquals(100, repository.settings.first().brightnessSteps)
+    }
+
+    @Test
+    fun `a debug build answers no requests of other apps by default, a release build all`() = runTest {
+        assertEquals(ExternalRequests(), defaultExternalRequests(isDebugBuild = false))
+        val release = ExternalRequests()
+        assertEquals(listOf(true, true, true, true), listOf(release.setsAlarms, release.setsTimers, release.shows, release.stopsRinging))
+
+        val debug = SettingsRepository(
+            PreferenceDataStoreFactory.create(scope = scope) { folder.newFile("debug.preferences_pb").also { it.delete() } },
+            defaultExternalRequests(isDebugBuild = true),
+        )
+        val requests = debug.settings.first().externalRequests
+        assertEquals(listOf(false, false, false, false), listOf(requests.setsAlarms, requests.setsTimers, requests.shows, requests.stopsRinging))
+        assertEquals(true, requests.alarmsWithLight)
+        assertEquals(true, requests.skipsEditor)
+
+        debug.setExternalRequests(requests.copy(setsAlarms = true))
+        assertEquals(true, debug.settings.first().externalRequests.setsAlarms)
     }
 }

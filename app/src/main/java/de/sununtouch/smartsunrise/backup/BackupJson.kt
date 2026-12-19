@@ -235,13 +235,44 @@ internal val Alarm.hasOwnSoundFile: Boolean
 private fun String?.isDeviceBound(): Boolean = when {
     this == null -> false
     GeneratedVoice.fromUri(this) != null -> false
-    startsWith(BUNDLED_SOUND_PREFIX) -> false
+    BUNDLED_SOUND_PREFIXES.any(::startsWith) -> false
     startsWith(SYSTEM_DEFAULT_SOUND_PREFIX) -> false
     else -> true
 }
 
-/** The sounds that come with the app, see `BundledSound`. The package name is the same in every build. */
-private const val BUNDLED_SOUND_PREFIX = "android.resource://de.sununtouch.smartsunrise/"
+/**
+ * The addresses of the sounds that come with the app, see `BundledSound`. They contain the package, which differs between
+ * the release build and the debug build (suffix `.debug`), so a backup of either holds one of these.
+ */
+private val BUNDLED_SOUND_PREFIXES = listOf(
+    "android.resource://de.sununtouch.smartsunrise/",
+    "android.resource://de.sununtouch.smartsunrise.debug/",
+)
+
+/**
+ * This address of a sound that comes with the app, pointed at the package [appPackage], so that a backup of the debug
+ * build finds the sounds of the app in the release build and the other way round. Any other address stays as it is.
+ */
+internal fun String.forPackage(appPackage: String): String {
+    val prefix = BUNDLED_SOUND_PREFIXES.firstOrNull(::startsWith) ?: return this
+    return "android.resource://$appPackage/" + removePrefix(prefix)
+}
+
+/**
+ * This backup with every address of a sound that comes with the app pointed at the package [appPackage], see
+ * [String.forPackage]: the sounds of the alarms and templates and the text values of the settings, such as the timer sound.
+ */
+internal fun BackupFile.forPackage(appPackage: String): BackupFile {
+    fun Alarm.moved() = copy(
+        sound = sound.copy(uri = sound.uri?.forPackage(appPackage)),
+        leadSound = leadSound.copy(uri = leadSound.uri?.forPackage(appPackage)),
+    )
+    return copy(
+        alarms = alarms.map { it.moved() },
+        templates = templates.map { it.moved() },
+        settings = settings.mapValues { (_, value) -> (value as? String)?.forPackage(appPackage) ?: value },
+    )
+}
 
 /** The placeholders for the default sounds of the system, such as `Settings.System.DEFAULT_ALARM_ALERT_URI`. */
 private const val SYSTEM_DEFAULT_SOUND_PREFIX = "content://settings/system/"

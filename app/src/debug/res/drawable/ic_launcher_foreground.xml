@@ -1,0 +1,39 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Debug builds only: the icon of src/main with an orange corner, so that the test app is told apart from the release app. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:aapt="http://schemas.android.com/aapt"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <!-- Rising sun, with its lower half behind the horizon -->
+    <path android:pathData="M36,68a18,18 0 0,1 36,0z">
+        <aapt:attr name="android:fillColor">
+            <gradient
+                android:endX="0"
+                android:endY="68"
+                android:startX="0"
+                android:startY="50"
+                android:type="linear">
+                <item
+                    android:color="#FFFFE29A"
+                    android:offset="0" />
+                <item
+                    android:color="#FFFFA53D"
+                    android:offset="1" />
+            </gradient>
+        </aapt:attr>
+    </path>
+    <!-- Rays, all inside the safe zone of an adaptive icon -->
+    <path
+        android:pathData="M54,44v-8M37,51l-5.5,-5.5M71,51l5.5,-5.5"
+        android:strokeWidth="4"
+        android:strokeColor="#FFFFD27A"
+        android:strokeLineCap="round" />
+    <!-- The debug badge, top right, inside the visible area of round and square masks -->
+    <path
+        android:fillColor="#FFFF6D00"
+        android:pathData="M72,34m-7,0a7,7 0 1,1 14,0a7,7 0 1,1 -14,0"
+        android:strokeColor="#FFFFFFFF"
+        android:strokeWidth="1.5" />
+</vector>

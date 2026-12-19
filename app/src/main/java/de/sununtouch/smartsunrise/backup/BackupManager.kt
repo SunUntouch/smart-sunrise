@@ -1,5 +1,6 @@
 package de.sununtouch.smartsunrise.backup
 
+import de.sununtouch.smartsunrise.BuildConfig
 import de.sununtouch.smartsunrise.alarm.AlarmController
 import de.sununtouch.smartsunrise.data.AlarmRepository
 import de.sununtouch.smartsunrise.data.AppLog
@@ -31,6 +32,8 @@ sealed interface ImportResult {
  *
  * @param isRunActive Whether an alarm is running at the moment, including its light phase.
  * @param appVersion The version name that goes into the file.
+ * @param appPackage The package of this app, `Context.packageName`, where the sounds that come with the app live. An import
+ * points those of the file there, as a debug build has a package of its own.
  */
 class BackupManager(
     private val alarmRepository: AlarmRepository,
@@ -39,6 +42,7 @@ class BackupManager(
     private val alarmController: AlarmController,
     private val appVersion: String?,
     private val isRunActive: () -> Boolean,
+    private val appPackage: String = BuildConfig.APPLICATION_ID,
     private val now: () -> Instant = Instant::now,
 ) {
     /**
@@ -63,12 +67,13 @@ class BackupManager(
     suspend fun alarmCount(): Int = alarmRepository.alarms.first().size
 
     /**
-     * Takes over [backup] as chosen by [mode]. Every imported alarm gets a new ID and is planned like a new one.
+     * Takes over [file] as chosen by [mode]. Every imported alarm gets a new ID and is planned like a new one.
      *
      * Replacing stores and plans the new alarms first and deletes the old ones after that, so that a crash in between leaves
      * too many alarms rather than none.
      */
-    suspend fun import(backup: BackupFile, mode: ImportMode): ImportResult {
+    suspend fun import(file: BackupFile, mode: ImportMode): ImportResult {
+        val backup = file.forPackage(appPackage)
         if (isRunActive() || alarmRepository.alarms.first().any { it.snoozedUntil != null }) {
             AppLog.i(TAG, "Import refused, an alarm is running or snoozing")
             return ImportResult.RunActive

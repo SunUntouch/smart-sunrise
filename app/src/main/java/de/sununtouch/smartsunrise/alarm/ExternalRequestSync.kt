@@ -11,6 +11,13 @@ import de.sununtouch.smartsunrise.domain.ExternalRequests
  */
 object ExternalRequestSync {
 
+    /**
+     * The class name of the manifest entry [alias]. It is built from the package of the classes, which a debug build
+     * keeps while its application ID gets the suffix `.debug`, so it must not come from `Context.packageName`.
+     */
+    fun aliasClassName(alias: String): String = "${ExternalRequestSync::class.java.`package`!!.name}.$alias"
+
+    /** Enables the entries whose kind of request [requests] allows and disables the others, where that changes anything. */
     fun apply(context: Context, requests: ExternalRequests) {
         mapOf(
             "SetAlarmRequest" to requests.setsAlarms,
@@ -18,7 +25,7 @@ object ExternalRequestSync {
             "ShowRequest" to requests.shows,
             "RingingRequest" to requests.stopsRinging,
         ).forEach { (alias, isOn) ->
-            val component = ComponentName(context, "${context.packageName}.alarm.$alias")
+            val component = ComponentName(context, aliasClassName(alias))
             val state = if (isOn) {
                 PackageManager.COMPONENT_ENABLED_STATE_DEFAULT
             } else {

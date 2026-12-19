@@ -15,8 +15,8 @@ import kotlinx.coroutines.launch
  * Sets a real timer within seconds, or stops a ringing one, for device tests that nobody has to attend:
  *
  * ```
- * adb shell am broadcast -n de.sununtouch.smartsunrise/.debug.TestTimerReceiver --ei timerIn 20 --ei volume 0
- * adb shell am broadcast -n de.sununtouch.smartsunrise/.debug.TestTimerReceiver --ez stop true --ei volume 70
+ * adb shell am broadcast -n de.sununtouch.smartsunrise.debug/de.sununtouch.smartsunrise.debug.TestTimerReceiver --ei timerIn 20 --ei volume 0
+ * adb shell am broadcast -n de.sununtouch.smartsunrise.debug/de.sununtouch.smartsunrise.debug.TestTimerReceiver --ez stop true --ei volume 70
  * ```
  *
  * The volume is the normal setting of the timers, so it stays until it is set again.

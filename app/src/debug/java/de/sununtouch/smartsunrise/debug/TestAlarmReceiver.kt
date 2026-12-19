@@ -32,7 +32,7 @@ import java.time.LocalTime
  * Plans a real alarm run within seconds, for device tests before the alarm UI exists:
  *
  * ```
- * adb shell am broadcast -n de.sununtouch.smartsunrise/.debug.TestAlarmReceiver \
+ * adb shell am broadcast -n de.sununtouch.smartsunrise.debug/de.sununtouch.smartsunrise.debug.TestAlarmReceiver \
  *     --ei wakeIn 60 --ei screenIn 10 --ei ledIn 20 --es uri content://broken --ez vibrate true
  * ```
  *

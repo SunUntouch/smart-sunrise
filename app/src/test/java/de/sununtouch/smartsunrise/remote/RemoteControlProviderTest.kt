@@ -52,7 +52,7 @@ class RemoteControlProviderTest {
     fun setUp() {
         installPackage(BRIDGE, BRIDGE_CERT)
         installPackage(STRANGER, STRANGER_CERT)
-        val info = ProviderInfo().apply { authority = RemoteControlProvider.AUTHORITY }
+        val info = ProviderInfo().apply { authority = RemoteControlProvider.authority(context.packageName) }
         provider = Robolectric.buildContentProvider(RemoteControlProvider::class.java).create(info).get()
         provider.executorSource = { harness.executor }
         provider.verifierSource = { RemoteCallerVerifier(context.packageManager, allowedFingerprints) }
@@ -205,7 +205,7 @@ class RemoteControlProviderTest {
 
     @Test
     fun onlyCallIsServed() {
-        val uri = Uri.parse("content://${RemoteControlProvider.AUTHORITY}/alarms")
+        val uri = Uri.parse("content://${RemoteControlProvider.authority(context.packageName)}/alarms")
         assertThrows(UnsupportedOperationException::class.java) { provider.query(uri, null, null, null, null) }
         assertThrows(UnsupportedOperationException::class.java) { provider.insert(uri, null) }
         assertThrows(UnsupportedOperationException::class.java) { provider.update(uri, null, null, null) }

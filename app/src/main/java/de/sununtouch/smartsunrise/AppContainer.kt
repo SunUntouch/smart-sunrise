@@ -19,6 +19,7 @@ import de.sununtouch.smartsunrise.data.SettingsRepository
 import de.sununtouch.smartsunrise.data.settingsCorruptionHandler
 import de.sununtouch.smartsunrise.data.TemplateDatabase
 import de.sununtouch.smartsunrise.data.TemplateRepository
+import de.sununtouch.smartsunrise.data.defaultExternalRequests
 import de.sununtouch.smartsunrise.remote.RemoteBridgeNotifier
 import de.sununtouch.smartsunrise.remote.RemoteCommandExecutor
 import de.sununtouch.smartsunrise.remote.RemoteStateStore
@@ -60,6 +61,7 @@ class AppContainer(context: Context) {
         val file = File(deviceProtectedContext.filesDir, "datastore/settings.preferences_pb")
         SettingsRepository(
             PreferenceDataStoreFactory.create(corruptionHandler = settingsCorruptionHandler(file)) { file },
+            externalRequestsDefault = defaultExternalRequests(isDebugBuild = BuildConfig.DEBUG),
         )
     }
 
@@ -78,6 +80,7 @@ class AppContainer(context: Context) {
             alarmController = alarmController,
             appVersion = appContext.packageManager.getPackageInfo(appContext.packageName, 0).versionName,
             isRunActive = { alarmRunStore.runningAlarmId.value != null },
+            appPackage = appContext.packageName,
         )
     }
 

@@ -63,6 +63,8 @@ android {
         targetSdk = 37
         versionCode = appVersionCode
         versionName = appVersionName
+        // The bridge app of the remote control, see the queries of the manifest. A debug build talks to a debug bridge.
+        manifestPlaceholders["bridgePackage"] = "de.sununtouch.smartsunrise.bridge"
     }
 
     signingConfigs {
@@ -83,6 +85,12 @@ android {
     }
 
     buildTypes {
+        // A package of its own, so that a test build installs next to the release app with the real alarms and never
+        // replaces it. The namespace, and so the classes and R, stay the same. The release build is unchanged.
+        debug {
+            applicationIdSuffix = ".debug"
+            manifestPlaceholders["bridgePackage"] = "de.sununtouch.smartsunrise.bridge.debug"
+        }
         release {
             isMinifyEnabled = true
             isShrinkResources = true

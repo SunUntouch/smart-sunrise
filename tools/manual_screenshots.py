@@ -20,7 +20,7 @@ from xml.etree import ElementTree
 from PIL import Image
 
 from store_screenshots import (
-    ALARMS, DATA, GREETING, PACKAGE, ROOT, SUNRISE_COLORS, Device, demo_bar, open_route, prepare, set_clock,
+    ALARMS, DATA, GREETING, NAMESPACE, PACKAGE, ROOT, SUNRISE_COLORS, Device, demo_bar, open_route, prepare, set_clock,
     set_system_language, shot_widgets, shot_world,
 )
 
@@ -97,12 +97,12 @@ def welcome_permissions(m):
     apk = ROOT / "app/build/outputs/apk/debug/app-debug.apk"
     m.device.adb("uninstall", PACKAGE)
     m.device.adb("install", str(apk))
-    m.device.shell(f"am start -W -n {PACKAGE}/.MainActivity")
+    m.device.shell(f"am start -W -n {PACKAGE}/{NAMESPACE}.MainActivity")
     time.sleep(4)
     m.prepare(settings={"tutorial_done": False, "editor_mode_chosen": False})
     m.device.shell(f"pm revoke {PACKAGE} android.permission.POST_NOTIFICATIONS; cmd deviceidle whitelist -{PACKAGE}")
     demo_bar(m.device, "2140")
-    m.device.shell(f"am start -S -W -n {PACKAGE}/.MainActivity")
+    m.device.shell(f"am start -S -W -n {PACKAGE}/{NAMESPACE}.MainActivity")
     time.sleep(3)
     m.device.shell("input swipe 950 1200 100 1200 300")
     time.sleep(2)
@@ -172,7 +172,7 @@ def alarm_screen(m):
     m.device.shell("input keyevent 3; input keyevent 223")
     time.sleep(1)
     start, end = SUNRISE_COLORS
-    m.device.shell(f"am broadcast -n {PACKAGE}/.debug.TestAlarmReceiver --ei wakeIn 5 --ei screenIn -1795 "
+    m.device.shell(f"am broadcast -n {PACKAGE}/{NAMESPACE}.debug.TestAlarmReceiver --ei wakeIn 5 --ei screenIn -1795 "
                    f"--ei volume 0 --ei ring 1 --es effect RISING_SUN --ei startColor {start} --ei endColor {end} "
                    f"--es name '{GREETING[m.locale]}'")
     time.sleep(14)
