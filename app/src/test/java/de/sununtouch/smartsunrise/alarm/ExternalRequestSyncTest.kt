@@ -20,7 +20,7 @@ class ExternalRequestSyncTest {
     private val aliases = listOf("SetAlarmRequest", "SetTimerRequest", "ShowRequest", "RingingRequest")
 
     @Test
-    fun `the entries are named after the package of the classes, not the application ID`() {
+    fun `the entries are named after the namespace, not the application ID nor the package of a class`() {
         assertEquals("de.sununtouch.smartsunrise.alarm.SetAlarmRequest", ExternalRequestSync.aliasClassName("SetAlarmRequest"))
     }
 

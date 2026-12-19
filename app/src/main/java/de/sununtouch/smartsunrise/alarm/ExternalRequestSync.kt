@@ -12,10 +12,11 @@ import de.sununtouch.smartsunrise.domain.ExternalRequests
 object ExternalRequestSync {
 
     /**
-     * The class name of the manifest entry [alias]. It is built from the package of the classes, which a debug build
-     * keeps while its application ID gets the suffix `.debug`, so it must not come from `Context.packageName`.
+     * The class name of the manifest entry [alias]: the namespace, which the manifest resolves `.alarm.<alias>` against.
+     * It must not come from `Context.packageName`, which a debug build extends by `.debug`, nor from the package of this
+     * class, which R8 renames in a release build (this object became `ho0` in the default package).
      */
-    fun aliasClassName(alias: String): String = "${ExternalRequestSync::class.java.`package`!!.name}.$alias"
+    fun aliasClassName(alias: String): String = "de.sununtouch.smartsunrise.alarm.$alias"
 
     /** Enables the entries whose kind of request [requests] allows and disables the others, where that changes anything. */
     fun apply(context: Context, requests: ExternalRequests) {
