@@ -45,8 +45,14 @@ import java.time.LocalDate
  * The setters of preferences only log a write error, see [savingSettings], so that a screen needs no care of its own.
  * Those of the timers, the stopwatch and the daily backup, and [replaceBackupValues], throw, as their callers have to
  * know whether the value was written.
+ *
+ * @param externalRequestsDefault What other apps may ask for as long as the user has not changed it, see
+ * [defaultExternalRequests].
  */
-class SettingsRepository(private val dataStore: DataStore<Preferences>) {
+class SettingsRepository(
+    private val dataStore: DataStore<Preferences>,
+    private val externalRequestsDefault: ExternalRequests = ExternalRequests(),
+) {
 
     /** Emits again after every change. A value out of range or unknown falls back to its default, as it must not stop an alarm. */
     val settings: Flow<AppSettings> = dataStore.data.map { preferences ->
@@ -79,12 +85,12 @@ class SettingsRepository(private val dataStore: DataStore<Preferences>) {
                 ?.let { name -> WorldClockLayout.entries.firstOrNull { it.name == name } }
                 ?: WorldClockLayout.LIST,
             externalRequests = ExternalRequests(
-                setsAlarms = preferences[EXTERNAL_SETS_ALARMS] ?: true,
-                setsTimers = preferences[EXTERNAL_SETS_TIMERS] ?: true,
-                shows = preferences[EXTERNAL_SHOWS] ?: true,
-                stopsRinging = preferences[EXTERNAL_STOPS_RINGING] ?: true,
-                alarmsWithLight = preferences[EXTERNAL_ALARMS_WITH_LIGHT] ?: true,
-                skipsEditor = preferences[EXTERNAL_SKIPS_EDITOR] ?: true,
+                setsAlarms = preferences[EXTERNAL_SETS_ALARMS] ?: externalRequestsDefault.setsAlarms,
+                setsTimers = preferences[EXTERNAL_SETS_TIMERS] ?: externalRequestsDefault.setsTimers,
+                shows = preferences[EXTERNAL_SHOWS] ?: externalRequestsDefault.shows,
+                stopsRinging = preferences[EXTERNAL_STOPS_RINGING] ?: externalRequestsDefault.stopsRinging,
+                alarmsWithLight = preferences[EXTERNAL_ALARMS_WITH_LIGHT] ?: externalRequestsDefault.alarmsWithLight,
+                skipsEditor = preferences[EXTERNAL_SKIPS_EDITOR] ?: externalRequestsDefault.skipsEditor,
             ),
             // Older versions kept only the best score, which becomes the first of the list.
             gameRecords = preferences[GAME_RECORDS]?.let(GameRecords::fromText)
@@ -802,3 +808,16 @@ internal suspend fun ringingSettingsOf(read: suspend () -> AppSettings): Ringing
 
 /** The kind of a stored value, which a value from a backup file has to match before it is written back. */
 enum class BackupValueKind { BOOLEAN, INT, LONG, STRING }
+
+/**
+ * What other apps may ask for until the user changes it. A debug build installs next to the release app, which holds the
+ * real alarms, so it answers none of their requests by default: Android then offers only one alarm clock app. The way it
+ * answers ([ExternalRequests.alarmsWithLight], [ExternalRequests.skipsEditor]) keeps the normal default.
+ *
+ * @param isDebugBuild Whether this is a debug build, `BuildConfig.DEBUG`.
+ */
+fun defaultExternalRequests(isDebugBuild: Boolean): ExternalRequests = if (isDebugBuild) {
+    ExternalRequests(setsAlarms = false, setsTimers = false, shows = false, stopsRinging = false)
+} else {
+    ExternalRequests()
+}
