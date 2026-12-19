@@ -82,6 +82,24 @@ patch go up to 99), set the code to `major * 10000 + minor * 100 + patch`, and u
 README. The build stops and names the right code if the two lines do not match. The code is written out because F-Droid
 reads it from this file and cannot calculate it.
 
+A release goes through these steps, in this order:
+
+1. **Version:** raise the name (see above), set the code, and update the version at the top of the README.
+2. **Changes:** turn the `[Unreleased]` section of [CHANGELOG.md](CHANGELOG.md) into `[X.Y.Z] - date` and start a new,
+   empty `[Unreleased]` above it. Write a short summary for the app stores into
+   `fastlane/metadata/android/en-US/changelogs/<code>.txt` and `.../de-DE/changelogs/<code>.txt` (at most 500
+   characters each, `<code>` is the version code, for example `10001.txt`). F-Droid shows these files.
+3. **Build:** build the signed release APK from a fresh clone of that commit, with no local changes, as described in
+   [Reproducible release builds](docs/development.md#reproducible-release-builds). Keep the R8 mapping file
+   (`app/build/outputs/mapping/release/mapping.txt`) that belongs to it.
+4. **Test:** check the APK on an emulator with a restored backup, then use it on a real phone for at least one night.
+   Only then tag: someone may install a published release at once, and Android does not accept a lower version as an
+   update.
+5. **Tag:** an annotated tag `vX.Y.Z` on exactly the commit the APK was built from. F-Droid builds the app from this tag.
+6. **GitHub release:** for the existing tag, titled "Smart Sunrise X.Y.Z", with the store summary in English and
+   German, a link to the changelog section, the SHA-256 of the APK and of the signing certificate. Attach the APK as
+   `smart-sunrise-X.Y.Z.apk` and the mapping file as `mapping-X.Y.Z.zip`. Obtainium picks up the release from here.
+
 ## License
 
 Smart Sunrise is licensed under the GNU General Public License v3.0 or later (`GPL-3.0-or-later`). By contributing,
