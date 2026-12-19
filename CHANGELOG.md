@@ -3,12 +3,25 @@
 All notable changes to Smart Sunrise are listed here, newest first. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
-There are no tagged releases yet. From 1.0.0 on, versions read `major.minor.patch` (see
+1.0.0 is the first tagged release. From 1.0.0 on, versions read `major.minor.patch` (see
 [Version numbers](docs/development.md#version-numbers)). Before that, the third part counted the commits within the minor
 version, so each 0.9 section names the last version of that day. Version 0.9.0 stands for everything built before a
 version scheme existed.
 
 ## [Unreleased]
+
+### Added
+
+- A remote control for an assistant on your own server, switched off by default: a settings page with four groups of
+  commands (read; switch on and off; create, change, delete; control the running alarm), a guard window that asks on
+  the phone before an alarm about to ring is weakened, and a log. It only answers a bridge
+  app signed with the same key; the bridge and the server part are still being built
+- Debug builds install next to the release app under their own name, "Smart Sunrise Debug", with an orange badge on
+  the icon, and answer no requests of other apps by default
+
+## [1.0.0] - 2026-12-19
+
+First release.
 
 ### Added
 
