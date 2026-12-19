@@ -249,7 +249,61 @@ class BackupJsonTest {
         assertTrue(hasOwnTimerSound("timer_sound" to "content://media/external/audio/media/31"))
         assertFalse(hasOwnTimerSound("timer_sound" to "system"))
         assertFalse(hasOwnTimerSound("timer_sound" to "android.resource://de.sununtouch.smartsunrise/raw/x"))
+        assertFalse(hasOwnTimerSound("timer_sound" to "android.resource://de.sununtouch.smartsunrise.debug/raw/x"))
         assertFalse(hasOwnTimerSound())
+    }
+
+    @Test
+    fun `the sounds of the app in a debug backup count as the same everywhere`() {
+        val alarm = Alarm(time = LocalTime.of(7, 0), sound = AlarmSound(uri = "$DEBUG_PREFIX/raw/bird_forest"))
+        assertFalse(alarm.hasOwnSoundFile)
+    }
+
+    @Test
+    fun `the sounds of the app are pointed at the package of the importing build, both ways`() {
+        assertEquals("$DEBUG_PREFIX/raw/sea_waves", "$RELEASE_PREFIX/raw/sea_waves".forPackage(DEBUG_PACKAGE))
+        assertEquals("$RELEASE_PREFIX/raw/sea_waves", "$DEBUG_PREFIX/raw/sea_waves".forPackage(RELEASE_PACKAGE))
+        assertEquals("$RELEASE_PREFIX/raw/sea_waves", "$RELEASE_PREFIX/raw/sea_waves".forPackage(RELEASE_PACKAGE))
+    }
+
+    @Test
+    fun `other sound addresses stay as they are`() {
+        listOf(
+            "content://media/external/audio/media/31",
+            "content://settings/system/alarm_alert",
+            BeepVoice().toUri(),
+            "android.resource://com.example.other/raw/x",
+            "system",
+        ).forEach { assertEquals(it, it.forPackage(RELEASE_PACKAGE)) }
+    }
+
+    @Test
+    fun `a whole backup is pointed at the package, alarms, lead sounds, templates and timer sound`() {
+        val time = LocalTime.of(7, 0)
+        val alarm = Alarm(
+            time = time,
+            sound = AlarmSound(uri = "$DEBUG_PREFIX/raw/bird_forest"),
+            leadSound = LeadSound(enabled = true, uri = "$DEBUG_PREFIX/raw/sea_waves"),
+        )
+        val own = Alarm(time = time, sound = AlarmSound(uri = "content://media/external/audio/media/31"))
+        val backup = BackupFile(null, null, listOf(alarm, own), listOf(alarm), mapOf("timer_sound" to "$DEBUG_PREFIX/raw/x", "volume" to 5), emptyMap())
+
+        val moved = backup.forPackage(RELEASE_PACKAGE)
+
+        val expected = alarm.copy(
+            sound = alarm.sound.copy(uri = "$RELEASE_PREFIX/raw/bird_forest"),
+            leadSound = alarm.leadSound.copy(uri = "$RELEASE_PREFIX/raw/sea_waves"),
+        )
+        assertEquals(listOf(expected, own), moved.alarms)
+        assertEquals(listOf(expected), moved.templates)
+        assertEquals(mapOf("timer_sound" to "$RELEASE_PREFIX/raw/x", "volume" to 5), moved.settings)
+    }
+
+    private companion object {
+        const val RELEASE_PACKAGE = "de.sununtouch.smartsunrise"
+        const val DEBUG_PACKAGE = "de.sununtouch.smartsunrise.debug"
+        const val RELEASE_PREFIX = "android.resource://$RELEASE_PACKAGE"
+        const val DEBUG_PREFIX = "android.resource://$DEBUG_PACKAGE"
     }
 
     private fun file() = JSONObject().put("format", BackupJson.FORMAT).put("version", BackupJson.VERSION)

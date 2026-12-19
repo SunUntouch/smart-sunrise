@@ -4,6 +4,7 @@ import android.app.Application
 import androidx.datastore.preferences.core.PreferenceDataStoreFactory
 import androidx.room.Room
 import androidx.test.core.app.ApplicationProvider
+import de.sununtouch.smartsunrise.BuildConfig
 import de.sununtouch.smartsunrise.alarm.AlarmController
 import de.sununtouch.smartsunrise.alarm.AlarmScheduler
 import de.sununtouch.smartsunrise.data.AlarmDatabase
@@ -228,6 +229,20 @@ class BackupManagerTest {
         assertEquals(workAlarm.plannedWakeAt, target.scheduler.planned.getValue(workAlarm.id).wake.wakeAt)
         // The nap is switched off and gets no system alarm.
         assertTrue(imported.single { it.name == "Nap" }.id !in target.scheduler.planned)
+    }
+
+    @Test
+    fun `an import points the sounds of the app at the package of this build`() = runTest {
+        val target = device()
+        val bundled = "android.resource://de.sununtouch.smartsunrise/raw/bird_forest"
+        val file = BackupFile(null, null, listOf(work.copy(sound = AlarmSound(uri = bundled))), emptyList(), emptyMap(), emptyMap())
+
+        target.backup.import(file, ImportMode.ADD)
+
+        assertEquals(
+            "android.resource://${BuildConfig.APPLICATION_ID}/raw/bird_forest",
+            target.alarms.alarms.first().single().sound.uri,
+        )
     }
 
     @Test
