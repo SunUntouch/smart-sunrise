@@ -148,7 +148,8 @@ it is checked like any other (group 1 must be on) but does not count for the rat
 
 ## Transport on the phone
 
-The app serves the bridge through `RemoteControlProvider`, authority `de.sununtouch.smartsunrise.remote`, with
+The app serves the bridge through `RemoteControlProvider`, authority `de.sununtouch.smartsunrise.remote`
+(`<application ID>.remote`, so `de.sununtouch.smartsunrise.debug.remote` in a debug build), with
 `ContentProvider.call()` only (`query`, `insert`, `update` and `delete` throw `UnsupportedOperationException`):
 
 | `method` | `arg` | Answer under the bundle key `result` |
@@ -159,7 +160,8 @@ The app serves the bridge through `RemoteControlProvider`, authority `de.sununto
 
 Two checks guard the provider, and a caller that fails either gets a `SecurityException` without any change:
 
-1. Android lets only apps holding `de.sununtouch.smartsunrise.permission.REMOTE_CONTROL` (`protectionLevel="signature"`)
+1. Android lets only apps holding `de.sununtouch.smartsunrise.permission.REMOTE_CONTROL` (`protectionLevel="signature"`;
+   `<application ID>.permission.REMOTE_CONTROL`, in a debug build `de.sununtouch.smartsunrise.debug.permission.REMOTE_CONTROL`)
    in. A call from the shell (`adb shell content call`) fails here.
 2. `RemoteCallerVerifier` compares the SHA-256 fingerprint of the signing certificate of the calling package with the
    string array `remote_allowed_cert_sha256`. The release list is empty until the fingerprint of the bridge is entered,
@@ -167,8 +169,9 @@ Two checks guard the provider, and a caller that fails either gets a `SecurityEx
    there because `signature` no longer holds when F-Droid signs the app with a key of its own; `knownSigner`
    (Android 12 and later) is to come next to it.
 
-The way back is an explicit broadcast to the package `de.sununtouch.smartsunrise.bridge` with the receiver permission
-`REMOTE_CONTROL`, sent only while group 1 is on and the bridge is installed:
+The way back is an explicit broadcast to the package `de.sununtouch.smartsunrise.bridge` (from a debug build to
+`de.sununtouch.smartsunrise.bridge.debug`, so a debug app and a debug bridge only talk to each other) with the receiver
+permission `REMOTE_CONTROL` above, sent only while group 1 is on and the bridge is installed:
 
 | Action | When | Extras |
 |---|---|---|

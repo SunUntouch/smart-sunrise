@@ -10,16 +10,17 @@
     <!--
         The remote control (smart-sunrise#4): only apps signed with the same key, the bridge app, may call its provider
         and receive its broadcasts. RemoteCallerVerifier checks the certificate of the caller once more, see there.
+        Names are built from the package, so a debug build (".debug") only talks to the debug bridge.
     -->
     <permission
-        android:name="de.sununtouch.smartsunrise.permission.REMOTE_CONTROL"
+        android:name="${applicationId}.permission.REMOTE_CONTROL"
         android:description="@string/remote_permission_description"
         android:label="@string/remote_permission_label"
         android:protectionLevel="signature" />
 
     <!-- The bridge app of the remote control, which gets a broadcast on every change only when it is installed. -->
     <queries>
-        <package android:name="de.sununtouch.smartsunrise.bridge" />
+        <package android:name="${bridgePackage}" />
     </queries>
 
     <uses-permission android:name="android.permission.USE_EXACT_ALARM" />
@@ -224,9 +225,9 @@
         -->
         <provider
             android:name=".remote.RemoteControlProvider"
-            android:authorities="de.sununtouch.smartsunrise.remote"
+            android:authorities="${applicationId}.remote"
             android:exported="true"
-            android:permission="de.sununtouch.smartsunrise.permission.REMOTE_CONTROL" />
+            android:permission="${applicationId}.permission.REMOTE_CONTROL" />
 
         <!-- Not direct boot aware, as the templates can only be read once the phone is unlocked. -->
         <service

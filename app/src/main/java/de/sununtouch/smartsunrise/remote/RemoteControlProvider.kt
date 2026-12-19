@@ -98,8 +98,8 @@ class RemoteControlProvider : ContentProvider() {
     companion object {
         private const val TAG = "RemoteControlProvider"
 
-        /** The authority of this provider. */
-        const val AUTHORITY = "de.sununtouch.smartsunrise.remote"
+        /** The authority of this provider in the app package [appPackage], `${'$'}{applicationId}.remote` in the manifest. */
+        fun authority(appPackage: String): String = "$appPackage.remote"
 
         /** Runs the command JSON given as `arg`. */
         const val METHOD_EXECUTE = "execute"

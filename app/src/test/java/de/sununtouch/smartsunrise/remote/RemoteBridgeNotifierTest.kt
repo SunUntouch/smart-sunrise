@@ -45,8 +45,8 @@ class RemoteBridgeNotifierTest {
 
     private fun installBridge() {
         val info = PackageInfo().apply {
-            packageName = RemoteBridgeNotifier.BRIDGE_PACKAGE
-            applicationInfo = ApplicationInfo().apply { packageName = RemoteBridgeNotifier.BRIDGE_PACKAGE }
+            packageName = RemoteBridgeNotifier.bridgePackage(context.packageName)
+            applicationInfo = ApplicationInfo().apply { packageName = RemoteBridgeNotifier.bridgePackage(context.packageName) }
         }
         shadowOf(context.packageManager).installPackage(info)
     }
@@ -61,8 +61,8 @@ class RemoteBridgeNotifierTest {
 
         val (intent, permission) = sent.single()
         assertEquals(RemoteBridgeNotifier.ACTION_CHANGED, intent.action)
-        assertEquals(RemoteBridgeNotifier.BRIDGE_PACKAGE, intent.`package`)
-        assertEquals("de.sununtouch.smartsunrise.permission.REMOTE_CONTROL", permission)
+        assertEquals(RemoteBridgeNotifier.bridgePackage(context.packageName), intent.`package`)
+        assertEquals("${context.packageName}.permission.REMOTE_CONTROL", permission)
         assertEquals(RemoteBridgeNotifier.ACTION_CHANGED, broadcasts().single().action)
     }
 
@@ -75,7 +75,7 @@ class RemoteBridgeNotifierTest {
         val intent = broadcasts().single()
         assertEquals(RemoteBridgeNotifier.ACTION_CONFIRMED, intent.action)
         assertEquals("c-4", intent.getStringExtra(RemoteBridgeNotifier.EXTRA_COMMAND_ID))
-        assertEquals(RemoteBridgeNotifier.PERMISSION_REMOTE_CONTROL, sent.single().second)
+        assertEquals(RemoteBridgeNotifier.remoteControlPermission(context.packageName), sent.single().second)
     }
 
     @Test
@@ -132,5 +132,15 @@ class RemoteBridgeNotifierTest {
         assertEquals(SunriseService.ACTION_END_LIGHT, intent.action)
         assertEquals(5L, intent.getLongExtra("alarm_id", -1))
         assertNull(shadowOf(context).nextStartedService)
+    }
+
+    @Test
+    fun `each build talks to the bridge with its own suffix`() {
+        assertEquals("de.sununtouch.smartsunrise.bridge", RemoteBridgeNotifier.bridgePackage("de.sununtouch.smartsunrise"))
+        assertEquals("de.sununtouch.smartsunrise.bridge.debug", RemoteBridgeNotifier.bridgePackage("de.sununtouch.smartsunrise.debug"))
+        assertEquals(
+            "de.sununtouch.smartsunrise.debug.permission.REMOTE_CONTROL",
+            RemoteBridgeNotifier.remoteControlPermission("de.sununtouch.smartsunrise.debug"),
+        )
     }
 }
