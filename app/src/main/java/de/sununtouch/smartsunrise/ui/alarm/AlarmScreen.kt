@@ -1,7 +1,8 @@
 package de.sununtouch.smartsunrise.ui.alarm
 
 import androidx.compose.animation.Crossfade
-import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.VectorConverter
+import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.BorderStroke
@@ -37,14 +38,19 @@ import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
+import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shadow
@@ -65,9 +71,11 @@ import de.sununtouch.smartsunrise.alarm.RunPhase
 import de.sununtouch.smartsunrise.domain.AlarmScreenColors
 import de.sununtouch.smartsunrise.domain.DismissTask
 import de.sununtouch.smartsunrise.domain.RunStatusKind
+import de.sununtouch.smartsunrise.domain.ScreenLight
 import de.sununtouch.smartsunrise.domain.SunScene
 import de.sununtouch.smartsunrise.domain.SunriseEffect
 import de.sununtouch.smartsunrise.domain.SunriseFrame
+import de.sununtouch.smartsunrise.domain.SunriseTimeline
 import de.sununtouch.smartsunrise.domain.WavePalette
 import de.sununtouch.smartsunrise.domain.isStopFilled
 import de.sununtouch.smartsunrise.ui.common.MandelbrotCanvas
@@ -79,6 +87,8 @@ import java.time.Instant
 import java.time.ZonedDateTime
 import java.time.format.DateTimeFormatter
 import java.time.format.FormatStyle
+import java.time.temporal.ChronoUnit
+import kotlin.math.abs
 import kotlin.random.Random
 
 /**
@@ -111,20 +121,31 @@ internal fun AlarmScreen(
 ) {
     // Starts with the current frame so that the first drawing is already dark, without any flash.
     val startTime = now ?: ZonedDateTime.now()
-    var frame by remember { mutableStateOf<SunriseFrame?>(run.timeline?.frameAt(startTime.toInstant())) }
-    var time by remember { mutableStateOf(startTime) }
+    // The light and the progress change on every frame of the sunrise. They are kept as states and only read where
+    // they are needed, mostly while drawing, so that a frame does not compose the whole screen again; the gradient
+    // reads no progress at all (smart-sunrise#15).
+    val frameState = remember { mutableStateOf<SunriseFrame?>(run.timeline?.frameAt(startTime.toInstant())) }
+    val progress = remember(run.timeline) { mutableFloatStateOf(progressAt(run.timeline, startTime)) }
+    // The clock shows minutes only. Kept to the minute, the time stays the same value over all frames of a minute.
+    val minute = remember { mutableStateOf(clockMinute(startTime)) }
 
     // The sunrise is computed from the time alone, so a reopened screen continues at the right point.
     if (now == null) {
         LaunchedEffect(run.timeline) {
             while (true) {
                 val nextFrame = run.timeline?.frameAt(Instant.now())
-                if (nextFrame != null && nextFrame != frame) onBrightnessChange(nextFrame.brightness)
-                frame = nextFrame
-                time = ZonedDateTime.now()
+                // Every change of the window brightness costs a new layout of the window, and the brightness moves in
+                // far fewer steps than the color does, so it is only set when it really changes.
+                if (nextFrame != null && nextFrame.brightness != frameState.value?.brightness) {
+                    onBrightnessChange(nextFrame.brightness)
+                }
+                frameState.value = nextFrame
+                val time = ZonedDateTime.now()
+                minute.value = clockMinute(time)
+                progress.floatValue = progressAt(run.timeline, time)
                 // Once the sunrise is over only the clock changes, which needs far fewer updates.
-                val isMoving = run.timeline?.let { it.progressAt(time.toInstant()) < 1 } ?: false
-                delay(if (isMoving) run.timeline.frameIntervalMillis() else IDLE_FRAME_INTERVAL_MILLIS)
+                val movingTimeline = run.timeline?.takeIf { progress.floatValue < 1 }
+                delay(movingTimeline?.frameIntervalMillis() ?: IDLE_FRAME_INTERVAL_MILLIS)
             }
         }
     }
@@ -151,20 +172,22 @@ internal fun AlarmScreen(
     var isFlat by remember { mutableStateOf(reading.pose.isFlat) }
     if (!isRinging) isFlat = reading.pose.isFlat
 
-    val flatness by animateFloatAsState(
+    val flatness = animateFloatAsState(
         targetValue = if (isFlat) 1f else 0f,
         animationSpec = tween(POSE_FADE_MILLIS),
         label = "flatness",
     )
-    val progress = timeline?.progressAt(time.toInstant())?.toFloat() ?: 1f
-
     // Without a sunrise the frame is null, and the screen is black at its normal brightness.
-    val gradientColor = frame?.let { Color(it.color) } ?: Color.Black
+    val gradientColor = remember { derivedStateOf { frameState.value?.let { Color(it.color) } ?: Color.Black } }
+    val clockText = remember { derivedStateOf { minute.value.format(DateTimeFormatter.ofLocalizedTime(FormatStyle.SHORT)) } }
+    val dateText = remember { derivedStateOf { minute.value.format(DateTimeFormatter.ofLocalizedDate(FormatStyle.FULL)) } }
+    val currentOnStatusIconsDark by rememberUpdatedState(onStatusIconsDark)
 
     Box(
         modifier = Modifier
             .fillMaxSize()
-            .background(gradientColor),
+            // Drawn with the color of the moment, which only draws the screen again when the color changes.
+            .drawBehind { drawRect(gradientColor.value) },
     ) {
         Crossfade(
             targetState = quarterTurnsOfSun,
@@ -188,44 +211,51 @@ internal fun AlarmScreen(
                 val heightPx = constraints.maxHeight.toFloat()
                 val isLandscape = maxWidth > maxHeight
                 // Everything behind the texts and the buttons, the sun disc included, decides their colors (AL1).
-                // Only worked out again when one of these changes, not on every frame of a fade.
+                // Worked out on every frame, but the screen only composes again when the colors really change.
                 val colors = when {
                     sunLight != null -> {
                         val scene = remember(sunLight) { SunScene(sunLight) }
-                        val texts = textBounds ?: fallbackBounds(isLandscape, isText = true, widthPx, heightPx)
-                        val buttons = buttonBounds ?: fallbackBounds(isLandscape, isText = false, widthPx, heightPx)
-                        remember(scene, progress, widthPx, heightPx, flatness, texts, buttons) {
-                            val sunFrame = scene.frameAt(progress, widthPx, heightPx, flatness)
-                            AlarmScreenColors.of(
-                                textBackgrounds = scene.colorsBehind(sunFrame, texts.left, texts.top, texts.right, texts.bottom),
-                                buttonBackgrounds = scene.colorsBehind(sunFrame, buttons.left, buttons.top, buttons.right, buttons.bottom),
-                                textSky = scene.skyColorAt(sunFrame, texts.center.x, texts.center.y),
-                                buttonSky = scene.skyColorAt(sunFrame, buttons.center.x, buttons.center.y),
-                            )
+                        // Keyed on the progress state too: a new timeline brings a new one, and the old one stays still.
+                        remember(scene, progress, widthPx, heightPx, isLandscape) {
+                            derivedStateOf {
+                                val texts = textBounds ?: fallbackBounds(isLandscape, isText = true, widthPx, heightPx)
+                                val buttons = buttonBounds ?: fallbackBounds(isLandscape, isText = false, widthPx, heightPx)
+                                val sunFrame = scene.frameAt(progress.floatValue, widthPx, heightPx, flatness.value)
+                                AlarmScreenColors.of(
+                                    textBackgrounds = scene.colorsBehind(sunFrame, texts.left, texts.top, texts.right, texts.bottom),
+                                    buttonBackgrounds = scene.colorsBehind(sunFrame, buttons.left, buttons.top, buttons.right, buttons.bottom),
+                                    textSky = scene.skyColorAt(sunFrame, texts.center.x, texts.center.y),
+                                    buttonSky = scene.skyColorAt(sunFrame, buttons.center.x, buttons.center.y),
+                                )
+                            }
                         }
                     }
                     waveLight != null -> remember(waveLight, progress) {
-                        WavePalette(waveLight).typicalColorAt(progress).let { AlarmScreenColors.of(it, it) }
+                        val palette = WavePalette(waveLight)
+                        derivedStateOf { palette.typicalColorAt(progress.floatValue).let { AlarmScreenColors.of(it, it) } }
                     }
-                    else -> remember(gradientColor) { gradientColor.toArgb().let { AlarmScreenColors.of(it, it) } }
+                    else -> remember { derivedStateOf { gradientColor.value.toArgb().let { AlarmScreenColors.of(it, it) } } }
                 }
-                LaunchedEffect(colors.darkStatusIcons) { onStatusIconsDark(colors.darkStatusIcons) }
+                LaunchedEffect(colors) {
+                    snapshotFlow { colors.value.darkStatusIcons }.collect { currentOnStatusIconsDark(it) }
+                }
 
                 if (sunLight != null) {
-                    SunSceneCanvas(sunLight, progress, flatness, Modifier.fillMaxSize())
+                    SunSceneCanvas(sunLight, progress = { progress.floatValue }, flatness = { flatness.value }, Modifier.fillMaxSize())
                 }
                 if (plasmaLight != null) {
-                    PlasmaCanvas(plasmaLight, progress, effectSeed, Modifier.fillMaxSize())
+                    PlasmaLayer(plasmaLight, { progress.floatValue }, effectSeed)
                 }
                 if (fractalLight != null) {
-                    MandelbrotCanvas(fractalLight, progress, effectSeed, Modifier.fillMaxSize())
+                    MandelbrotLayer(fractalLight, { progress.floatValue }, effectSeed)
                 }
                 if (!isTaskShown) {
                     AlarmContent(
                         run = run,
-                        time = time,
+                        clockText = { clockText.value },
+                        dateText = { dateText.value },
                         statusText = statusText,
-                        colors = animated(colors),
+                        targetColors = { colors.value },
                         isStopFilled = isStopFilled,
                         isLandscape = isLandscape,
                         // Display cutouts are only known for the screen as the system turns it, so leave room for them.
@@ -250,6 +280,13 @@ internal fun AlarmScreen(
     }
 }
 
+/** How far the sunrise of [timeline] has come at [time]; a run without a sunrise counts as over. */
+internal fun progressAt(timeline: SunriseTimeline?, time: ZonedDateTime): Float =
+    timeline?.progressAt(time.toInstant())?.toFloat() ?: 1f
+
+/** [time] cut to its minute, all the clock and the date show, so that it stays the same value for a whole minute. */
+internal fun clockMinute(time: ZonedDateTime): ZonedDateTime = time.truncatedTo(ChronoUnit.MINUTES)
+
 /** Where the texts or the buttons roughly are, until they have been laid out once. */
 private fun fallbackBounds(isLandscape: Boolean, isText: Boolean, width: Float, height: Float): Rect = when {
     isLandscape && isText -> Rect(Offset(width * SIDE_COLUMN_CENTER, height / 2), 0f)
@@ -270,22 +307,48 @@ private class ContentColors(
     val buttonVeil: Color,
 )
 
-/** Fades instead of jumping, in case a brighter light makes the content change from white to black. */
+/**
+ * Fades instead of jumping, in case a brighter light makes the content change from white to black. The light itself
+ * moves in steps of one shade, and the colors that follow it take such a step at once: fading it would run the screen
+ * at its full frame rate for the whole fade, several times a minute, for a change nobody can see.
+ */
 @Composable
 private fun animated(target: AlarmScreenColors): ContentColors {
     @Composable
-    fun fade(color: Color, label: String): Color =
-        animateColorAsState(color, animationSpec = tween(CONTENT_FADE_MILLIS), label = label).value
+    fun fade(color: Color): Color {
+        val animatable = remember { Animatable(color, Color.VectorConverter(color.colorSpace)) }
+        LaunchedEffect(color) {
+            if (isUnseenStep(animatable.value, color)) {
+                animatable.snapTo(color)
+            } else {
+                animatable.animateTo(color, tween(CONTENT_FADE_MILLIS))
+            }
+        }
+        return animatable.value
+    }
     return ContentColors(
-        time = fade(Color(target.time), "time"),
-        secondary = fade(Color(target.secondary), "secondary"),
-        stopFill = fade(Color(target.stopFill), "stopFill"),
-        stopEdge = fade(Color(target.stopEdge), "stopEdge"),
-        stopText = fade(Color(target.stopText), "stopText"),
-        outline = fade(Color(target.outline), "outline"),
-        textVeil = fade(Color(target.textScrim).copy(alpha = target.textScrimAlpha), "textVeil"),
-        buttonVeil = fade(Color(target.buttonScrim).copy(alpha = target.buttonScrimAlpha), "buttonVeil"),
+        time = fade(Color(target.time)),
+        secondary = fade(Color(target.secondary)),
+        stopFill = fade(Color(target.stopFill)),
+        stopEdge = fade(Color(target.stopEdge)),
+        stopText = fade(Color(target.stopText)),
+        outline = fade(Color(target.outline)),
+        textVeil = fade(Color(target.textScrim).copy(alpha = target.textScrimAlpha)),
+        buttonVeil = fade(Color(target.buttonScrim).copy(alpha = target.buttonScrimAlpha)),
     )
+}
+
+/**
+ * Whether going from [from] to [to] is too small a step to fade: invisible on both sides, or no channel, opacity
+ * included, moving by more than [UNSEEN_STEP] shades of 255.
+ */
+internal fun isUnseenStep(from: Color, to: Color): Boolean {
+    if (from.alpha == 0f && to.alpha == 0f) return true
+    val step = UNSEEN_STEP / 255f
+    return abs(from.red - to.red) <= step &&
+        abs(from.green - to.green) <= step &&
+        abs(from.blue - to.blue) <= step &&
+        abs(from.alpha - to.alpha) <= step
 }
 
 /** Turns the content clockwise, also swapping width and height for it on a quarter turn. */
@@ -350,12 +413,29 @@ private fun TaskOverlay(
     }
 }
 
+/** The plasma, reading the progress itself, so that a frame of the sunrise only composes the plasma again. */
+@Composable
+private fun PlasmaLayer(light: ScreenLight, progress: () -> Float, seed: Int) {
+    PlasmaCanvas(light, progress(), seed, Modifier.fillMaxSize())
+}
+
+/** The fractal, reading the progress itself, so that a frame of the sunrise only composes the fractal again. */
+@Composable
+private fun MandelbrotLayer(light: ScreenLight, progress: () -> Float, seed: Int) {
+    MandelbrotCanvas(light, progress(), seed, Modifier.fillMaxSize())
+}
+
+/**
+ * The texts and the buttons. The clock, the date and the colors are read inside, so that only a change of them
+ * composes the content again, not every frame of the sunrise.
+ */
 @Composable
 private fun AlarmContent(
     run: ActiveRun,
-    time: ZonedDateTime,
+    clockText: () -> String,
+    dateText: () -> String,
     statusText: String?,
-    colors: ContentColors,
+    targetColors: () -> AlarmScreenColors,
     isStopFilled: Boolean,
     isLandscape: Boolean,
     isTurnedBySun: Boolean,
@@ -364,6 +444,7 @@ private fun AlarmContent(
     onStop: () -> Unit,
     onSnooze: () -> Unit,
 ) {
+    val colors = animated(targetColors())
     val edges = if (isTurnedBySun) Modifier.padding(TURNED_PADDING) else Modifier.windowInsetsPadding(WindowInsets.displayCutout)
     val density = LocalDensity.current
     val shadow = with(density) { Shadow(SHADOW_COLOR, Offset(0f, 1.dp.toPx()), blurRadius = 4.dp.toPx()) }
@@ -384,13 +465,13 @@ private fun AlarmContent(
                 .padding(horizontal = 16.dp, vertical = 8.dp),
         ) {
             Text(
-                text = time.format(DateTimeFormatter.ofLocalizedTime(FormatStyle.SHORT)),
+                text = clockText(),
                 color = colors.time,
                 style = timeStyle,
                 textAlign = TextAlign.Center,
             )
             Text(
-                text = time.format(DateTimeFormatter.ofLocalizedDate(FormatStyle.FULL)),
+                text = dateText(),
                 color = colors.secondary,
                 style = dateStyle,
                 textAlign = TextAlign.Center,
@@ -524,6 +605,9 @@ private fun TextStyle.resized(fromSp: Float, toSp: Float, lineHeight: Float): Te
 
 private const val IDLE_FRAME_INTERVAL_MILLIS = 1_000L
 private const val CONTENT_FADE_MILLIS = 1500
+
+/** The largest step of a content color, in shades of 255 per channel, that is taken at once instead of faded. */
+private const val UNSEEN_STEP = 2.5f
 private const val POSE_FADE_MILLIS = 2000
 private const val TEXT_HEIGHT_FRACTION = 0.2f
 private const val BUTTON_HEIGHT_FRACTION = 0.85f
