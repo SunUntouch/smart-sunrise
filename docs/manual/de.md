@@ -42,6 +42,9 @@ Eine neue Version installierst du über die alte: Lade die APK der neuen Version
 öffne sie. Deine Wecker, Vorlagen und Einstellungen bleiben erhalten. Obtainium meldet neue Versionen von selbst und
 installiert sie für dich.
 
+Unter **Einstellungen**, **Über & Lizenzen**, **Updates** steht, wie deine Installation an Updates kommt. Hast du die
+APK selbst installiert, öffnet **Neue Version suchen** die neueste Version in deinem Browser.
+
 ### Der erste Start
 
 Beim ersten Öffnen erscheint eine kurze Einführung mit drei Seiten.

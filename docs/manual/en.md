@@ -40,6 +40,9 @@ versions for you.
 Install a new version over the old one: download the APK of the new version from the Releases page and open it. Your
 alarms, templates and settings stay. Obtainium reports new versions by itself and installs them for you.
 
+Under **Settings**, **About & licenses**, **Updates** you find your version's way to updates. If you installed the APK
+by hand, **Look for a new version** opens the latest release in your browser.
+
 ### The first start
 
 When you open the app for the first time, a short introduction with three pages appears.

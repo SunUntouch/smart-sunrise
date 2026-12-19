@@ -16,6 +16,8 @@ version scheme existed.
   commands (read; switch on and off; create, change, delete; control the running alarm), a guard window that asks on
   the phone before an alarm about to ring is weakened, and a log. It only answers a bridge
   app signed with the same key; the bridge and the server part are still being built
+- The about page says where updates come from. After installing the APK by hand it links to the latest release and
+  names Obtainium; the app still has no internet access
 - Debug builds install next to the release app under their own name, "Smart Sunrise Debug", with an orange badge on
   the icon, and answer no requests of other apps by default
 

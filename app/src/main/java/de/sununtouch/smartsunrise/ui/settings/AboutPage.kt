@@ -46,6 +46,7 @@ import de.sununtouch.smartsunrise.R
 import de.sununtouch.smartsunrise.ui.theme.AppTheme
 
 private const val GITHUB_URL = "https://github.com/SunUntouch"
+private const val RELEASES_URL = "https://github.com/SunUntouch/smart-sunrise/releases/latest"
 private const val LIBERAPAY_URL = "https://liberapay.com/SunUntouch"
 private const val GEONAMES_URL = "https://www.geonames.org"
 private const val CC_BY_URL = "https://creativecommons.org/licenses/by/4.0/"
@@ -86,6 +87,7 @@ internal fun AboutPage(onOpenGames: () -> Unit, modifier: Modifier = Modifier) {
     val version = remember(context) {
         context.packageManager.getPackageInfo(context.packageName, 0).versionName.orEmpty()
     }
+    val installSource = remember(context) { context.installSource() }
     val open = { url: String ->
         // A phone without any browser must not take the app down.
         try {
@@ -120,6 +122,9 @@ internal fun AboutPage(onOpenGames: () -> Unit, modifier: Modifier = Modifier) {
         }
         AboutLine(stringResource(R.string.about_description))
         AboutLine(stringResource(R.string.about_privacy), color = MaterialTheme.colorScheme.onSurfaceVariant)
+
+        SettingsSection(stringResource(R.string.about_updates))
+        UpdateHint(installSource) { open(RELEASES_URL) }
 
         SettingsSection(stringResource(R.string.about_source_code))
         LinkLine(stringResource(R.string.about_github)) { open(GITHUB_URL) }
@@ -164,6 +169,23 @@ internal fun AboutPage(onOpenGames: () -> Unit, modifier: Modifier = Modifier) {
         SettingsSection(stringResource(R.string.about_support))
         AboutLine(stringResource(R.string.about_support_text))
         LinkLine(stringResource(R.string.about_liberapay)) { open(LIBERAPAY_URL) }
+    }
+}
+
+/**
+ * Where new versions come from. The app has no internet access and cannot look for them itself: an installation by hand
+ * gets a link to the releases in the browser and a tip, a store only its name.
+ */
+@Composable
+private fun UpdateHint(source: InstallSource, onOpenReleases: () -> Unit) {
+    when (source) {
+        InstallSource.F_DROID -> AboutLine(stringResource(R.string.about_updates_fdroid))
+        InstallSource.PLAY -> AboutLine(stringResource(R.string.about_updates_play))
+        InstallSource.OBTAINIUM -> AboutLine(stringResource(R.string.about_updates_obtainium))
+        InstallSource.BY_HAND -> {
+            LinkLine(stringResource(R.string.about_updates_look), onOpenReleases)
+            AboutLine(stringResource(R.string.about_updates_tip), color = MaterialTheme.colorScheme.onSurfaceVariant)
+        }
     }
 }
 

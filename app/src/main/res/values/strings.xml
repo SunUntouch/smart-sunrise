@@ -308,6 +308,12 @@
     <string name="about_version">Version %s</string>
     <string name="about_description">An alarm clock that wakes you gradually with light and music.</string>
     <string name="about_privacy">Works without internet access, and your data stays on this phone.</string>
+    <string name="about_updates">Updates</string>
+    <string name="about_updates_look">Look for a new version</string>
+    <string name="about_updates_tip">Opens the releases page in your browser. The free app Obtainium can report and install new versions by itself.</string>
+    <string name="about_updates_fdroid">Updates come through F-Droid.</string>
+    <string name="about_updates_play">Updates come through Google Play.</string>
+    <string name="about_updates_obtainium">Updates come through Obtainium.</string>
     <string name="about_recordings">Recordings (CC0)</string>
     <string name="about_github">SunUntouch on GitHub</string>
     <string name="about_licenses">© 2026 SunUntouch. Free software without any warranty, under the GNU General Public License, version 3 or later (GPL-3.0-or-later).</string>

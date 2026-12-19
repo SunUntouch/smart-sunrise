@@ -306,6 +306,12 @@
     <string name="about_version">Version %s</string>
     <string name="about_description">Ein Wecker, der dich sanft mit Licht und Musik weckt.</string>
     <string name="about_privacy">Funktioniert ohne Internetzugriff, und deine Daten bleiben auf diesem Handy.</string>
+    <string name="about_updates">Updates</string>
+    <string name="about_updates_look">Neue Version suchen</string>
+    <string name="about_updates_tip">Öffnet die Seite mit den Versionen im Browser. Die freie App Obtainium kann neue Versionen von selbst melden und installieren.</string>
+    <string name="about_updates_fdroid">Updates kommen über F-Droid.</string>
+    <string name="about_updates_play">Updates kommen über Google Play.</string>
+    <string name="about_updates_obtainium">Updates kommen über Obtainium.</string>
     <string name="about_recordings">Aufnahmen (CC0)</string>
     <string name="about_github">SunUntouch auf GitHub</string>
     <string name="about_licenses">© 2026 SunUntouch. Freie Software ohne jede Gewährleistung, unter der GNU General Public License, Version 3 oder neuer (GPL-3.0-or-later).</string>
