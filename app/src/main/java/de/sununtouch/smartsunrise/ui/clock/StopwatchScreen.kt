@@ -54,6 +54,7 @@ import de.sununtouch.smartsunrise.domain.AppSettings
 import de.sununtouch.smartsunrise.domain.Stopwatch
 import de.sununtouch.smartsunrise.domain.StopwatchEffect
 import de.sununtouch.smartsunrise.domain.StopwatchEffectRule
+import de.sununtouch.smartsunrise.ui.common.TopBarTitle
 import de.sununtouch.smartsunrise.ui.common.UndoSnackbarHost
 import de.sununtouch.smartsunrise.ui.common.offerUndo
 import de.sununtouch.smartsunrise.ui.theme.AppTheme
@@ -142,7 +143,7 @@ fun StopwatchScreen(repository: SettingsRepository, onOpenSettings: () -> Unit) 
     Scaffold(
         topBar = {
             TopAppBar(
-                title = { Text(stringResource(R.string.nav_stopwatch)) },
+                title = { TopBarTitle(stringResource(R.string.nav_stopwatch)) },
                 actions = {
                     IconButton(onClick = onOpenSettings) {
                         Icon(painterResource(R.drawable.ic_settings), stringResource(R.string.settings_title))

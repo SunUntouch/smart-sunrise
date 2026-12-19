@@ -74,6 +74,7 @@ import de.sununtouch.smartsunrise.domain.ClockWidgetTimeSize
 import de.sununtouch.smartsunrise.domain.WorldClock
 import de.sununtouch.smartsunrise.ui.common.LabeledSlider
 import de.sununtouch.smartsunrise.ui.common.LabeledSwitch
+import de.sununtouch.smartsunrise.ui.common.TopBarTitle
 import de.sununtouch.smartsunrise.ui.editor.ChoiceRow
 import de.sununtouch.smartsunrise.ui.editor.ColorPickerDialog
 import de.sununtouch.smartsunrise.ui.editor.ColorSwatch
@@ -107,7 +108,7 @@ fun ClockWidgetSettingsScreen(repository: SettingsRepository, onClose: () -> Uni
     Scaffold(
         topBar = {
             TopAppBar(
-                title = { Text(stringResource(R.string.clock_widget_settings_title)) },
+                title = { TopBarTitle(stringResource(R.string.clock_widget_settings_title)) },
                 navigationIcon = {
                     IconButton(onClick = onClose) {
                         Icon(painterResource(R.drawable.ic_back), stringResource(R.string.action_back))

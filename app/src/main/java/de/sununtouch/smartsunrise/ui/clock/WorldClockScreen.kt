@@ -95,6 +95,7 @@ import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.unit.em
+import de.sununtouch.smartsunrise.ui.common.TopBarTitle
 import de.sununtouch.smartsunrise.ui.common.formatTime
 import androidx.compose.ui.text.drawText
 import androidx.compose.ui.text.rememberTextMeasurer
@@ -215,7 +216,7 @@ fun WorldClockScreen(repository: SettingsRepository, onOpenSettings: () -> Unit)
         containerColor = Color.Transparent,
         topBar = {
             TopAppBar(
-                title = { Text(stringResource(R.string.nav_world_clock)) },
+                title = { TopBarTitle(stringResource(R.string.nav_world_clock)) },
                 actions = {
                     LayoutMenu(settings.worldClockLayout) { layout ->
                         scope.launch { repository.setWorldClockLayout(layout) }

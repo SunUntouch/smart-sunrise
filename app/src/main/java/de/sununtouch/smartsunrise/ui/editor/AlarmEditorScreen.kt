@@ -113,6 +113,7 @@ import de.sununtouch.smartsunrise.domain.SunSizeMode
 import de.sununtouch.smartsunrise.domain.SunStyle
 import de.sununtouch.smartsunrise.domain.SunriseEffect
 import de.sununtouch.smartsunrise.domain.SunriseVariation
+import de.sununtouch.smartsunrise.domain.TimeEntry
 import de.sununtouch.smartsunrise.domain.TutorialTarget
 import de.sununtouch.smartsunrise.domain.TypeGrowth
 import de.sununtouch.smartsunrise.ui.common.LabeledSlider
@@ -169,6 +170,12 @@ private const val DAY_LABEL_SP = 14f
 
 /** Above this font scale, "Save" becomes a check mark, so that the title keeps some room (V4). */
 private const val SAVE_ICON_FONT_SCALE = 1.3f
+
+/**
+ * The width of the dial of Material 3, which the typing mode of the time dialog keeps as well: the dialog is as wide as
+ * its content, and the narrower typing fields cut off "OK" at 200 % (#93).
+ */
+private val TIME_DIALOG_CONTENT_MIN_WIDTH = 256.dp
 
 /** Edits a copy of an alarm, which only becomes real when it is saved. Each card holds one topic. */
 @Composable
@@ -944,7 +951,8 @@ private fun RingBehaviorControls(ringing: RingBehavior, onChange: (RingBehavior)
 
 /**
  * Chooses the time on the dial or, after the switch at the bottom left, by typing it. The dialog of Material 3 is wider
- * than a plain one, which keeps the dial whole in landscape.
+ * than a plain one, which keeps the dial whole in landscape. From 150 % font on it starts with typing, as the numbers of
+ * the 24-hour dial overlap there (#93).
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -954,7 +962,8 @@ private fun AlarmTimeDialog(initial: LocalTime, onConfirm: (LocalTime) -> Unit, 
         initialMinute = initial.minute,
         is24Hour = android.text.format.DateFormat.is24HourFormat(LocalContext.current),
     )
-    var typesTime by rememberSaveable { mutableStateOf(false) }
+    val startsTyped = TimeEntry.startsTyped(LocalDensity.current.fontScale)
+    var typesTime by rememberSaveable { mutableStateOf(startsTyped) }
     val displayMode = if (typesTime) TimePickerDisplayMode.Input else TimePickerDisplayMode.Picker
     TimePickerDialog(
         onDismissRequest = onDismiss,
@@ -974,7 +983,13 @@ private fun AlarmTimeDialog(initial: LocalTime, onConfirm: (LocalTime) -> Unit, 
             }
         },
     ) {
-        if (typesTime) TimeInput(state = state) else TimePicker(state = state)
+        if (typesTime) {
+            Box(Modifier.widthIn(min = TIME_DIALOG_CONTENT_MIN_WIDTH), contentAlignment = Alignment.Center) {
+                TimeInput(state = state)
+            }
+        } else {
+            TimePicker(state = state)
+        }
     }
 }
 

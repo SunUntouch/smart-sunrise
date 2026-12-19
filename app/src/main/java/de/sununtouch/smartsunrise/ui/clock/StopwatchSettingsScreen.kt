@@ -59,6 +59,7 @@ import de.sununtouch.smartsunrise.domain.Stopwatch
 import de.sununtouch.smartsunrise.domain.StopwatchEffect
 import de.sununtouch.smartsunrise.domain.StopwatchEffectRule
 import de.sununtouch.smartsunrise.ui.common.LabeledSwitch
+import de.sununtouch.smartsunrise.ui.common.TopBarTitle
 import de.sununtouch.smartsunrise.ui.editor.ColorPickerDialog
 import kotlinx.coroutines.launch
 
@@ -88,7 +89,7 @@ fun StopwatchSettingsScreen(repository: SettingsRepository, onClose: () -> Unit)
     Scaffold(
         topBar = {
             TopAppBar(
-                title = { Text(stringResource(R.string.stopwatch_settings_title)) },
+                title = { TopBarTitle(stringResource(R.string.stopwatch_settings_title)) },
                 navigationIcon = {
                     IconButton(onClick = onClose) {
                         Icon(painterResource(R.drawable.ic_back), stringResource(R.string.action_back))
