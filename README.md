@@ -78,7 +78,7 @@ How to report bugs, propose changes and what a pull request needs is in [CONTRIB
 
 Smart Sunrise began as a personal project after university. I wanted to close some gaps in my programming skills, and to do so on something I would actually use. The result was the first version of the app, which woke me until it had become outdated.
 
-Later the same idea proved to be a good testing ground for a new question: how does software development together with an AI really work? This version is the answer so far. I conceived and designed it, and the code was written together with Claude, an AI assistant. In my experience it works best as a back and forth, not by letting the AI simply generate everything. The app is tested on real devices and wakes me every morning.
+Later the same idea proved to be a good testing ground for a new question: how does software development together with an AI really work? This version is the answer so far. I conceived and designed it, and the code was written together with Claude, an AI assistant. The app is tested on real devices and wakes me every morning.
 
 ## Support
 
