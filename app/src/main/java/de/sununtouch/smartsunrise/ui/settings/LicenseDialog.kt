@@ -25,6 +25,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import de.sununtouch.smartsunrise.R
+import de.sununtouch.smartsunrise.ui.common.TopBarTitle
 import de.sununtouch.smartsunrise.ui.theme.AppTheme
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -69,7 +70,7 @@ internal fun LicenseDialog(license: BundledLicense, onDismiss: () -> Unit) {
         Scaffold(
             topBar = {
                 TopAppBar(
-                    title = { Text(license.title, style = AppTheme.type.titleLarge) },
+                    title = { TopBarTitle(license.title, style = AppTheme.type.titleLarge) },
                     navigationIcon = {
                         IconButton(onClick = onDismiss) {
                             Icon(painterResource(R.drawable.ic_close), stringResource(R.string.action_close))

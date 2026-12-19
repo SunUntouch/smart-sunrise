@@ -98,6 +98,7 @@ import de.sununtouch.smartsunrise.domain.GameSort
 import de.sununtouch.smartsunrise.domain.GameSortKey
 import de.sununtouch.smartsunrise.domain.MiniGame
 import de.sununtouch.smartsunrise.domain.TypeGrowth
+import de.sununtouch.smartsunrise.ui.common.TopBarTitle
 import de.sununtouch.smartsunrise.ui.theme.AppTheme
 import kotlinx.coroutines.launch
 import java.text.Collator
@@ -240,7 +241,7 @@ internal fun GamesScreen(
     Scaffold(
         topBar = {
             TopAppBar(
-                title = { Text(stringResource(R.string.games_title)) },
+                title = { TopBarTitle(stringResource(R.string.games_title)) },
                 navigationIcon = {
                     IconButton(onClick = onClose) {
                         Icon(painterResource(R.drawable.ic_back), stringResource(R.string.action_back))
@@ -567,12 +568,7 @@ internal fun GameFrame(
             TopAppBar(
                 title = {
                     Column {
-                        Text(
-                            gameTitle(game),
-                            style = AppTheme.type.titleLarge.copy(lineBreak = LineBreak.Heading),
-                            maxLines = 2,
-                            overflow = TextOverflow.Ellipsis,
-                        )
+                        TopBarTitle(gameTitle(game), style = AppTheme.type.titleLarge)
                         // G3: no "no result yet" here, the start card says it once.
                         record?.best?.let { best ->
                             Text(

@@ -85,6 +85,7 @@ import de.sununtouch.smartsunrise.data.SettingsRepository
 import de.sununtouch.smartsunrise.data.savingSettings
 import de.sununtouch.smartsunrise.domain.AppSettings
 import de.sununtouch.smartsunrise.domain.CountdownTimer
+import de.sununtouch.smartsunrise.ui.common.TopBarTitle
 import de.sununtouch.smartsunrise.ui.theme.AppTheme
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
@@ -171,7 +172,7 @@ fun TimerScreen(repository: SettingsRepository, onOpenSettings: () -> Unit) {
         topBar = {
             if (timer == null || !isLowLandscape) {
                 TopAppBar(
-                    title = { Text(stringResource(R.string.nav_timer)) },
+                    title = { TopBarTitle(stringResource(R.string.nav_timer)) },
                     actions = {
                         IconButton(onClick = onOpenSettings) {
                             Icon(painterResource(R.drawable.ic_settings), stringResource(R.string.timer_settings_title))

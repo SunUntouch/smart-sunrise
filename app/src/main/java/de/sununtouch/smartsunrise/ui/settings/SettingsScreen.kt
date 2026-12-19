@@ -27,7 +27,6 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
-import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -53,6 +52,7 @@ import de.sununtouch.smartsunrise.data.SettingsRepository
 import de.sununtouch.smartsunrise.domain.AppSettings
 import de.sununtouch.smartsunrise.domain.SettingsPage
 import de.sununtouch.smartsunrise.domain.TutorialTarget
+import de.sununtouch.smartsunrise.ui.common.TopBarTitle
 import de.sununtouch.smartsunrise.ui.common.isNavigationRail
 import de.sununtouch.smartsunrise.ui.theme.AppDimens
 import de.sununtouch.smartsunrise.ui.theme.AppTheme
@@ -189,7 +189,7 @@ private fun SettingsScaffold(title: String, onBack: () -> Unit, content: @Compos
     Scaffold(
         topBar = {
             TopAppBar(
-                title = { Text(title) },
+                title = { TopBarTitle(title) },
                 navigationIcon = { BackButton(onBack) },
             )
         },
@@ -241,7 +241,7 @@ private fun TwoPaneSettings(
         ) {
             Column(modifier = Modifier.width(twoPaneListWidth()).fillMaxHeight()) {
                 TopAppBar(
-                    title = { Text(stringResource(R.string.settings_title)) },
+                    title = { TopBarTitle(stringResource(R.string.settings_title)) },
                     navigationIcon = { BackButton(onClose) },
                     windowInsets = WindowInsets(0),
                 )
@@ -256,7 +256,7 @@ private fun TwoPaneSettings(
                     .padding(top = PANE_MARGIN, end = PANE_MARGIN, bottom = PANE_MARGIN),
             ) {
                 Column {
-                    TopAppBar(title = { Text(stringResource(shown.titleRes)) }, windowInsets = WindowInsets(0))
+                    TopAppBar(title = { TopBarTitle(stringResource(shown.titleRes)) }, windowInsets = WindowInsets(0))
                     SettingsPageContent(
                         page = shown,
                         settings = settings,

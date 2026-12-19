@@ -41,6 +41,7 @@ import de.sununtouch.smartsunrise.domain.AppSettings
 import de.sununtouch.smartsunrise.domain.CountdownTimer
 import de.sununtouch.smartsunrise.ui.common.LabeledSlider
 import de.sununtouch.smartsunrise.ui.common.LabeledSwitch
+import de.sununtouch.smartsunrise.ui.common.TopBarTitle
 import de.sununtouch.smartsunrise.ui.editor.SoundPicker
 import de.sununtouch.smartsunrise.ui.editor.SoundPreviewButton
 import de.sununtouch.smartsunrise.ui.editor.rememberSoundPreview
@@ -65,7 +66,7 @@ fun TimerSettingsScreen(repository: SettingsRepository, onClose: () -> Unit) {
     Scaffold(
         topBar = {
             TopAppBar(
-                title = { Text(stringResource(R.string.timer_settings_title)) },
+                title = { TopBarTitle(stringResource(R.string.timer_settings_title)) },
                 navigationIcon = {
                     IconButton(onClick = onClose) {
                         Icon(painterResource(R.drawable.ic_back), stringResource(R.string.action_back))
