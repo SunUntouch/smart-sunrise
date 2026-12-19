@@ -21,6 +21,19 @@ version scheme existed.
 - Debug builds install next to the release app under their own name, "Smart Sunrise Debug", with an orange badge on
   the icon, and answer no requests of other apps by default
 
+### Changed
+
+- The alarm screen needs far less work during the sunrise: a colour step of the light is only drawn, the screen is no
+  longer built anew on every step, and colour steps too small to see are taken at once. With the gradient effect the
+  app used about a fifth of the CPU time of 1.0.0 in an emulator measurement
+
+### Fixed
+
+- At a font size of 150 % and more the time dialog starts with typing fields, where the numbers of the clock face no
+  longer overlap; the switch to the clock face stays
+- Long titles at the top of a page break at their hyphen instead of in the middle of a word, for example
+  "Stoppuhr- / Einstellungen" at a large font size
+
 ## [1.0.0] - 2026-12-19
 
 First release.
