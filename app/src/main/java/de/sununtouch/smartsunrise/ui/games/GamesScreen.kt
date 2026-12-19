@@ -99,6 +99,7 @@ import de.sununtouch.smartsunrise.domain.GameSortKey
 import de.sununtouch.smartsunrise.domain.MiniGame
 import de.sununtouch.smartsunrise.domain.TypeGrowth
 import de.sununtouch.smartsunrise.ui.common.TopBarTitle
+import de.sununtouch.smartsunrise.ui.common.breakableAtHyphens
 import de.sununtouch.smartsunrise.ui.theme.AppTheme
 import kotlinx.coroutines.launch
 import java.text.Collator
@@ -376,12 +377,11 @@ private fun GameTile(game: MiniGame, record: GameRecord?, onClick: () -> Unit) {
 
 /**
  * The name of [game], with a break allowed after each hyphen: Android lays out a word with a hyphen such as
- * "Sonnenaufgang-Hüpfer" as one word, and would break it anywhere at a large font (#45).
+ * "Sonnenaufgang-Hüpfer" as one word, and would break it anywhere at a large font (#45). The top bar takes the plain
+ * name, as [TopBarTitle] adds the break itself.
  */
 @Composable
-internal fun gameTitle(game: MiniGame): String = stringResource(game.titleRes()).replace("-", "-$ZERO_WIDTH_SPACE")
-
-private const val ZERO_WIDTH_SPACE = "\u200B"
+internal fun gameTitle(game: MiniGame): String = breakableAtHyphens(stringResource(game.titleRes()))
 
 /** A pill with a label and a switch (draft `.chipA`); the whole pill switches and is read as one switch. */
 @Composable
@@ -568,7 +568,7 @@ internal fun GameFrame(
             TopAppBar(
                 title = {
                     Column {
-                        TopBarTitle(gameTitle(game), style = AppTheme.type.titleLarge)
+                        TopBarTitle(stringResource(game.titleRes()), style = AppTheme.type.titleLarge)
                         // G3: no "no result yet" here, the start card says it once.
                         record?.best?.let { best ->
                             Text(
