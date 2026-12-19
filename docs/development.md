@@ -38,15 +38,23 @@ The templates of alarms live in `TemplateDatabase`, a file of their own with the
 
 ## Testing on a device
 
+The debug build has the application ID `de.sununtouch.smartsunrise.debug` and the name "Smart Sunrise Debug", with an
+orange corner on its icon, so it installs next to the release app (`de.sununtouch.smartsunrise`) and never replaces the
+real alarms. Its classes keep the package `de.sununtouch.smartsunrise`: write component names in full, as the short form
+`-n de.sununtouch.smartsunrise.debug/.X` would look for the class `de.sununtouch.smartsunrise.debug.X`. Out of the box
+the debug app answers no requests of other apps (setting alarms or timers, showing them, stopping them), so that Android
+does not offer two alarm clocks; turn them on in its settings to test them. Its own test alarms ring as usual. A debug
+build talks only to the debug bridge of the remote control (`de.sununtouch.smartsunrise.bridge.debug`).
+
 Debug builds contain `TestAlarmReceiver`, which plans a real run within seconds. All times are seconds from now,
 and its source lists the other extras. `TestTimerReceiver` does the same for a timer. With a volume of 0, both can be
 tested without anyone hearing them:
 
 ```
-adb shell am broadcast -n de.sununtouch.smartsunrise/.debug.TestAlarmReceiver \
+adb shell am broadcast -n de.sununtouch.smartsunrise.debug/de.sununtouch.smartsunrise.debug.TestAlarmReceiver \
     --ei wakeIn 120 --ei screenIn 2 --ei volume 5 --es effect MANDELBROT --es quality HIGH --ez rotation true
-adb shell am broadcast -n de.sununtouch.smartsunrise/.debug.TestTimerReceiver --ei timerIn 20 --ei volume 0
-adb shell am broadcast -n de.sununtouch.smartsunrise/.debug.TestTimerReceiver --ez stop true --ei volume 70
+adb shell am broadcast -n de.sununtouch.smartsunrise.debug/de.sununtouch.smartsunrise.debug.TestTimerReceiver --ei timerIn 20 --ei volume 0
+adb shell am broadcast -n de.sununtouch.smartsunrise.debug/de.sununtouch.smartsunrise.debug.TestTimerReceiver --ez stop true --ei volume 70
 ```
 
 ## Bundled map data

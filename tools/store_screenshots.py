@@ -22,7 +22,10 @@ from PIL import Image
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 SDK = os.environ.get("ANDROID_HOME") or os.environ.get("ANDROID_SDK_ROOT") or "G:/Android/Sdk"
 ADB = f"{SDK}/platform-tools/adb"
-PACKAGE = "de.sununtouch.smartsunrise"
+# The package of the classes. The debug build these scripts work with adds ".debug" to it for its application ID, so
+# component names must be written out in full: the short form "pkg/.X" would look for the class in "pkg.X".
+NAMESPACE = "de.sununtouch.smartsunrise"
+PACKAGE = f"{NAMESPACE}.debug"
 DATA = f"/data/user_de/0/{PACKAGE}"
 MON, TUE, WED, THU, FRI, SAT, SUN = (1 << day for day in range(7))
 WORKDAYS = MON | TUE | WED | THU | FRI
@@ -187,7 +190,7 @@ def prepare(device, locale, alarms_on=True, timers_on=False, dark=True, settings
 
 
 def open_route(device, route):
-    device.shell(f"am start -S -W -n {PACKAGE}/.MainActivity --es open_route '{route}'")
+    device.shell(f"am start -S -W -n {PACKAGE}/{NAMESPACE}.MainActivity --es open_route '{route}'")
     time.sleep(2.5)
 
 
@@ -201,7 +204,7 @@ def shot_alarm(device, locale):
     time.sleep(1)
     wake_in = 7 * 3600 - int(device.shell("date +%s")) % 86400 - 2 * 3600  # 07:00 in Berlin summer time
     start, end = SUNRISE_COLORS
-    device.shell(f"am broadcast -n {PACKAGE}/.debug.TestAlarmReceiver --ei wakeIn {wake_in} --ei screenIn {wake_in - 1800} "
+    device.shell(f"am broadcast -n {PACKAGE}/{NAMESPACE}.debug.TestAlarmReceiver --ei wakeIn {wake_in} --ei screenIn {wake_in - 1800} "
                  f"--ei volume 0 --ei ring 1 --es effect RISING_SUN --ei startColor {start} --ei endColor {end} --es name '{GREETING[locale]}'")
     time.sleep(8)
 

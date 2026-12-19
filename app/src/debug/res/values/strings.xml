@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Debug builds only: a name of their own, as they install next to the release app, see docs/development.md. -->
+    <string name="app_name" translatable="false">Smart Sunrise Debug</string>
+</resources>
