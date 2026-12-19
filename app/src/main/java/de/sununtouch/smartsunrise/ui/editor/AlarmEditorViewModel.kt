@@ -42,6 +42,14 @@ class AlarmEditorViewModel(
     /** Null while loading. */
     val draft: StateFlow<Alarm?> = mutableDraft.asStateFlow()
 
+    private val mutableIsMissing = MutableStateFlow(false)
+
+    /**
+     * Whether the alarm to edit or copy does not exist, as when a link to the editor names an alarm deleted in the
+     * meantime. The draft then stays null and saving does nothing, so the screen leaves (smart-sunrise#95).
+     */
+    val isMissing: StateFlow<Boolean> = mutableIsMissing.asStateFlow()
+
     /** Whether saving creates an alarm, which is also the case for a copy. */
     val isNew: Boolean = alarmId == NEW_ALARM || isCopy
 
@@ -80,6 +88,7 @@ class AlarmEditorViewModel(
             }
             original = loaded
             mutableDraft.value = loaded
+            mutableIsMissing.value = loaded == null
         }
     }
 

@@ -6,7 +6,9 @@ import de.sununtouch.smartsunrise.data.AlarmRepository
 import de.sununtouch.smartsunrise.data.AppLog
 import de.sununtouch.smartsunrise.data.SettingsRepository
 import de.sununtouch.smartsunrise.data.TemplateRepository
+import de.sununtouch.smartsunrise.domain.Alarm
 import kotlinx.coroutines.flow.first
+import java.time.Duration
 import java.time.Instant
 
 /** How a backup is taken over, as the user chose it after seeing the [BackupPreview]. */
@@ -74,7 +76,7 @@ class BackupManager(
      */
     suspend fun import(file: BackupFile, mode: ImportMode): ImportResult {
         val backup = file.forPackage(appPackage)
-        if (isRunActive() || alarmRepository.alarms.first().any { it.snoozedUntil != null }) {
+        if (isRunActive() || alarmRepository.alarms.first().any { isSnoozing(it) }) {
             AppLog.i(TAG, "Import refused, an alarm is running or snoozing")
             return ImportResult.RunActive
         }
@@ -95,7 +97,16 @@ class BackupManager(
         return ImportResult.Done(alarms = backup.alarms.size, templates = backup.templates.size)
     }
 
+    /**
+     * Whether its snooze is still ahead, or ended so recently that the run may not have started yet: a system alarm
+     * fires a few seconds late, and in that gap no run is active. A snooze long past, which only data changed by hand
+     * can leave, no longer blocks the import (smart-sunrise#95).
+     */
+    private fun isSnoozing(alarm: Alarm): Boolean =
+        alarm.snoozedUntil?.isAfter(now().minus(SNOOZE_GRACE)) == true
+
     private companion object {
         const val TAG = "Backup"
+        val SNOOZE_GRACE: Duration = Duration.ofMinutes(2)
     }
 }

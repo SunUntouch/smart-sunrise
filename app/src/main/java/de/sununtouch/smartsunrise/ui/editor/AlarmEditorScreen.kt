@@ -1,6 +1,7 @@
 package de.sununtouch.smartsunrise.ui.editor
 
 import android.view.WindowManager
+import android.widget.Toast
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.LocalActivity
 import androidx.compose.foundation.BorderStroke
@@ -62,6 +63,7 @@ import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.material3.rememberTimePickerState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -185,6 +187,15 @@ fun AlarmEditorScreen(
     onClose: () -> Unit,
 ) {
     val draft by viewModel.draft.collectAsStateWithLifecycle()
+    val isMissing by viewModel.isMissing.collectAsStateWithLifecycle()
+    val context = LocalContext.current
+    // An empty editor of an alarm that does not exist could do nothing, so it goes back to the list with a word why.
+    LaunchedEffect(isMissing) {
+        if (isMissing) {
+            Toast.makeText(context, R.string.editor_alarm_missing, Toast.LENGTH_SHORT).show()
+            onClose()
+        }
+    }
     val settings by settingsRepository.settings.collectAsStateWithLifecycle(initialValue = AppSettings())
     var showDiscardDialog by rememberSaveable { mutableStateOf(false) }
     var showDeleteDialog by rememberSaveable { mutableStateOf(false) }

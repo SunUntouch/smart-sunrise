@@ -80,6 +80,7 @@
     <string name="action_expand">Abschnitt öffnen</string>
     <string name="action_collapse">Abschnitt schließen</string>
 
+    <string name="editor_alarm_missing">Diesen Wecker gibt es nicht mehr</string>
     <string name="editor_section_sunrise">Sonnenaufgang</string>
     <string name="editor_section_signals">Signale</string>
     <string name="editor_section_ringing">Klingeln</string>

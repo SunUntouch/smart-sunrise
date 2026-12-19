@@ -179,6 +179,22 @@ class AlarmEditorViewModelTest {
     }
 
     @Test
+    fun `an alarm that does not exist is reported missing, and saving stores nothing`() {
+        listOf(false, true).forEach { isCopy ->
+            val viewModel = editor(alarmId = 4711, repository, controller, isCopy = isCopy)
+            onMain { viewModel.isMissing.first { it } }
+
+            viewModel.save(enabled = true) { error("an editor without an alarm must not leave by saving") }
+            assertEquals(emptyList<Alarm>(), onMain { repository.alarms.first() })
+        }
+        // An alarm that exists is not missing.
+        val id = onMain { controller.create(Alarm(time = LocalTime.of(7, 0), enabled = true)) }
+        val found = editor(id, repository, controller)
+        found.awaitDraft()
+        assertFalse(found.isMissing.value)
+    }
+
+    @Test
     fun `existing alarm is loaded, updated and replanned`() {
         val id = onMain { controller.create(Alarm(time = LocalTime.of(7, 0), enabled = true)) }
         val viewModel = editor(id, repository, controller)

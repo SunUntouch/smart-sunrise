@@ -82,6 +82,7 @@
     <string name="action_expand">Open section</string>
     <string name="action_collapse">Close section</string>
 
+    <string name="editor_alarm_missing">This alarm no longer exists</string>
     <string name="editor_section_sunrise">Sunrise</string>
     <string name="editor_section_signals">Signals</string>
     <string name="editor_section_ringing">Ringing</string>

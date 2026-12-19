@@ -316,6 +316,19 @@ class BackupManagerTest {
     }
 
     @Test
+    fun `a snooze long past does not block the import, one that just ended still does`() = runTest {
+        val file = device().read(usedDevice().backup.export())
+        // The backup of a device thinks it is 03:30 UTC.
+        suspend fun deviceSnoozedUntil(time: String) = device().apply {
+            val id = controller.create(Alarm(name = "Mine", time = LocalTime.of(8, 0), enabled = true))
+            alarms.update(alarms.get(id)!!.copy(snoozedUntil = Instant.parse(time)))
+        }
+
+        assertTrue(deviceSnoozedUntil("2026-06-01T03:00:00Z").backup.import(file, ImportMode.ADD) is ImportResult.Done)
+        assertEquals(ImportResult.RunActive, deviceSnoozedUntil("2026-06-01T03:29:00Z").backup.import(file, ImportMode.ADD))
+    }
+
+    @Test
     fun `a file that cannot be read changes nothing`() = runTest {
         val target = usedDevice()
         val before = target.state()
