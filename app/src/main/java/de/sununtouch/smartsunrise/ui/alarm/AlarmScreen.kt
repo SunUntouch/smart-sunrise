@@ -215,7 +215,8 @@ internal fun AlarmScreen(
                 val colors = when {
                     sunLight != null -> {
                         val scene = remember(sunLight) { SunScene(sunLight) }
-                        remember(scene, widthPx, heightPx, isLandscape) {
+                        // Keyed on the progress state too: a new timeline brings a new one, and the old one stays still.
+                        remember(scene, progress, widthPx, heightPx, isLandscape) {
                             derivedStateOf {
                                 val texts = textBounds ?: fallbackBounds(isLandscape, isText = true, widthPx, heightPx)
                                 val buttons = buttonBounds ?: fallbackBounds(isLandscape, isText = false, widthPx, heightPx)
@@ -229,7 +230,7 @@ internal fun AlarmScreen(
                             }
                         }
                     }
-                    waveLight != null -> remember(waveLight) {
+                    waveLight != null -> remember(waveLight, progress) {
                         val palette = WavePalette(waveLight)
                         derivedStateOf { palette.typicalColorAt(progress.floatValue).let { AlarmScreenColors.of(it, it) } }
                     }
