@@ -299,7 +299,7 @@
 
     <string name="readiness_fix">Fix</string>
     <string name="readiness_done">Done</string>
-    <string name="readiness_vendor">On Xiaomi devices, also allow Autostart and “Show on lock screen” in the app settings, and set Battery saver to “No restrictions”.</string>
+    <string name="readiness_vendor">On Xiaomi devices, also allow Autostart and “Show on lock screen” in the app settings, and set Battery saver to “No restrictions”. The app cannot read these switches: tap “Done” once they are set.</string>
     <string name="alarm_save_question">Should the alarm be on or off after saving?</string>
     <string name="alarm_save_on">On</string>
     <string name="alarm_save_off">Off</string>

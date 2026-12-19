@@ -297,7 +297,7 @@
 
     <string name="readiness_fix">Beheben</string>
     <string name="readiness_done">Erledigt</string>
-    <string name="readiness_vendor">Erlaube auf Xiaomi-Geräten in den App-Einstellungen auch „Autostart“ und „Auf dem Sperrbildschirm anzeigen“, und stelle den Energiesparmodus auf „Keine Einschränkungen“.</string>
+    <string name="readiness_vendor">Erlaube auf Xiaomi-Geräten in den App-Einstellungen auch „Autostart“ und „Auf dem Sperrbildschirm anzeigen“, und stelle den Energiesparmodus auf „Keine Einschränkungen“. Die App kann diese Schalter nicht auslesen: Tippe danach auf „Erledigt“.</string>
     <string name="alarm_save_question">Soll der Wecker nach dem Speichern ein- oder ausgeschaltet sein?</string>
     <string name="alarm_save_on">Eingeschaltet</string>
     <string name="alarm_save_off">Ausgeschaltet</string>
