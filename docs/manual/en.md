@@ -35,6 +35,11 @@ Smart Sunrise needs Android 8.0 or newer. It is not in the Play Store and not on
 If you use the app Obtainium, you can add the address of the project there instead. Obtainium then installs new
 versions for you.
 
+### Install a new version
+
+Install a new version over the old one: download the APK of the new version from the Releases page and open it. Your
+alarms, templates and settings stay. Obtainium reports new versions by itself and installs them for you.
+
 ### The first start
 
 When you open the app for the first time, a short introduction with three pages appears.
@@ -74,6 +79,9 @@ Open **Settings**, then **Appearance**. Under **Alarm editor**, choose **Simple*
 
 If a permission is missing, the alarm list shows a card called **Setup**. Tap **Fix** next to a step, and the app
 takes you to the right place.
+
+On Xiaomi phones the card also shows **Check the Xiaomi settings**. The app cannot read these switches, so tap
+**Done** once you have set them. The step does not go away by itself.
 
 <picture>
   <source media="(prefers-color-scheme: light)" srcset="images/en/setup-card-light.png">
@@ -530,7 +538,8 @@ Most often the system stopped the app to save power. Check these points one by o
    alarms**, **Allow full-screen alarms** or **Battery optimization off**.
 3. Some phones limit apps in the background very strictly, for example Xiaomi with HyperOS. On Xiaomi phones, the
    app shows the extra step **Check the Xiaomi settings**. There, in the system settings of the app, allow "Autostart"
-   and "Show on lock screen", and set "Battery saver" to "No restrictions".
+   and "Show on lock screen", and set "Battery saver" to "No restrictions". Then tap **Done**, as the app cannot
+   read these switches.
 4. On other phones, open the system settings of Smart Sunrise and look for settings about battery, background or
    autostart. Allow the app to run without restrictions. The names differ from vendor to vendor.
 5. Is the time of the phone right? **Settings**, then **System and diagnostics**, then **Date and time of the phone**
@@ -564,6 +573,16 @@ Gemini seem to ask the clock app of the system directly, so they may not reach S
 
 No. Smart Sunrise has no internet permission, no ads and no trackers. Your data stays on the phone. Only the optional
 light setting **Sun by the location** asks for your approximate location, and only when you choose it.
+
+### How do I report a bug or a wish?
+
+Best as an issue on GitHub: open [this page](https://github.com/SunUntouch/smart-sunrise/issues/new/choose) and choose "Bug report" for a bug or "Feature request" for an
+idea. You need a free GitHub account for it.
+
+Without an account: tell the person you got the app from.
+
+Say which phone and which Android version you have, what you expected and what happened instead. If an alarm rang
+late or not at all, a log helps a lot (see the next section).
 
 ### How do I send a log?
 

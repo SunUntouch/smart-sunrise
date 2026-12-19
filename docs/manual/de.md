@@ -36,6 +36,12 @@ Smart Sunrise braucht Android 8.0 oder neuer. Die App ist noch nicht im Play Sto
 Wenn du die App Obtainium benutzt, kannst du dort stattdessen die Adresse des Projekts eintragen. Obtainium
 installiert dann neue Versionen für dich.
 
+### Eine neue Version installieren
+
+Eine neue Version installierst du über die alte: Lade die APK der neuen Version von der Seite „Releases“ herunter und
+öffne sie. Deine Wecker, Vorlagen und Einstellungen bleiben erhalten. Obtainium meldet neue Versionen von selbst und
+installiert sie für dich.
+
 ### Der erste Start
 
 Beim ersten Öffnen erscheint eine kurze Einführung mit drei Seiten.
@@ -77,6 +83,9 @@ zu öffnen, dann auf **System und Diagnose** und dann auf **Einführung erneut s
 
 Fehlt eine Freigabe, zeigt die Weckerliste eine Karte namens **Einrichtung**. Tippe bei einem Schritt auf **Beheben**,
 und die App bringt dich an die richtige Stelle.
+
+Auf Xiaomi-Handys zeigt die Karte zusätzlich **Xiaomi-Einstellungen prüfen**. Diese Schalter kann die App nicht
+auslesen. Tippe deshalb auf **Erledigt**, wenn du sie gesetzt hast. Von allein verschwindet der Schritt nicht.
 
 <picture>
   <source media="(prefers-color-scheme: light)" srcset="images/de/setup-card-light.png">
@@ -551,7 +560,7 @@ Meistens hat das System die App angehalten, um Strom zu sparen. Prüfe diese Pun
 3. Manche Handys schränken Apps im Hintergrund sehr stark ein, zum Beispiel Xiaomi mit HyperOS. Auf Xiaomi-Handys
    zeigt die App den zusätzlichen Schritt **Xiaomi-Einstellungen prüfen**. Erlaube dort in den Systemeinstellungen der
    App „Autostart“ und „Auf dem Sperrbildschirm anzeigen“, und stelle den Energiesparmodus auf „Keine
-   Einschränkungen“.
+   Einschränkungen“. Tippe danach auf **Erledigt**, denn die App kann diese Schalter nicht auslesen.
 4. Auf anderen Handys öffne die Systemeinstellungen von Smart Sunrise und such nach Einstellungen zu Akku, Hintergrund
    oder Autostart. Erlaube der App, ohne Einschränkungen zu laufen. Die Namen sind bei jedem Hersteller anders.
 5. Stimmt die Uhrzeit des Handys? **Einstellungen**, dann **System und Diagnose** und dann **Datum und Uhrzeit des
@@ -586,6 +595,17 @@ und Gemini fragen anscheinend direkt die Uhr-App des Systems, sodass sie Smart S
 Nein. Smart Sunrise hat keine Internet-Berechtigung, keine Werbung und keine Tracker. Deine Daten bleiben auf dem
 Handy. Nur die freiwillige Licht-Einstellung **Sonnenstand nach Standort** fragt nach deinem ungefähren Standort, und
 nur, wenn du sie wählst.
+
+### Wie melde ich einen Fehler oder einen Wunsch?
+
+Am besten als Issue auf GitHub: Öffne [diese Seite](https://github.com/SunUntouch/smart-sunrise/issues/new/choose) und wähle „Bug report“ für einen Fehler oder
+„Feature request“ für eine Idee. Die Formulare sind auf Englisch, du kannst aber auf Deutsch schreiben. Du brauchst
+dafür ein kostenloses GitHub-Konto.
+
+Ohne Konto: Sag der Person Bescheid, von der du die App hast.
+
+Schreib dazu, welches Handy und welche Android-Version du hast, was du erwartet hast und was stattdessen passiert ist.
+Hat ein Wecker nicht oder zu spät geklingelt, hilft ein Protokoll sehr (siehe nächster Abschnitt).
 
 ### Wie schicke ich ein Protokoll?
 
