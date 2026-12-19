@@ -65,6 +65,9 @@ class TimerRingService : Service() {
 
     /** When the time of the first ringing timer was up, which the notification counts from. */
     private var endedAt = System.currentTimeMillis()
+
+    /** The label of the timer that rang first, which names the ringing in all its notifications. */
+    private var label: String? = null
     private lateinit var textConfiguration: TextConfiguration
     private var ringJob: Job? = null
     private var wakeLock: PowerManager.WakeLock? = null
@@ -155,7 +158,7 @@ class TimerRingService : Service() {
             .setSmallIcon(R.drawable.ic_timer)
             .preferSmallIcon()
             .setColor(notificationAccent(this, themeColor))
-            .setContentTitle(getString(R.string.nav_timer))
+            .setContentTitle(timerTitle(this, label))
             .setContentText(getString(R.string.timer_finished))
             .setVisibility(NotificationCompat.VISIBILITY_PUBLIC)
             .setCategory(NotificationCompat.CATEGORY_ALARM)
@@ -213,7 +216,7 @@ class TimerRingService : Service() {
     private fun showGroupSummary() {
         val summary = NotificationCompat.Builder(this, CHANNEL_RINGING)
             .setSmallIcon(R.drawable.ic_timer)
-            .setContentTitle(getString(R.string.nav_timer))
+            .setContentTitle(timerTitle(this, label))
             .setContentText(getString(R.string.timer_finished))
             .setVisibility(NotificationCompat.VISIBILITY_PUBLIC)
             .setGroup(GROUP_RINGING)
@@ -232,7 +235,7 @@ class TimerRingService : Service() {
     /** Keeps the island of HyperOS while the timer rings, where the user chose it for the running timer. */
     private fun islandExtras(add: ClockButton, stop: ClockButton): Bundle = HyperOsFocus.ringingTimerExtras(
         context = this,
-        title = getString(R.string.nav_timer),
+        title = timerTitle(this, label),
         state = getString(R.string.timer_finished),
         endedAt = endedAt,
         now = System.currentTimeMillis(),
@@ -272,6 +275,7 @@ class TimerRingService : Service() {
                         themeColor = settings.themeColor
                         isLive = settings.timerLiveUpdate
                         endedAt = timer.endsAt ?: now
+                        label = timer.label
                         val store = container.alarmRunStore
                         showRinging(
                             popsUp = timerPopsUp(
@@ -282,7 +286,7 @@ class TimerRingService : Service() {
                         )
                         if (isGrouped) {
                             showGroupSummary()
-                            WearableAlert.showTimer(this@TimerRingService, actionIntent(ACTION_STOP), GROUP_RINGING)
+                            WearableAlert.showTimer(this@TimerRingService, actionIntent(ACTION_STOP), GROUP_RINGING, label)
                         }
                     }
                 }
@@ -317,7 +321,7 @@ class TimerRingService : Service() {
     private fun showMissed() {
         val notification = NotificationCompat.Builder(this, CHANNEL_RINGING)
             .setSmallIcon(R.drawable.ic_timer)
-            .setContentTitle(getString(R.string.nav_timer))
+            .setContentTitle(timerTitle(this, label))
             .setContentText(getString(R.string.timer_missed))
             .setVisibility(NotificationCompat.VISIBILITY_PUBLIC)
             .setSilent(true)

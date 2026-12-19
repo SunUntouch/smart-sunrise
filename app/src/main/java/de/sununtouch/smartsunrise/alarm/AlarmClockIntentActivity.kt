@@ -91,7 +91,10 @@ class AlarmClockIntentActivity : ComponentActivity() {
         }
     }
 
-    /** The app shows one timer for now, so a running one is never replaced by a request. */
+    /**
+     * The app shows one timer for now, so a running one is never replaced by a request. A message, such as "Pizza" from
+     * a voice assistant, becomes its label (smart-sunrise#94).
+     */
     private suspend fun setTimer(container: AppContainer, request: Intent) {
         val seconds = request.intExtraOrNull(AlarmClock.EXTRA_LENGTH)?.takeIf { it in 1..MAX_TIMER_SECONDS }
         val skipsUi = request.getBooleanExtra(AlarmClock.EXTRA_SKIP_UI, false)
@@ -108,7 +111,7 @@ class AlarmClockIntentActivity : ComponentActivity() {
             return
         }
         val millis = seconds * MILLIS_PER_SECOND
-        repository.setTimers(listOf(CountdownTimer.start(now, millis, now)))
+        repository.setTimers(listOf(CountdownTimer.start(now, millis, now, request.getStringExtra(AlarmClock.EXTRA_MESSAGE))))
         repository.setTimerRecents(CountdownTimer.withRecent(settings.timerRecents, millis))
         say(getString(R.string.external_timer_set, DateUtils.formatElapsedTime(seconds.toLong())))
         if (!skipsUi) open(ROUTE_TIMER)

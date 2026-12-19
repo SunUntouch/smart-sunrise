@@ -20,10 +20,10 @@ object WearableAlert {
         show(context, NotificationIds.WEARABLE_ALARM, name, context.getString(R.string.wearable_alert_alarm), R.drawable.ic_alarm, stop)
 
     /** @param group Bundles it with other notifications of the ringing timer on the phone. */
-    fun showTimer(context: Context, stop: PendingIntent, group: String? = null) = show(
+    fun showTimer(context: Context, stop: PendingIntent, group: String? = null, label: String? = null) = show(
         context,
         NotificationIds.WEARABLE_TIMER,
-        context.getString(R.string.nav_timer),
+        timerTitle(context, label),
         context.getString(R.string.wearable_alert_timer),
         R.drawable.ic_timer,
         stop,

@@ -172,7 +172,8 @@ fun TimerScreen(repository: SettingsRepository, onOpenSettings: () -> Unit) {
         topBar = {
             if (timer == null || !isLowLandscape) {
                 TopAppBar(
-                    title = { TopBarTitle(stringResource(R.string.nav_timer)) },
+                    // A label from another app, such as "Pizza", names the timer here as in its notification.
+                    title = { TopBarTitle(timer?.label ?: stringResource(R.string.nav_timer)) },
                     actions = {
                         IconButton(onClick = onOpenSettings) {
                             Icon(painterResource(R.drawable.ic_settings), stringResource(R.string.timer_settings_title))

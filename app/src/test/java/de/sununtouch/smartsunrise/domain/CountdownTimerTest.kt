@@ -120,4 +120,34 @@ class CountdownTimerTest {
 
         assertEquals(20_500L, running.fireAt(now = 20_000, isRinging = false))
     }
+
+    @Test
+    fun `a message from another app becomes the label, and no message leaves a plain timer`() {
+        assertEquals("Pizza", CountdownTimer.start(id = 1, durationMillis = 2, now = 3, label = "  Pizza\n").label)
+        assertNull(CountdownTimer.start(id = 1, durationMillis = 2, now = 3, label = null).label)
+        assertNull(CountdownTimer.start(id = 1, durationMillis = 2, now = 3, label = " \t ").label)
+        assertEquals(60, CountdownTimer.labelOf("x".repeat(200))?.length)
+        assertEquals("Tee ziehen", CountdownTimer.labelOf("Tee\n\n  ziehen"))
+    }
+
+    @Test
+    fun `a label survives as text with commas, colons, plus signs and umlauts`() {
+        val timers = listOf(
+            CountdownTimer.start(id = 1, durationMillis = 2, now = 3, label = "Pizza, Brot: 50% + Käse"),
+            CountdownTimer.start(id = 4, durationMillis = 5, now = 6),
+        )
+
+        assertEquals(timers, CountdownTimer.listFromText(CountdownTimer.listToText(timers)))
+        // Saved before labels existed, the timer is still read, without one.
+        assertEquals(listOf(CountdownTimer(7, 8, 9)), CountdownTimer.listFromText("7:8:9:0"))
+        // A broken label costs only the label.
+        assertEquals(listOf(CountdownTimer(7, 8, 9)), CountdownTimer.listFromText("7:8:9:0:%zz"))
+    }
+
+    @Test
+    fun `changes keep the label`() {
+        val timer = CountdownTimer.start(id = 1, durationMillis = 60_000, now = 0, label = "Pizza")
+
+        assertEquals("Pizza", timer.pausedAt(10_000).resumedAt(20_000).withAddedTimeAt(30_000, 60_000).label)
+    }
 }

@@ -1,5 +1,8 @@
 package de.sununtouch.smartsunrise.domain
 
+import java.net.URLDecoder
+import java.net.URLEncoder
+
 /**
  * A timer that only remembers moments, like [Stopwatch]. While it runs it knows when it ends, and while it is paused
  * it knows what is left. It is saved as soon as it changes, so it survives closing the app and restarting the phone.
@@ -9,12 +12,14 @@ package de.sununtouch.smartsunrise.domain
  * @property durationMillis The full length, including added time, which is what a progress display compares to.
  * @property endsAt The clock time it ends at, or null while it is paused.
  * @property pausedRemainingMillis What is left while it is paused.
+ * @property label What it is for, such as "Pizza" from a voice assistant (smart-sunrise#94), or null for a plain timer.
  */
 data class CountdownTimer(
     val id: Long,
     val durationMillis: Long,
     val endsAt: Long?,
     val pausedRemainingMillis: Long = 0,
+    val label: String? = null,
 ) {
     val isRunning: Boolean get() = endsAt != null
 
@@ -62,7 +67,11 @@ data class CountdownTimer(
         return if (isRunning) copy(endsAt = now + remaining) else copy(pausedRemainingMillis = remaining)
     }
 
-    private fun toText(): String = "$id:$durationMillis:${endsAt ?: ""}:$pausedRemainingMillis"
+    /** The label goes last and URL-encoded, so that a comma or a colon in it cannot break the list. */
+    private fun toText(): String {
+        val base = "$id:$durationMillis:${endsAt ?: ""}:$pausedRemainingMillis"
+        return if (label == null) base else "$base:${URLEncoder.encode(label, Charsets.UTF_8.name())}"
+    }
 
     companion object {
         const val MAX_MILLIS = 100 * 60 * 60 * 1_000L - 1_000L
@@ -74,24 +83,43 @@ data class CountdownTimer(
         private const val SECONDS_PER_MINUTE = 60L
         private const val MINUTES_PER_HOUR = 60L
         private const val TOO_LATE_MILLIS = 30 * MILLIS_PER_MINUTE
+        private const val MAX_LABEL_LENGTH = 60
 
-        fun start(id: Long, durationMillis: Long, now: Long) = CountdownTimer(id, durationMillis, now + durationMillis)
+        fun start(id: Long, durationMillis: Long, now: Long, label: String? = null) =
+            CountdownTimer(id, durationMillis, now + durationMillis, label = labelOf(label))
+
+        /**
+         * A label as another app sent it, on one line and cut to a length a notification title can show; null when
+         * nothing is left, so that the timer is called "Timer" as before.
+         */
+        fun labelOf(message: String?): String? =
+            message?.replace(Regex("\\s+"), " ")?.trim()?.take(MAX_LABEL_LENGTH)?.trim()?.ifEmpty { null }
 
         /** Puts a time just used in front of those used before, each only once. The screen shows as many as fit. */
         fun withRecent(recents: List<Long>, millis: Long): List<Long> = (listOf(millis) + (recents - millis)).take(MAX_RECENTS)
 
         fun listToText(timers: List<CountdownTimer>): String = timers.joinToString(",") { it.toText() }
 
-        /** Reads what [listToText] wrote, and skips any entry it cannot read. */
+        /**
+         * Reads what [listToText] wrote, and skips any entry it cannot read. Entries from before labels have four
+         * parts.
+         */
         fun listFromText(text: String?): List<CountdownTimer> = text.orEmpty().split(',').mapNotNull { entry ->
             val parts = entry.split(':')
-            if (parts.size != 4) return@mapNotNull null
+            if (parts.size !in 4..5) return@mapNotNull null
             CountdownTimer(
                 id = parts[0].toLongOrNull() ?: return@mapNotNull null,
                 durationMillis = parts[1].toLongOrNull() ?: return@mapNotNull null,
                 endsAt = parts[2].toLongOrNull(),
                 pausedRemainingMillis = parts[3].toLongOrNull() ?: return@mapNotNull null,
+                label = parts.getOrNull(4)?.let { decodeLabel(it) },
             )
+        }
+
+        private fun decodeLabel(encoded: String): String? = try {
+            labelOf(URLDecoder.decode(encoded, Charsets.UTF_8.name()))
+        } catch (_: IllegalArgumentException) {
+            null
         }
 
         /**

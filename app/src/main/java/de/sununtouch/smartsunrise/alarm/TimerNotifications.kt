@@ -170,7 +170,7 @@ internal object TimerSync {
             .setSmallIcon(R.drawable.ic_timer)
             .preferSmallIcon()
             .setColor(notificationAccent(context, themeColor))
-            .setContentTitle(context.getString(R.string.nav_timer))
+            .setContentTitle(timerTitle(context, timer.label))
             .setContentText(text)
             .setVisibility(NotificationCompat.VISIBILITY_PUBLIC)
             .setCategory(NotificationCompat.CATEGORY_STATUS)
@@ -193,7 +193,7 @@ internal object TimerSync {
                 val islandReset = button(context, timer, R.drawable.ic_close, R.string.timer_reset, ACTION_RESET)
                 val focus = HyperOsFocus.timerExtras(
                     context = context,
-                    title = context.getString(R.string.nav_timer),
+                    title = timerTitle(context, timer.label),
                     state = context.getString(if (timer.isRunning) R.string.nav_timer else R.string.timer_paused),
                     remainingMillis = remaining,
                     isRunning = timer.isRunning,
@@ -261,6 +261,9 @@ internal object TimerSync {
 }
 
 /** The short text of the add button, such as "+1 min", "+30 s" or "+1:30" (smart-sunrise#51 N4). */
+/** The label of a timer, such as "Pizza", or "Timer" for one without (smart-sunrise#94). */
+internal fun timerTitle(context: Context, label: String?): String = label ?: context.getString(R.string.nav_timer)
+
 internal fun addText(context: Context, addSeconds: Int): String {
     val amount = TimerAddAmount.of(addSeconds)
     return when (amount.kind) {
