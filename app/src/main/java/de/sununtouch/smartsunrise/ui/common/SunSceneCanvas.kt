@@ -30,10 +30,24 @@ fun SunSceneCanvas(
     flatness: Float,
     modifier: Modifier = Modifier,
 ) {
+    SunSceneCanvas(light, progress = { progress }, flatness = { flatness }, modifier)
+}
+
+/**
+ * Draws the rising sun, reading [progress] and [flatness] only while drawing: a new value then draws the sun again
+ * without composing anything, as long as both functions stay the same (smart-sunrise#15).
+ */
+@Composable
+fun SunSceneCanvas(
+    light: ScreenLight,
+    progress: () -> Float,
+    flatness: () -> Float,
+    modifier: Modifier = Modifier,
+) {
     val scene = remember(light) { SunScene(light) }
     val paint = remember { sceneryPaint() }
     Canvas(modifier = modifier) {
-        val frame = scene.frameAt(progress, size.width, size.height, flatness)
+        val frame = scene.frameAt(progress(), size.width, size.height, flatness())
         drawIntoCanvas { canvas -> drawSunFrame(canvas.nativeCanvas, size.width, size.height, frame, paint) }
     }
 }
