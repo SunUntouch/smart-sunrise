@@ -1,0 +1,33 @@
+Categories:
+  - Alarm Clock
+  - Clock
+  - Stopwatch
+  - Timer
+License: GPL-3.0-or-later
+AuthorName: SunUntouch
+SourceCode: https://github.com/SunUntouch/smart-sunrise
+IssueTracker: https://github.com/SunUntouch/smart-sunrise/issues
+Changelog: https://github.com/SunUntouch/smart-sunrise/blob/HEAD/CHANGELOG.md
+Liberapay: SunUntouch
+
+AutoName: Smart Sunrise
+
+RepoType: git
+Repo: https://github.com/SunUntouch/smart-sunrise.git
+Binaries: https://github.com/SunUntouch/smart-sunrise/releases/download/v%v/smart-sunrise-%v.apk
+
+Builds:
+  - versionName: 1.0.0
+    versionCode: 10000
+    commit: 9b36c02bb9e08d4d3b356d1d01c03ea94f70ddba
+    subdir: app
+    gradle:
+      - yes
+
+AllowedAPKSigningKeys: 5a4d14af26d4ddc0837f9262b4b2eefc9850562cde85657ff8735c002e57615e
+
+AutoUpdateMode: Version
+UpdateCheckMode: Tags
+UpdateCheckData: gradle.properties|appVersionCode=(\d+)|.|appVersionName=([\d.]+)
+CurrentVersion: 1.0.0
+CurrentVersionCode: 10000
