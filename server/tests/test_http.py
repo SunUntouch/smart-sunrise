@@ -4,6 +4,7 @@ import contextlib
 import io
 import json
 import logging
+import re
 import os
 import tempfile
 import threading
@@ -201,6 +202,57 @@ class PokeTest(ServerTestCase):
         unreachable = HaPoker("http://127.0.0.1:9", HA_TOKEN, "pixel", timeout_s=1)
         with self.assertLogs("sunrise_mcp", logging.WARNING):
             self.assertFalse(unreachable.poke())
+
+
+class KeepAliveTest(ServerTestCase):
+    """A body the server did not read must never be taken as the start of the next request on the same connection.
+
+    A reverse proxy (Caddy) reuses its connections to the service for requests of different clients. If a refused
+    request left its body unread, those bytes would be parsed as the start of the next request: a client without a
+    token could put its own text in front of the request of the bridge or of another client (request desync).
+    """
+
+    def _raw(self, payload):
+        import socket
+        with socket.create_connection(("127.0.0.1", self.server.server_address[1]), timeout=5) as sock:
+            sock.sendall(payload)
+            chunks = []
+            while True:
+                try:
+                    data = sock.recv(65536)
+                except socket.timeout:
+                    break
+                if not data:
+                    break
+                chunks.append(data)
+            return b"".join(chunks).decode("latin-1")
+
+    def _smuggle_after(self, first):
+        body = b"GET /bridge/next HTTP/1.1\r\nHost: x\r\nAuthorization: Bearer " + self.device_token.encode() + b"\r\n\r\n"
+        head = first + b"\r\nHost: x\r\nContent-Type: application/json\r\nContent-Length: " + str(len(body)).encode()
+        return self._raw(head + b"\r\n\r\n" + body)
+
+    def assert_body_not_parsed(self, answer):
+        statuses = re.findall(r"HTTP/1\.1 \d{3} [A-Za-z ]*?(?=\r\n)", answer)
+        self.assertEqual(len(statuses), 1, answer)
+        self.assertIn("Connection: close", answer)
+
+    def test_refused_without_token_closes_instead_of_parsing_the_body(self):
+        self.assert_body_not_parsed(self._smuggle_after(b"POST /mcp HTTP/1.1"))
+
+    def test_refused_bridge_post_closes(self):
+        self.assert_body_not_parsed(self._smuggle_after(b"POST /bridge/result HTTP/1.1"))
+
+    def test_unknown_path_closes(self):
+        self.assert_body_not_parsed(self._smuggle_after(b"POST /nope HTTP/1.1"))
+
+    def test_read_body_keeps_the_connection(self):
+        msg = json.dumps({"jsonrpc": "2.0", "id": 1, "method": "ping"}).encode()
+        req = (b"POST /mcp HTTP/1.1\r\nHost: x\r\nAuthorization: Bearer " + CLAUDE_TOKEN.encode()
+               + b"\r\nContent-Type: application/json\r\nContent-Length: " + str(len(msg)).encode() + b"\r\n\r\n" + msg)
+        answer = self._raw(req + b"GET /nope HTTP/1.1\r\nHost: x\r\nConnection: close\r\n\r\n")
+        statuses = re.findall(r"HTTP/1\.1 \d{3} [A-Za-z ]*?(?=\r\n)", answer)
+        self.assertEqual(statuses, ["HTTP/1.1 200 OK", "HTTP/1.1 404 Not Found"], answer)
 
 
 class TokenLogTest(ServerTestCase):
