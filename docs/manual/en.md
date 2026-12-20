@@ -19,7 +19,8 @@ Names you see in the app are written in bold, exactly as the app shows them in E
 8. [Widgets](#8-widgets)
 9. [Games](#9-games)
 10. [Back up and restore, also onto a new phone](#10-back-up-and-restore-also-onto-a-new-phone)
-11. [FAQ](#11-faq)
+11. [Remote control by an assistant](#11-remote-control-by-an-assistant)
+12. [FAQ](#12-faq)
 
 ## 1. Install and first start
 
@@ -530,7 +531,257 @@ Not in the backup:
 If Android's own backup is switched on in the system, it also includes your alarms, templates and settings. The
 backup file is the way you control yourself.
 
-## 11. FAQ
+## 11. Remote control by an assistant
+
+With the remote control, an assistant such as Claude can read and change your alarms from another device. Instead of
+Claude, any other program that speaks MCP (the Model Context Protocol) works too. You ask, for example, "Which alarms
+ring tomorrow?" or say "Skip my alarm tomorrow".
+
+The remote control is off from the start. You only need it if you run a server of your own, for example at home next to
+Home Assistant. Without the remote control, Smart Sunrise works just as usual.
+
+### What you need
+
+- **Smart Sunrise Bridge**: a small companion app on the same phone. Only the bridge has internet access; Smart Sunrise
+  itself still has none. You find it on the Releases page as the file `smart-sunrise-bridge-<version>.apk`. Take it from
+  the same source as Smart Sunrise, best from the same release. Both apps must be signed with the same key, otherwise
+  Smart Sunrise does not let the bridge in.
+- **A server of your own with sunrise-mcp**: a small program from this project that you run yourself. There is no
+  public service. The server needs an https address with a certificate that Android trusts. It should only be
+  reachable from your home network or through a VPN. How to set it up is described in
+  [server/README.md](../../server/README.md).
+- **Home Assistant with the companion app on the phone**: through it the server wakes the bridge when a command waits
+  (the "poke", see below). Without Home Assistant, the bridge only fetches commands when you tap **Fetch now** in it.
+- **On the go, a VPN** into your home network, for example the VPN of your router.
+- **An assistant with MCP**, which the person running the server gives the address and a key of its own.
+
+This is how the parts fit together:
+
+```
+assistant ──► sunrise-mcp (your server) ──poke──► Home Assistant ──► bridge (phone) ──► Smart Sunrise
+                    ▲                                                    │
+                    └──── fetch commands, report results (https) ────────┘
+```
+
+### How a command travels
+
+1. You ask the assistant, for example, to skip an alarm. The assistant hands the command to the server.
+2. The server keeps the command ready for 90 seconds and pokes the bridge through Home Assistant.
+3. The poke holds no command. It only wakes the bridge. The bridge then fetches the waiting commands from the server
+   by itself, over https.
+4. The bridge passes each command on to Smart Sunrise. Smart Sunrise checks it and decides whether it runs.
+5. The bridge reports the result and the new state of your alarms to the server. The assistant tells you what
+   happened.
+
+If the bridge does not fetch a command within the 90 seconds, it expires. Nothing changes on the phone then.
+
+Without a poke, the bridge never asks the server on its own. That saves battery, and no port on the phone is open to
+the outside. When an alarm changes, though, the bridge reports the new state to the server by itself, as long as
+**Read** is allowed. So the assistant also knows about changes you make in the app.
+
+### Switch on the remote control in Smart Sunrise
+
+1. Open **Settings**, then **Remote control**.
+2. Under **Allowed**, switch on only what the assistant should be able to do. Each group has a switch of its own:
+   - **Read**: the alarms, the next alarm and whether one is running right now.
+   - **Switch on and off, and skip**
+   - **Create, change, delete**
+   - **Control the running alarm (stop, snooze, light off)**
+
+   Switch on **Read** in any case. The bridge checks this switch, and without it the assistant learns nothing about the
+   state of your alarms.
+3. Choose the **Guard window**. It is set to 12 hours from the start. What it does is described further down. You can
+   choose 2 to 24 hours or **Off**. At **Off** the page shows a red warning, because then a command can switch off an
+   alarm that is about to ring without asking you.
+
+At the bottom of the page you see whether the bridge is installed (**Bridge installed**), when the **Last command**
+came, and with **View log** all commands of the recent past.
+
+### Set up the bridge
+
+1. Install the bridge the same way as the app itself (see chapter 1).
+2. Open **Smart Sunrise Bridge**. The screen shows the state at the top, below it the cards **Pairing**, **Ready to
+   use** and **Last commands**.
+3. Go through the card **Ready to use** from top to bottom. For each open point, a button takes you to the right
+   place:
+   - **Smart Sunrise installed**: the bridge only passes commands on to the app.
+   - **Remote control on in Smart Sunrise**: **Open** leads to the page **Remote control** of the app. Switch on
+     **Read** there.
+   - **Smart Sunrise lets the bridge in**: this point only shows when the app refuses the bridge. Then the two apps
+     come from different sources. Install both from the same release.
+   - **Access to the local network** (Android 17 and newer): tap **Allow**. Without this permission, the bridge cannot
+     reach a server in your home network.
+   - **Battery: no restrictions**: **Open** leads to the app info of the bridge. Set the battery use to "Unrestricted"
+     there.
+   - **Autostart allowed** (only on Xiaomi phones): **Open** leads to the autostart list. Switch the bridge on there.
+
+When the card says **Everything is set up.**, only the pairing is left.
+
+### Pair the bridge with your server
+
+1. Have a pairing link made on the server (the command is in [server/README.md](../../server/README.md#deploy)). The
+   link starts with `smartsunrise-bridge://pair` and holds the key of the bridge. Open it only on your phone, for
+   example from a message to yourself, and do not pass it on.
+2. Tap the link on the phone. The bridge asks **Pair the bridge?** and names the server.
+3. Check that it really is your server, and tap **Pair**. Only pair if you started this yourself.
+4. If Android then asks whether the bridge may use the local network, allow it.
+5. The card **Pairing** now shows **Paired with** and the name of the server.
+6. Tap **Fetch now** at the top. If the bridge reaches the server, it shows **Ready**.
+
+A new pairing link replaces the old pairing, and the old key no longer works. With **Unpair**, the bridge forgets the
+server and its key. Your alarms stay as they are.
+
+The bridge keeps the key encrypted on the phone, and it goes into no backup. On a new phone, you therefore pair the
+bridge again.
+
+### Battery and autostart
+
+Android stops apps in the background to save power, at night most of all (the "Doze" mode). For the bridge to answer
+right away at night too, it needs the same permissions as the alarm itself:
+
+- **All phones:** in the app info of the bridge, set the battery use to "Unrestricted".
+- **Xiaomi (HyperOS, MIUI):** also allow "Autostart" and set the battery saver to "No restrictions". The bridge cannot
+  always read the autostart switch. Then check it yourself.
+- **Samsung:** set the battery use of the bridge to "Unrestricted", and make sure that the bridge is not on a list of
+  sleeping apps in the battery settings.
+- **Other vendors:** in the system settings of the bridge, look for battery, background or autostart, and allow it to
+  run without restrictions. The names differ from vendor to vendor.
+
+If the poke still does not arrive at night, give the same permissions to the Home Assistant companion app as well.
+
+### The poke through Home Assistant
+
+When a command waits, the server sends a special notification through Home Assistant to the companion app on your
+phone. You do not see this notification. It only asks the companion app to give the bridge a short signal. The bridge
+then fetches the commands, at most once every 5 seconds.
+
+The poke only holds the word "POLL" and never a command. So neither Home Assistant nor any other app can change your
+alarms through the poke. A false poke only starts a fetch in which nothing waits.
+
+For the poke, the person running the server fills in three values: the address of Home Assistant, a key of a Home
+Assistant user of its own without admin rights, and the name of your phone in Home Assistant. The details are in
+[server/README.md](../../server/README.md#deploy).
+
+Good to know:
+
+- The companion app must be connected to your Home Assistant and able to receive notifications. The version from the
+  Play Store receives notifications on the go as well. The version without Google services (for example from F-Droid)
+  only receives them while it is connected to Home Assistant directly, so mostly only at home or through a VPN.
+- On the go, the poke may arrive, but the bridge only reaches your server through the VPN. Without a VPN, the assistant
+  reports that the phone was not reached, and nothing changes on the phone.
+
+### What a command from outside may do, and what not
+
+| Group | What the assistant can do |
+|---|---|
+| **Read** | list the alarms, name the next alarm with its alarm time and light start, say whether an alarm is running right now, and show the last commands |
+| **Switch on and off, and skip** | switch an alarm on or off, skip its next run and take back the skip |
+| **Create, change, delete** | create an alarm; change the time, the days, the name, the light on or off and the lead time of the light (0 to 120 minutes) of an alarm; delete an alarm |
+| **Control the running alarm (stop, snooze, light off)** | stop or snooze the alarm that is running right now, or switch off its light |
+
+These rules apply:
+
+- **Only some fields:** the sound, the look of the light, the task to stop, snoozing and everything else are set only
+  in the app. A new alarm from outside is switched on and gets the usual settings of a new alarm for everything else.
+  Without days it rings once.
+- **Deleting takes two steps:** the assistant first gets a preview with a code. Only when it confirms the code within 2
+  minutes is the alarm deleted. The code works once.
+- **Locked alarms:** an alarm that is **Delete-protected** or **Fully locked** (see chapter 5) can only be read from
+  outside. So it cannot be switched on and off or skipped from outside either, and while it rings, not stopped or
+  snoozed.
+- **Stop and the task to stop:** if the ringing alarm has a task, a command from outside does not stop it. Instead the
+  phone asks for the task, and the alarm keeps ringing until you solve it. Snoozing and **Light off** still work.
+- **The run counts:** commands to a running alarm name exactly this alarm. If it has ended in the meantime, nothing
+  happens, and the command does not hit another alarm either.
+- **Limits:** at most 20 changes per hour. Each command counts only once and expires after 90 seconds. Smart Sunrise
+  never repeats anything on its own.
+- **Not from outside:** timer, stopwatch, templates and the world clock.
+
+Any error and anything unclear leaves the alarm as it is.
+
+### The guard window: asking on the phone
+
+Some commands weaken an alarm: switching it off, skipping it, deleting it, moving it to a later time or taking days
+away. If the next run of this alarm lies within the guard window, Smart Sunrise does not run such a command at once.
+Instead a notification **Allow on the phone?** shows, for example "Claude wants to switch off “Work 6:30 AM”".
+
+- Tap **Allow**, and the command runs.
+- Tap **Reject**, and everything stays as it is.
+- If you tap nothing for 10 minutes, the command expires. The log then says **No answer on the phone**.
+
+Switching on, creating and an earlier time never ask. Commands to an alarm that is running right now do not ask either.
+
+An example with the guard window at 12 hours: your alarm "Work" rings only on Mondays at 6:30. If the assistant
+switches it off on Friday evening, the next run is more than 12 hours away, and the command runs right away. On Sunday
+at 10 pm it is only 8 hours and 30 minutes away. Then the phone asks.
+
+### Undo and the log
+
+Every change from outside shows a notification **Changed from outside**, for example "Claude switched off “Work 6:30
+AM”". With **Undo** you put the alarm back exactly as it was. That works for a deleted alarm too. An alarm created from
+outside is removed again by **Undo**. The notification stays until the next run of the alarm, for at most 24 hours. If
+you have locked the alarm since, it stays as it is.
+
+All commands are in the log of the remote control: open **Settings**, then **Remote control**, and tap **View log**.
+Each entry shows the time, who sent the command, what it wanted and what came of it. The app keeps the last 200
+commands. The bridge shows the last ten under **Last commands**.
+
+### Security and privacy
+
+- **Smart Sunrise stays without internet.** Only the bridge has internet access, and it only talks to the server you
+  paired it with. Neither of the two apps has ads or trackers.
+- **Only the matching bridge gets in.** Android only lets an app reach the remote control if it is signed with the
+  same key as Smart Sunrise. Smart Sunrise checks the signature once more by itself. Other apps on the phone cannot
+  reach your alarms.
+- **You decide on the phone.** The four switches, the guard window and the locks apply whatever the server allows. On
+  the server, each assistant also gets a key of its own and fixed groups. So an assistant can, for example, be allowed
+  to read only.
+- **Switching it off works at any time:** switch the groups off in the settings, tap **Unpair** in the bridge, or
+  uninstall the bridge.
+
+### When something does not work
+
+**The assistant reports that the phone was not reached, or the command waits to be fetched.**
+The bridge has not fetched the command.
+
+1. Open the bridge and read what it says at the top (see the table below).
+2. Tap **Fetch now**. If the command still waits, the bridge fetches it now. Otherwise the fetch tests the connection.
+3. If you are on the go, switch on the VPN into your home network.
+4. Check that the Home Assistant companion app is connected and receives notifications.
+
+A command that expired has changed nothing. Ask the assistant to try again.
+
+| The bridge shows | What you can do |
+|---|---|
+| **Ready** | All is well. |
+| **Paired, no contact yet** | Tap **Fetch now** to test the connection. |
+| **No contact since** … | This is normal while no commands came. Tap **Fetch now** to test the connection. |
+| **Not paired** | Pair the bridge as described above. |
+| **Home network blocked** | Under **Ready to use**, allow **Access to the local network**. |
+| **Pairing no longer valid** | A newer pairing link was made since. Have a new one made and open it on this phone. |
+| **Server not reachable** | Check the Wi-Fi or the VPN, and whether the server is running. |
+| **Smart Sunrise not reached** | Under **Ready to use**, check that Smart Sunrise is installed and lets the bridge in. Your alarms were not changed. |
+
+**It works during the day, but not at night.**
+Then Android holds the bridge or the companion app back while the phone sleeps. Check the permissions under
+[Battery and autostart](#battery-and-autostart).
+
+**The command was refused.**
+The log says why:
+
+- **Refused: switched off in the settings**: the group is switched off on the page **Remote control**.
+- **Refused: the alarm is locked**: take the lock away in the app if the assistant should change the alarm.
+- **Refused: the clock of the sender is ahead**: the clock of the server or of the phone is wrong. Let both take their
+  time from the network automatically.
+- **Refused: too many changes in the last hour**: wait a while.
+- **Refused: expired**: the command arrived too late, for example on a bad network. Nothing changed on the alarm.
+
+**The assistant does not know about a change yet.**
+The assistant answers from the last state the bridge reported, and names the time of that state (the server writes
+"Stand:" and the time, as it answers in German). Ask it for a fresh
+list, and it fetches the state from the phone again.
+
+## 12. FAQ
 
 ### Why does my alarm not ring, or ring too late?
 
@@ -572,10 +823,18 @@ Voice assistants, calendars and other apps can ask a clock app for alarms and ti
 Whether this works depends on the assistant. Android has no setting for a default alarm app. Google Assistant and
 Gemini seem to ask the clock app of the system directly, so they may not reach Smart Sunrise.
 
+An assistant on another device, for example Claude on a computer, can read and change your alarms through the remote
+control. For that you need a server of your own and the companion app Smart Sunrise Bridge (see
+[chapter 11](#11-remote-control-by-an-assistant)).
+
 ### Does the app need internet?
 
 No. Smart Sunrise has no internet permission, no ads and no trackers. Your data stays on the phone. Only the optional
 light setting **Sun by the location** asks for your approximate location, and only when you choose it.
+
+This also holds with the remote control: then only the companion app Smart Sunrise Bridge has internet access, and it
+only talks to your own server (see [chapter 11](#11-remote-control-by-an-assistant)). If you do not use the remote
+control, you do not install the bridge.
 
 ### How do I report a bug or a wish?
 
