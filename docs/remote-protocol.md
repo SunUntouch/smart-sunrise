@@ -6,7 +6,8 @@ the app answers with a result. The JSON files under [`remote-protocol/examples/`
 this contract: the app (Kotlin), the bridge (Kotlin) and the server (Python) all test against the same files.
 
 Implemented in the app by `de.sununtouch.smartsunrise.remote` (`RemoteJson`, `RemoteCommandExecutor`) and
-`domain/GuardWindow.kt`, on the server by [`server/`](../server/README.md) (sunrise-mcp).
+`domain/GuardWindow.kt`, in the bridge by the module [`bridge/`](../bridge/src/main/java/de/sununtouch/smartsunrise/bridge/)
+(see [The bridge](#the-bridge)), on the server by [`server/`](../server/README.md) (sunrise-mcp).
 
 ## Command
 
@@ -218,3 +219,33 @@ hours. Every command goes into a log on the phone with time, client, op, status 
   and the clock of the phone are illustrative.
 - `examples/invalid/*.json`: a command, or a broken JSON text, that the app must answer with
   `{"status": "refused", "reason": "invalid"}` without changing anything.
+
+## The bridge
+
+The module `bridge/` is a separate app, `de.sununtouch.smartsunrise.bridge` (`.bridge.debug` in a debug build, which
+talks only to the debug app). It is the only part on the phone with the INTERNET permission. It holds
+`<app>.permission.REMOTE_CONTROL` and needs the same signing key as the app; the app holds that permission too, because
+the receivers of the bridge let only senders with it in.
+
+- **Poke:** `de.sununtouch.smartsunrise.bridge.action.POLL`, sent by the Home Assistant companion app
+  (`command_broadcast_intent`, see `server/sunrise_mcp/notify.py`). It carries nothing and only starts a fetch. Fetches
+  start at least 5 s apart; a poke within that time is not dropped but fetches once the 5 s are over.
+- **Fetch:** `GET /bridge/next` until 204 (at most 30 commands per poke), each command goes to `execute` unchanged
+  (also an expired one: the app decides), and each answer goes to `POST /bridge/result` unchanged. When the app cannot
+  be reached, the bridge reports `failed`; an answer with `id` `""` goes under the ID the bridge could read. Nothing is
+  retried, and every request has a 10 s timeout.
+- **Report:** after `CHANGED` or `CONFIRMED` the bridge waits 5 s, so that changes close together go out once, then
+  reads `snapshot` and posts it to `POST /bridge/snapshot` (nothing while group 1 is off). For each `CONFIRMED` it first
+  asks the app with its own `command.status` (client `bridge`) and posts the final outcome as the second result of the
+  waiting command.
+- **Background:** the receivers only schedule a job; on Android 12 and later it is expedited, which Doze does not hold
+  back (smart-sunrise#83: started within milliseconds in deep Doze). The battery setting "no restrictions" and, on
+  HyperOS, autostart are needed.
+- **Home network:** Android 17 drops every request into the home network until `ACCESS_LOCAL_NETWORK` is granted.
+  Without it the bridge makes no request at all and records the state `local_network_denied`.
+- **Pairing:** `smartsunrise-bridge://pair?u=<https-url>&t=<token>` (from `python3 -m sunrise_mcp pair`). Only https,
+  and the token must look like one of the server. Any page can open such a link, so the bridge names the host and pairs
+  only after a tap; a new pairing replaces the old one. The token is encrypted with a key in the Android Keystore and
+  never written to the log, and the bridge keeps no backup.
+- **State:** the result of the last contact (`ok`, `not_paired`, `local_network_denied`, `unauthorized`,
+  `server_unreachable`, `app_unreachable`) is kept for the screen of the bridge.

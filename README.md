@@ -54,6 +54,10 @@ The app has **no internet permission**, no ads and no trackers. The app itself s
 | Ignore battery optimization | So a battery saver does not delay an alarm |
 | Approximate location | Only for the optional "sun by last known location" light setting, and only asked for when you choose it |
 
+The optional remote control (switched off by default) works through a separate companion app, the bridge in
+[`bridge/`](bridge/). Only the bridge has internet access, and only to the server you pair it with
+([docs/remote-protocol.md](docs/remote-protocol.md#the-bridge)).
+
 ## Manual and compatibility
 
 - **Manual:** step by step with pictures for a first start, in [English](docs/manual/en.md) and [German](docs/manual/de.md). The complete list of functions is in [docs/features.md](docs/features.md).

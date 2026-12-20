@@ -16,3 +16,4 @@ dependencyResolutionManagement {
 
 rootProject.name = "smart-sunrise"
 include(":app")
+include(":bridge")

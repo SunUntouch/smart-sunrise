@@ -1,0 +1,97 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+    The bridge of the remote control (smart-sunrise#4, D1): fetches commands from the server, hands them to Smart Sunrise
+    through its provider and reports results and changes back. The app itself has no INTERNET permission; only this
+    companion talks to the network. ${targetAppId} is the app package (".debug" in a debug build, see build.gradle.kts).
+-->
+<manifest xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:tools="http://schemas.android.com/tools">
+
+    <uses-permission android:name="android.permission.INTERNET" />
+    <!--
+        Android 17 (targetSdk 37) drops every packet into the home network until this runtime permission is granted
+        (smart-sunrise#83). The bridge checks it before each request; D2 asks for it.
+    -->
+    <uses-permission android:name="android.permission.ACCESS_LOCAL_NETWORK" />
+    <!-- Signature permission of the app: calling its provider and receiving its broadcasts need it. -->
+    <uses-permission android:name="${targetAppId}.permission.REMOTE_CONTROL" />
+
+    <!-- The app must be visible to reach its provider (package visibility, Android 11+). -->
+    <queries>
+        <package android:name="${targetAppId}" />
+    </queries>
+
+    <!--
+        No backup, no transfer: the token is encrypted with a Keystore key that a restore would not bring along.
+        allowBackup="false" covers everything below Android 12, so no fullBackupContent is needed.
+    -->
+    <application
+        android:allowBackup="false"
+        android:dataExtractionRules="@xml/data_extraction_rules"
+        tools:ignore="DataExtractionRules"
+        android:icon="@mipmap/ic_launcher"
+        android:label="@string/bridge_name"
+        android:supportsRtl="true"
+        android:theme="@android:style/Theme.DeviceDefault">
+
+        <!-- Placeholder until D2 brings the real screen. -->
+        <activity
+            android:name=".MainActivity"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity>
+
+        <!--
+            The pairing link of the server. Any app or web page can open it, so the activity asks before it replaces
+            the stored server and token.
+        -->
+        <activity
+            android:name=".PairActivity"
+            android:excludeFromRecents="true"
+            android:exported="true"
+            android:launchMode="singleTask"
+            android:theme="@android:style/Theme.Translucent.NoTitleBar">
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <category android:name="android.intent.category.BROWSABLE" />
+                <data
+                    android:host="pair"
+                    android:scheme="smartsunrise-bridge" />
+            </intent-filter>
+        </activity>
+
+        <!--
+            The poke of the server through the Home Assistant companion app (command_broadcast_intent). Exported
+            without a permission, as the companion app holds none of ours; the broadcast carries no command, it only
+            starts fetching, at most once per 5 s.
+        -->
+        <receiver
+            android:name=".PollReceiver"
+            android:exported="true"
+            tools:ignore="ExportedReceiver">
+            <intent-filter>
+                <action android:name="de.sununtouch.smartsunrise.bridge.action.POLL" />
+            </intent-filter>
+        </receiver>
+
+        <!-- Changes and approvals from the app; only a sender holding the signature permission gets through. -->
+        <receiver
+            android:name=".AppEventReceiver"
+            android:exported="true"
+            android:permission="${targetAppId}.permission.REMOTE_CONTROL">
+            <intent-filter>
+                <action android:name="de.sununtouch.smartsunrise.bridge.action.CHANGED" />
+                <action android:name="de.sununtouch.smartsunrise.bridge.action.CONFIRMED" />
+            </intent-filter>
+        </receiver>
+
+        <service
+            android:name=".BridgeJobService"
+            android:exported="false"
+            android:permission="android.permission.BIND_JOB_SERVICE" />
+    </application>
+</manifest>

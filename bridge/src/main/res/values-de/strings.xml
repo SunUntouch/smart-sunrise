@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="bridge_name">Smart Sunrise Brücke</string>
+    <string name="main_placeholder">Die Brücke der Smart-Sunrise-Fernsteuerung arbeitet im Hintergrund. Ihre Einstellungen folgen in einer späteren Version.</string>
+    <string name="pair_title">Brücke koppeln?</string>
+    <string name="pair_message">Der Server %1$s kann dann Befehle an deine Wecker in Smart Sunrise schicken. Eine bestehende Kopplung wird ersetzt. Kopple nur, wenn du das selbst angestoßen hast.</string>
+    <string name="pair_confirm">Koppeln</string>
+    <string name="pair_cancel">Abbrechen</string>
+    <string name="pair_done">Gekoppelt mit %1$s</string>
+    <string name="pair_invalid">Dieser Kopplungslink ist ungültig.</string>
+</resources>

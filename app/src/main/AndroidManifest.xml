@@ -18,6 +18,12 @@
         android:label="@string/remote_permission_label"
         android:protectionLevel="signature" />
 
+    <!--
+        The app sends its broadcasts to the bridge, whose receiver lets in only senders holding this permission: defining a
+        permission does not grant it, so the app asks for it too (granted at install, same signature).
+    -->
+    <uses-permission android:name="${applicationId}.permission.REMOTE_CONTROL" />
+
     <!-- The bridge app of the remote control, which gets a broadcast on every change only when it is installed. -->
     <queries>
         <package android:name="${bridgePackage}" />

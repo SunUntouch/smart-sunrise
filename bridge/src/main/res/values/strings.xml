@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="bridge_name">Smart Sunrise Bridge</string>
+    <string name="main_placeholder">The bridge of the Smart Sunrise remote control works in the background. Its settings follow in a later version.</string>
+    <string name="pair_title">Pair the bridge?</string>
+    <string name="pair_message">The server %1$s will be able to send commands to your alarms in Smart Sunrise. An existing pairing is replaced. Only pair if you started this yourself.</string>
+    <string name="pair_confirm">Pair</string>
+    <string name="pair_cancel">Cancel</string>
+    <string name="pair_done">Paired with %1$s</string>
+    <string name="pair_invalid">This pairing link is not valid.</string>
+</resources>
