@@ -96,19 +96,28 @@ def parse_allowlist(text):
 def parse_aapt2_permissions(output):
     """Return the set of permission names in the output of ``aapt2 dump permissions``.
 
-    Raises CheckError on a line that mentions a permission in an unknown form, so a changed aapt2 output can never
-    make the check pass by reading nothing.
+    Raises CheckError on a line that mentions a permission in an unknown form, and on output without a ``package:``
+    line or without any permission, so a changed or broken aapt2 output can never make the check pass by reading
+    nothing. Both APKs of this project always have permissions, so an empty result means the reading failed.
     """
     names = set()
+    package_seen = False
     for raw_line in output.splitlines():
         line = raw_line.strip()
-        if not line or line.startswith("package:"):
+        if not line:
+            continue
+        if line.startswith("package:"):
+            package_seen = True
             continue
         match = _USES_PERMISSION.match(line) or _DEFINED_PERMISSION.match(line)
         if match:
             names.add(match.group(1))
         elif "permission" in line:
             raise CheckError(f"unknown line in the aapt2 output: '{line}'")
+    if not package_seen:
+        raise CheckError("the aapt2 output has no 'package:' line, so it is not a permission dump of an APK")
+    if not names:
+        raise CheckError("the aapt2 output lists no permission at all, which no APK of this project has")
     return names
 
 

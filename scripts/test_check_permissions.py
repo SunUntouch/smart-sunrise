@@ -1,6 +1,12 @@
 """Tests for check_permissions.py (smart-sunrise#97). Run: python3 -m unittest discover -s scripts -t scripts"""
 
+import os
+import shutil
+import subprocess
+import sys
+import tempfile
 import unittest
+from pathlib import Path
 
 import check_permissions
 from check_permissions import (
@@ -47,6 +53,18 @@ class ParseAapt2Test(unittest.TestCase):
     def test_unknown_permission_line_stops_the_check(self):
         with self.assertRaises(CheckError):
             parse_aapt2_permissions("package: x\noptional-permission: name='android.permission.CAMERA'\n")
+
+    def test_empty_output_stops_the_check(self):
+        with self.assertRaises(CheckError):
+            parse_aapt2_permissions("")
+
+    def test_output_without_a_package_line_stops_the_check(self):
+        with self.assertRaises(CheckError):
+            parse_aapt2_permissions("uses-permission: name='android.permission.VIBRATE'\n")
+
+    def test_output_without_any_permission_stops_the_check(self):
+        with self.assertRaises(CheckError):
+            parse_aapt2_permissions("package: de.sununtouch.smartsunrise\n")
 
 
 class ParseAllowlistTest(unittest.TestCase):
@@ -108,6 +126,47 @@ class VersionKeyTest(unittest.TestCase):
     def test_newest_final_build_tools_win(self):
         names = ["34.0.0", "36.0.0-rc1", "35.0.1", "36.0.0", "9.0.0"]
         self.assertEqual(max(names, key=check_permissions._version_key), "36.0.0")
+
+
+class CommandLineTest(unittest.TestCase):
+    """Runs the script as a process with a stub aapt2 that prints a fixed dump, to check the exit codes."""
+
+    def setUp(self):
+        self.directory = Path(tempfile.mkdtemp())
+        self.addCleanup(shutil.rmtree, self.directory, ignore_errors=True)
+        self.dump = self.directory / "dump.txt"
+        self.dump.write_text(AAPT2_OUTPUT, encoding="utf-8")
+        stub_script = self.directory / "aapt2_stub.py"
+        stub_script.write_text("import pathlib, sys\n"
+                               f"sys.stdout.write(pathlib.Path({str(self.dump)!r}).read_text(encoding='utf-8'))\n",
+                               encoding="utf-8")
+        if os.name == "nt":
+            self.aapt2 = self.directory / "aapt2.cmd"
+            self.aapt2.write_text(f'@"{sys.executable}" "{stub_script}" %*\n', encoding="utf-8")
+        else:
+            self.aapt2 = self.directory / "aapt2"
+            self.aapt2.write_text(f'#!/bin/sh\nexec "{sys.executable}" "{stub_script}" "$@"\n', encoding="utf-8")
+            self.aapt2.chmod(0o755)
+        self.apk = self.directory / "app-release-unsigned.apk"
+        self.apk.write_bytes(b"")
+        self.allowlist = self.directory / "app.txt"
+        self.allowlist.write_text(f"!{INTERNET}\n" + "\n".join(sorted(parse_aapt2_permissions(AAPT2_OUTPUT))) + "\n",
+                                  encoding="utf-8")
+
+    def run_script(self, apk):
+        script = Path(check_permissions.__file__)
+        return subprocess.run([sys.executable, str(script), str(apk), str(self.allowlist), "--aapt2", str(self.aapt2)],
+                              capture_output=True, text=True).returncode
+
+    def test_listed_permissions_exit_0(self):
+        self.assertEqual(self.run_script(self.apk), check_permissions.EXIT_OK)
+
+    def test_new_permission_exits_1(self):
+        self.dump.write_text(AAPT2_OUTPUT + "uses-permission: name='android.permission.CAMERA'\n", encoding="utf-8")
+        self.assertEqual(self.run_script(self.apk), check_permissions.EXIT_CHECK_FAILED)
+
+    def test_missing_apk_exits_2(self):
+        self.assertEqual(self.run_script(self.directory / "missing.apk"), check_permissions.EXIT_USAGE)
 
 
 class RealListsTest(unittest.TestCase):
