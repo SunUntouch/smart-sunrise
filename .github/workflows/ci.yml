@@ -33,7 +33,11 @@ jobs:
         with:
           packages: platform-tools build-tools;36.0.0
 
+      # basic = the MIT-licensed cache on actions/cache. From v5 on the default ("enhanced") is a proprietary component
+      # under Gradle's terms of use (gradle/actions DISTRIBUTION.md); keep the CI on open source.
       - uses: gradle/actions/setup-gradle@v4
+        with:
+          cache-provider: basic
 
       - name: Build, lint and test
         run: ./gradlew assembleDebug lintDebug testDebugUnitTest
