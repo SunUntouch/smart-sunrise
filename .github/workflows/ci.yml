@@ -2,7 +2,9 @@ name: CI
 
 on:
   push:
-    branches: [main]
+    # renovate/**: the weekly update branch of the self-hosted Renovate on Forgejo (inbox/smart-home#468). Its PR
+    # lives in Forgejo, so GitHub builds the branch on push and the result shows here, not in the Forgejo PR.
+    branches: [main, "renovate/**"]
   pull_request:
   # Weekly build without any change (maintenance routine, inbox smart-sunrise#105): it notices rot early, such as a
   # changed runner image, a vanished download or a new JDK/SDK, instead of at the next real change. GitHub disables
