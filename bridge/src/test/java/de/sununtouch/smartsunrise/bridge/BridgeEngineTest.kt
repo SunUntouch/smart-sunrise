@@ -138,6 +138,22 @@ class BridgeEngineTest {
     }
 
     @Test
+    fun `a result that does not reach the server is never ready`() {
+        for (status in listOf(FakeServer.NO_ANSWER, 500, 503, 403)) {
+            server.postStatus = status
+            server.commands += command("c-$status")
+            assertEquals("HTTP $status", BridgeState.SERVER_UNREACHABLE, engineFor(server, FakeApp()).poll())
+        }
+    }
+
+    @Test
+    fun `a snapshot the server fails on is no ready state`() {
+        server.postStatus = 502
+        val app = FakeApp(snapshotAnswer = """{"id":"","status":"done","reason":null,"snapshot":{"alarms":[]},"outcome":null}""")
+        assertEquals(BridgeState.SERVER_UNREACHABLE, engineFor(server, app).report())
+    }
+
+    @Test
     fun `poll stops after the limit of commands`() {
         repeat(BridgeEngine.MAX_COMMANDS_PER_POLL + 5) { server.commands += command("c-$it") }
         val app = FakeApp()

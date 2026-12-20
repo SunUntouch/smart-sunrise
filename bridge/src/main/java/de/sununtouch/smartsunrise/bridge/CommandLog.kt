@@ -43,6 +43,9 @@ interface CommandLog {
     /** The entries, newest first. */
     fun entries(): List<CommandLogEntry>
 
+    /** Forgets every entry, for a new or removed pairing. */
+    fun clear()
+
     /** Limits shared by every log. */
     companion object {
         /** The number of commands kept. */
@@ -68,6 +71,11 @@ class InMemoryCommandLog : CommandLog {
 
     @Synchronized
     override fun entries(): List<CommandLogEntry> = list
+
+    @Synchronized
+    override fun clear() {
+        list = emptyList()
+    }
 }
 
 /**
@@ -98,6 +106,10 @@ class FileCommandLog(file: File) : CommandLog {
     }
 
     override fun entries(): List<CommandLogEntry> = synchronized(LOCK) { read() }
+
+    override fun clear() {
+        synchronized(LOCK) { atomic.delete() }
+    }
 
     private fun read(): List<CommandLogEntry> = try {
         fromJson(String(atomic.readFully(), Charsets.UTF_8))

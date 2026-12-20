@@ -58,6 +58,27 @@ class CommandLogTest {
     }
 
     @Test
+    fun `clearing empties the log and removes the file`() {
+        val commandLog = FileCommandLog(file)
+        commandLog.record(entry("c1"))
+        commandLog.clear()
+        assertTrue(commandLog.entries().isEmpty())
+        assertFalse(file.exists())
+    }
+
+    @Test
+    fun `forgetting a pairing drops the approvals not reported yet`() {
+        FakeServer().use { server ->
+            val app = FakeApp(answer = { question -> statusAnswer(ResultJson.commandId(question)!!, "c7", "done") })
+            val engine = engineFor(server, app)
+            engine.addConfirmation("c7")
+            engine.forgetConfirmations()
+            engine.report()
+            assertTrue(app.executed.isEmpty())
+        }
+    }
+
+    @Test
     fun `a damaged file reads as an empty log and is replaced by the next entry`() {
         file.writeText("not json")
         val commandLog = FileCommandLog(file)

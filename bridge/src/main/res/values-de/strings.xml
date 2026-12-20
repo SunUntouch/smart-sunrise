@@ -14,6 +14,8 @@
     <!-- State of the last contact -->
     <string name="status_ok_title">Bereit</string>
     <string name="status_ok_text">Die Brücke hat den Server beim letzten Mal erreicht und jeden Befehl an Smart Sunrise weitergegeben.</string>
+    <string name="status_stale_title">Kein Kontakt seit %1$s</string>
+    <string name="status_stale_text">Der letzte Abruf ging gut, aber der Server hat sich seit über einem Tag nicht gemeldet. Das ist normal, solange keine Befehle kamen. Mit „Jetzt abrufen“ prüfst du die Verbindung.</string>
     <string name="status_waiting_title">Gekoppelt, noch kein Kontakt</string>
     <string name="status_waiting_text">Die Brücke meldet sich, sobald der Server sie anstößt. Mit „Jetzt abrufen“ prüfst du die Verbindung sofort.</string>
     <string name="status_not_paired_title">Nicht gekoppelt</string>
@@ -30,6 +32,7 @@
     <string name="last_contact">Letzter Kontakt mit dem Server: %1$s</string>
     <string name="last_contact_never">Noch kein Kontakt mit dem Server</string>
     <string name="fetch_now">Jetzt abrufen</string>
+    <string name="fetch_running">Abruf läuft …</string>
     <string name="time_today">heute, %1$s</string>
 
     <!-- Pairing card -->

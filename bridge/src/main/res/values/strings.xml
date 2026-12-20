@@ -14,6 +14,8 @@
     <!-- State of the last contact -->
     <string name="status_ok_title">Ready</string>
     <string name="status_ok_text">The bridge reached the server on its last call and handed every command to Smart Sunrise.</string>
+    <string name="status_stale_title">No contact since %1$s</string>
+    <string name="status_stale_text">The last call went well, but the server has not been in touch for more than a day. That is normal while no commands came. Tap “Fetch now” to test the connection.</string>
     <string name="status_waiting_title">Paired, no contact yet</string>
     <string name="status_waiting_text">The bridge gets in touch as soon as the server pokes it. Tap “Fetch now” to test the connection right away.</string>
     <string name="status_not_paired_title">Not paired</string>
@@ -30,6 +32,7 @@
     <string name="last_contact">Last contact with the server: %1$s</string>
     <string name="last_contact_never">No contact with the server yet</string>
     <string name="fetch_now">Fetch now</string>
+    <string name="fetch_running">Fetching…</string>
     <string name="time_today">today, %1$s</string>
 
     <!-- Pairing card -->

@@ -19,6 +19,7 @@ import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
@@ -138,14 +139,20 @@ private fun StatusCard(state: BridgeUiState, onFetchNow: () -> Unit) {
     val scheme = MaterialTheme.colorScheme
     val look = state.status.look()
     val (container, onContainer) = when (look.tone) {
-        Tone.GOOD -> scheme.primaryContainer to scheme.onPrimaryContainer
+        Tone.GOOD -> LocalStatusColors.current.let { it.good to it.onGood }
         Tone.NEUTRAL -> scheme.secondaryContainer to scheme.onSecondaryContainer
         Tone.BAD -> scheme.errorContainer to scheme.onErrorContainer
     }
     SectionCard(container = container) {
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
             Icon(painterResource(look.icon), contentDescription = null, tint = onContainer, modifier = Modifier.size(28.dp))
-            CardTitle(stringResource(look.title), color = onContainer)
+            val since = state.lastContact ?: state.statusAt
+            val title = if (state.status == StatusView.STALE && since != null) {
+                stringResource(look.title, formatTime(since, state.now))
+            } else {
+                stringResource(look.title)
+            }
+            CardTitle(title, color = onContainer)
         }
         Text(stringResource(look.text), style = MaterialTheme.typography.bodyMedium, color = onContainer)
         Column {
@@ -164,7 +171,19 @@ private fun StatusCard(state: BridgeUiState, onFetchNow: () -> Unit) {
             )
         }
         if (state.canFetchNow) {
-            FilledTonalButton(onClick = onFetchNow) { Text(stringResource(R.string.fetch_now)) }
+            // A tint of the text color of the card, so the button fits the green, neutral and red card alike.
+            FilledTonalButton(
+                onClick = onFetchNow,
+                enabled = !state.isFetching,
+                colors = ButtonDefaults.filledTonalButtonColors(
+                    containerColor = onContainer.copy(alpha = 0.14f),
+                    contentColor = onContainer,
+                    disabledContainerColor = onContainer.copy(alpha = 0.08f),
+                    disabledContentColor = onContainer.copy(alpha = 0.7f),
+                ),
+            ) {
+                Text(stringResource(if (state.isFetching) R.string.fetch_running else R.string.fetch_now))
+            }
         }
     }
 }
@@ -175,6 +194,8 @@ private class StatusLook(@StringRes val title: Int, @StringRes val text: Int, @D
 
 private fun StatusView.look(): StatusLook = when (this) {
     StatusView.OK -> StatusLook(R.string.status_ok_title, R.string.status_ok_text, R.drawable.ic_check, Tone.GOOD)
+    StatusView.STALE ->
+        StatusLook(R.string.status_stale_title, R.string.status_stale_text, R.drawable.ic_info, Tone.NEUTRAL)
     StatusView.WAITING ->
         StatusLook(R.string.status_waiting_title, R.string.status_waiting_text, R.drawable.ic_info, Tone.NEUTRAL)
     StatusView.NOT_PAIRED ->

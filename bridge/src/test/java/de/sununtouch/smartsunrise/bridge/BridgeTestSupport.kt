@@ -27,7 +27,7 @@ class FakeServer(private val expectedToken: String = TEST_TOKEN) : AutoCloseable
     /** Every request in order. */
     val requests: MutableList<Recorded> = Collections.synchronizedList(mutableListOf())
 
-    /** Status code of `POST /bridge/result` and `/bridge/snapshot`. */
+    /** Status code of `POST /bridge/result` and `/bridge/snapshot`; [NO_ANSWER] drops the connection instead. */
     @Volatile
     var postStatus = 204
 
@@ -42,6 +42,10 @@ class FakeServer(private val expectedToken: String = TEST_TOKEN) : AutoCloseable
                     synchronized(commands) { if (commands.isEmpty()) 204 to null else 200 to commands.removeAt(0) }
                 exchange.requestMethod == "POST" -> postStatus to null
                 else -> 404 to null
+            }
+            if (status == NO_ANSWER) {
+                exchange.close()
+                return@createContext
             }
             val bytes = answer?.toByteArray(Charsets.UTF_8)
             exchange.sendResponseHeaders(status, bytes?.size?.toLong() ?: -1L)
@@ -58,6 +62,12 @@ class FakeServer(private val expectedToken: String = TEST_TOKEN) : AutoCloseable
     fun to(path: String): List<Recorded> = synchronized(requests) { requests.filter { it.path == path } }
 
     override fun close() = server.stop(0)
+
+    /** Special values. */
+    companion object {
+        /** A [postStatus] that closes the connection without any answer. */
+        const val NO_ANSWER = -1
+    }
 }
 
 /**

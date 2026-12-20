@@ -2,7 +2,24 @@ package de.sununtouch.smartsunrise.bridge.ui
 
 import android.graphics.Bitmap
 import androidx.compose.foundation.isSystemInDarkTheme
+import androidx.compose.foundation.Image
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.ColorFilter
+import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.unit.dp
+import de.sununtouch.smartsunrise.bridge.R
 import androidx.compose.ui.graphics.asAndroidBitmap
 import androidx.compose.ui.test.SemanticsNodeInteraction
 import androidx.compose.ui.test.captureToImage
@@ -67,6 +84,46 @@ class BridgeScreenshotTest(private val dark: Boolean, private val language: Stri
             commands = UiTestFacts.commands.take(2),
         )
         BridgeScreen(BridgeUiState.from(facts), BridgeActions())
+    }
+
+    /** The launcher icon of the bridge (round mask) and its themed monochrome layer, once. */
+    @Test
+    fun icon() {
+        Assume.assumeTrue(dark && language == "en")
+        compose.setContent {
+            Themed {
+                Row(
+                    horizontalArrangement = Arrangement.spacedBy(24.dp),
+                    modifier = Modifier.background(MaterialTheme.colorScheme.surface).padding(24.dp),
+                ) {
+                    Box(Modifier.size(140.dp).clip(CircleShape)) {
+                        Image(painterResource(R.drawable.ic_launcher_background), null, Modifier.fillMaxSize())
+                        Image(painterResource(R.drawable.ic_launcher_foreground), null, Modifier.fillMaxSize())
+                    }
+                    Box(Modifier.size(140.dp).clip(CircleShape).background(Color(0xFF3A4A3F))) {
+                        Image(
+                            painterResource(R.drawable.ic_launcher_monochrome),
+                            null,
+                            Modifier.fillMaxSize(),
+                            colorFilter = ColorFilter.tint(Color(0xFFC6F0CC)),
+                        )
+                    }
+                }
+            }
+        }
+        compose.waitForIdle()
+        save("bridge-icon", compose.onRoot())
+    }
+
+    @Test
+    fun stale() = capture("bridge-stale") {
+        val day = BridgeUiState.STALE_AFTER_MS
+        val facts = UiTestFacts.ready.copy(
+            lastContact = UiTestFacts.now - day - 3_600_000,
+            lastStateAt = UiTestFacts.now - day - 3_600_000,
+            commands = emptyList(),
+        )
+        BridgeScreen(BridgeUiState.from(facts).copy(isFetching = true), BridgeActions())
     }
 
     @Test

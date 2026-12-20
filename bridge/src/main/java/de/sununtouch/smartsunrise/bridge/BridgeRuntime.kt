@@ -52,6 +52,16 @@ object BridgeRuntime {
         }.also { engine = it }
     }
 
+    /**
+     * Forgets everything that belongs to the old pairing: the state of the last contact, the command log and approvals
+     * not reported yet. For "Unpair" and for a new pairing; the pairing itself is replaced or cleared by the caller.
+     */
+    fun forgetPairingState(context: Context) {
+        PrefsStatusStore(context.applicationContext).clear()
+        commandLog(context.applicationContext).clear()
+        engine?.forgetConfirmations()
+    }
+
     /** The log of the last commands, in `filesDir`. */
     fun commandLog(context: Context): CommandLog =
         FileCommandLog(File(context.filesDir, FileCommandLog.FILE_NAME))

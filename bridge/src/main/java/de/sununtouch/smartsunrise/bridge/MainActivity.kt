@@ -24,7 +24,7 @@ import de.sununtouch.smartsunrise.bridge.ui.ReadinessItem
 /**
  * The screen of the bridge (smart-sunrise#88): pairing, readiness, last contact and last commands, see
  * [BridgeScreen]. It reads everything again whenever it comes to the front, so a setting changed in the system shows at
- * once, and whenever a fetch or report ended.
+ * once, and, while in front, whenever a fetch or report ended.
  */
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -37,9 +37,12 @@ class MainActivity : ComponentActivity() {
                 val permission = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) {
                     model.refresh()
                 }
+                // Everything is read anew in front; the end of a fetch or report updates the screen only while it is
+                // in front, so work of the bridge in the background never wakes the app through this screen.
                 LifecycleResumeEffect(Unit) {
                     model.refresh()
-                    onPauseOrDispose { }
+                    model.startWatching()
+                    onPauseOrDispose { model.stopWatching() }
                 }
                 BridgeScreen(
                     state = state,

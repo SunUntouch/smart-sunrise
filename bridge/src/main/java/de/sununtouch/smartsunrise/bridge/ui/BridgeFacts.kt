@@ -76,6 +76,28 @@ data class BridgeFacts(
     val lastContact: Long?,
     val commands: List<CommandLogEntry>,
     val now: Long,
+) {
+    /** These facts with the fresher [progress] of the bridge. */
+    fun with(progress: BridgeProgress): BridgeFacts = copy(
+        lastState = progress.lastState,
+        lastStateAt = progress.lastStateAt,
+        lastContact = progress.lastContact,
+        commands = progress.commands,
+        now = progress.now,
+    )
+}
+
+/**
+ * The part of [BridgeFacts] a fetch or report changes, cheap to read: no Keystore, no call into the app.
+ *
+ * @property now epoch milliseconds when it was read.
+ */
+data class BridgeProgress(
+    val lastState: BridgeState?,
+    val lastStateAt: Long?,
+    val lastContact: Long?,
+    val commands: List<CommandLogEntry>,
+    val now: Long,
 )
 
 /** Where the screen gets its [BridgeFacts] from and what it can do; the real one is [AndroidBridgeFacts]. */
@@ -83,7 +105,10 @@ interface BridgeFactsSource {
     /** Reads all facts. Blocking (it asks the provider of the app): call it off the main thread. Never throws. */
     fun read(): BridgeFacts
 
-    /** Forgets server and token, and the state of the last contact. The alarms stay as they are. */
+    /** Reads only what a fetch or report changes. Blocking (files), call it off the main thread. Never throws. */
+    fun readProgress(): BridgeProgress
+
+    /** Forgets server and token, the state of the last contact and the command log. The alarms stay as they are. */
     fun unpair()
 
     /** Fetches the waiting commands now, through the same throttled job as a poke of the server. */
@@ -103,7 +128,6 @@ class AndroidBridgeFacts(
     private val statusStore by lazy { PrefsStatusStore(this.context) }
 
     override fun read(): BridgeFacts {
-        val last = statusStore.last()
         val installed = isAppInstalled()
         return BridgeFacts(
             pairedHost = safely(null) { tokenStore.load()?.host },
@@ -117,6 +141,17 @@ class AndroidBridgeFacts(
             autostart = readAutostart(context),
             appInstalled = installed,
             remoteControl = if (installed) remoteControlCheck(app) else RemoteControlCheck.UNKNOWN,
+            lastState = null,
+            lastStateAt = null,
+            lastContact = null,
+            commands = emptyList(),
+            now = 0,
+        ).with(readProgress())
+    }
+
+    override fun readProgress(): BridgeProgress {
+        val last = statusStore.last()
+        return BridgeProgress(
             lastState = last?.first,
             lastStateAt = last?.second,
             lastContact = statusStore.lastContact(),
@@ -127,7 +162,7 @@ class AndroidBridgeFacts(
 
     override fun unpair() {
         tokenStore.clear()
-        statusStore.clear()
+        BridgeRuntime.forgetPairingState(context)
         BridgeLog.i(TAG, "Unpaired")
     }
 

@@ -83,10 +83,7 @@ class BridgeEngine(
         }
         val httpStatus = client.postResult(result)
         log(command, answer, result, delivered = httpStatus in 200..299)
-        return when (post(httpStatus, "result")) {
-            BridgeState.UNAUTHORIZED -> BridgeState.UNAUTHORIZED
-            else -> state
-        }
+        return worse(state, post(httpStatus, "result"))
     }
 
     /**
@@ -148,15 +145,14 @@ class BridgeEngine(
                 }
                 val httpStatus = client.postResult(final)
                 logResult(commandId, final, op = null, client = null, delivered = httpStatus in 200..299)
-                if (post(httpStatus, "outcome") == BridgeState.UNAUTHORIZED) {
-                    return record(BridgeState.UNAUTHORIZED)
-                }
+                state = worse(state, post(httpStatus, "outcome"))
+                if (state == BridgeState.UNAUTHORIZED) return record(state)
             }
             val snapshot = ResultJson.snapshotOf(app.snapshot())
             if (snapshot == null) {
                 BridgeLog.i(TAG, "No snapshot to report (reading switched off in the app?)")
             } else {
-                state = post(client.postSnapshot(snapshot), "snapshot")
+                state = worse(state, post(client.postSnapshot(snapshot), "snapshot"))
             }
         } catch (e: RuntimeException) {
             BridgeLog.w(TAG, "App not reachable for the report", e)
@@ -178,7 +174,13 @@ class BridgeEngine(
         return Gate.Open(clientFor(pairing))
     }
 
-    /** Maps the HTTP status of a post to a state; a refused result (400/404/409) is logged, it changes nothing here. */
+    /**
+     * Maps the HTTP status of a post to a state. No answer, a server error (5xx) or any other unexpected status (403 of a
+     * proxy, say) is [BridgeState.SERVER_UNREACHABLE], so the screen never shows "ready" for a result that did not
+     * arrive. A result the server read and refused by the contract (400, 404 unknown command, 409 conflict, such as a
+     * second result) is no fault of the connection: it is logged, the command log shows it as not delivered, and the
+     * state stays as it is.
+     */
     private fun post(httpStatus: Int?, what: String): BridgeState = when {
         httpStatus == null -> BridgeState.SERVER_UNREACHABLE
         httpStatus == 401 -> BridgeState.UNAUTHORIZED
@@ -186,10 +188,26 @@ class BridgeEngine(
             contact()
             BridgeState.OK
         }
-        else -> {
+        httpStatus in REFUSED_BY_CONTRACT -> {
             BridgeLog.w(TAG, "Server did not take the $what: HTTP $httpStatus")
             BridgeState.OK
         }
+        else -> {
+            BridgeLog.w(TAG, "Server failed on the $what: HTTP $httpStatus")
+            BridgeState.SERVER_UNREACHABLE
+        }
+    }
+
+    /** The more serious of two states: a refused token over anything, then any fault over [BridgeState.OK]. */
+    private fun worse(a: BridgeState, b: BridgeState): BridgeState = when {
+        a == BridgeState.UNAUTHORIZED || b == BridgeState.UNAUTHORIZED -> BridgeState.UNAUTHORIZED
+        a != BridgeState.OK -> a
+        else -> b
+    }
+
+    /** Forgets the approvals not reported yet, for a new or removed pairing: they belong to the old server. */
+    fun forgetConfirmations() {
+        synchronized(confirmationsLock) { pendingConfirmations.clear() }
     }
 
     /** The server took a request just now. */
@@ -206,5 +224,8 @@ class BridgeEngine(
 
         /** At most this many commands per poke; the rate limit of the app allows 20 changing ones per hour anyway. */
         const val MAX_COMMANDS_PER_POLL = 30
+
+        /** HTTP statuses of a result the server read and refused by the contract (bad, unknown, conflict). */
+        private val REFUSED_BY_CONTRACT = setOf(400, 404, 409)
     }
 }

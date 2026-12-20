@@ -22,6 +22,7 @@ import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
+import java.time.Duration
 
 /** The model of the screen (smart-sunrise#88): which state and which readiness lines the facts lead to. */
 @RunWith(RobolectricTestRunner::class)
@@ -44,6 +45,8 @@ class BridgeViewModelTest {
     }
 
     private fun idle() = shadowOf(Looper.getMainLooper()).idle()
+
+    private fun idleFor(millis: Long) = shadowOf(Looper.getMainLooper()).idleFor(Duration.ofMillis(millis))
 
     private fun stateOf(facts: BridgeFacts): BridgeUiState = modelOf(facts).first.state.value!!
 
@@ -166,15 +169,57 @@ class BridgeViewModelTest {
     }
 
     @Test
-    fun `fetch now asks for a fetch, and the end of a fetch updates the screen`() {
+    fun `fetch now asks for a fetch and says so until the bridge reports back`() {
         val (model, source) = modelOf(UiTestFacts.ready.copy(lastState = null))
+        model.startWatching()
         model.fetchNow()
         assertEquals(1, source.polls)
+        assertTrue(model.state.value!!.isFetching)
 
         source.facts = UiTestFacts.ready
         source.listener!!.invoke()
-        idle()
+        idleFor(BridgeViewModel.PROGRESS_DEBOUNCE_MS)
         assertEquals(StatusView.OK, model.state.value!!.status)
+        assertFalse(model.state.value!!.isFetching)
+    }
+
+    @Test
+    fun `fetch now without any answer ends its feedback after a while`() {
+        val (model, _) = modelOf(UiTestFacts.ready)
+        model.fetchNow()
+        idleFor(BridgeViewModel.FETCH_FEEDBACK_MS)
+        assertFalse(model.state.value!!.isFetching)
+    }
+
+    @Test
+    fun `several status writes in a row cost one cheap read, without asking the app`() {
+        val (model, source) = modelOf(UiTestFacts.ready)
+        model.startWatching()
+        repeat(5) { source.listener!!.invoke() }
+        idleFor(BridgeViewModel.PROGRESS_DEBOUNCE_MS)
+        assertEquals(1, source.progressReads)
+        assertEquals(1, source.reads)
+    }
+
+    @Test
+    fun `the screen follows the bridge only while it is in front`() {
+        val (model, source) = modelOf(UiTestFacts.ready)
+        assertNull(source.listener)
+        model.startWatching()
+        model.startWatching()
+        assertTrue(source.listener != null)
+        model.stopWatching()
+        assertNull(source.listener)
+    }
+
+    @Test
+    fun `a good state without contact for more than a day is no longer green`() {
+        val day = BridgeUiState.STALE_AFTER_MS
+        val old = UiTestFacts.ready.copy(lastContact = UiTestFacts.now - day - 1, lastStateAt = UiTestFacts.now - day - 1)
+        assertEquals(StatusView.STALE, stateOf(old).status)
+        assertEquals(StatusView.OK, stateOf(old.copy(lastContact = UiTestFacts.now - day + 60_000)).status)
+        val failed = old.copy(lastState = BridgeState.SERVER_UNREACHABLE)
+        assertEquals(StatusView.SERVER_UNREACHABLE, stateOf(failed).status)
     }
 
     @Test

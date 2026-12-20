@@ -10,6 +10,9 @@ import androidx.compose.material3.dynamicDarkColorScheme
 import androidx.compose.material3.dynamicLightColorScheme
 import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.Immutable
+import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
@@ -34,8 +37,27 @@ fun BridgeTheme(
         darkTheme -> DarkColors
         else -> LightColors
     }
-    MaterialTheme(colorScheme = colors, shapes = BridgeShapes, content = content)
+    CompositionLocalProvider(LocalStatusColors provides if (darkTheme) DarkStatus else LightStatus) {
+        MaterialTheme(colorScheme = colors, shapes = BridgeShapes, content = content)
+    }
 }
+
+/**
+ * The calm green of the "ready" state, which Material has no slot for; fixed, also with the colors of the wallpaper,
+ * whose primary container may be brown or red and read like a warning. Text on it has a contrast of 9.6:1 (light) and
+ * 7.8:1 (dark).
+ *
+ * @property good the container.
+ * @property onGood text and icons on it.
+ */
+@Immutable
+data class StatusColors(val good: Color, val onGood: Color)
+
+/** The [StatusColors] of the current theme, set by [BridgeTheme]. */
+val LocalStatusColors = staticCompositionLocalOf { LightStatus }
+
+private val LightStatus = StatusColors(good = Color(0xFFC8EBCB), onGood = Color(0xFF0B3D17))
+private val DarkStatus = StatusColors(good = Color(0xFF1F4D2B), onGood = Color(0xFFC6F0CC))
 
 /** The measures of the screen, the ones of the app (design base B7). */
 object BridgeDimens {

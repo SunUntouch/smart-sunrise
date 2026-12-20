@@ -63,12 +63,20 @@ class FakeFactsSource(var facts: BridgeFacts) : BridgeFactsSource {
     /** How often [read] ran. */
     var reads = 0
 
+    /** How often [readProgress] ran. */
+    var progressReads = 0
+
     /** The callback of [observe], null once closed. */
     var listener: (() -> Unit)? = null
 
     override fun read(): BridgeFacts {
         reads++
         return facts
+    }
+
+    override fun readProgress(): BridgeProgress {
+        progressReads++
+        return BridgeProgress(facts.lastState, facts.lastStateAt, facts.lastContact, facts.commands, facts.now)
     }
 
     override fun unpair() {

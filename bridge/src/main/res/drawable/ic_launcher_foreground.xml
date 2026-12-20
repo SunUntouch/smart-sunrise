@@ -1,4 +1,9 @@
 <?xml version="1.0" encoding="utf-8"?>
+<!--
+    The icon of the bridge: the rising sun of the app, a little higher, over a small suspension bridge, so that the two
+    apps can be told apart on the home screen. Everything stays inside the safe zone of an adaptive icon (circle of
+    radius 33 around the center).
+-->
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:aapt="http://schemas.android.com/aapt"
     android:width="108dp"
@@ -6,13 +11,13 @@
     android:viewportWidth="108"
     android:viewportHeight="108">
     <!-- Rising sun, with its lower half behind the horizon -->
-    <path android:pathData="M36,68a18,18 0 0,1 36,0z">
+    <path android:pathData="M38,62a16,16 0 0,1 32,0z">
         <aapt:attr name="android:fillColor">
             <gradient
                 android:endX="0"
-                android:endY="68"
+                android:endY="62"
                 android:startX="0"
-                android:startY="50"
+                android:startY="46"
                 android:type="linear">
                 <item
                     android:color="#FFFFE29A"
@@ -23,10 +28,17 @@
             </gradient>
         </aapt:attr>
     </path>
-    <!-- Rays, all inside the safe zone of an adaptive icon -->
+    <!-- Rays -->
     <path
-        android:pathData="M54,44v-8M37,51l-5.5,-5.5M71,51l5.5,-5.5"
+        android:pathData="M54,40v-7M39,46l-5,-5M69,46l5,-5"
         android:strokeWidth="4"
         android:strokeColor="#FFFFD27A"
         android:strokeLineCap="round" />
+    <!-- The bridge: two towers, the cables between and beside them, and the deck -->
+    <path
+        android:pathData="M40,63v17M68,63v17M40,64Q54,84 68,64M40,64L36,78M68,64L72,78M35,78h38"
+        android:strokeWidth="3"
+        android:strokeColor="#FFFFF1D6"
+        android:strokeLineCap="round"
+        android:strokeLineJoin="round" />
 </vector>

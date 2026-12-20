@@ -117,14 +117,15 @@ class AndroidPartsTest {
     }
 
     @Test
-    fun `a new pairing forgets the state of the old server`() {
-        val status = InMemoryStatusStore().apply {
+    fun `a new pairing forgets state, command log and approvals of the old server`() {
+        val status = PrefsStatusStore(context).apply {
             record(BridgeState.UNAUTHORIZED, NOW)
             recordContact(NOW)
         }
+        val commandLog = BridgeRuntime.commandLog(context)
+        commandLog.record(CommandLogEntry(NOW, "old", "alarm.disable", "claude", "done", null, delivered = true))
         val controller = Robolectric.buildActivity(PairActivity::class.java, pairIntent("https://sunrise.example.org"))
         controller.get().tokenStore = { InMemoryTokenStore() }
-        controller.get().statusStore = { status }
         val activity = controller.create().get()
 
         (ShadowDialog.getLatestDialog() as AlertDialog).getButton(DialogInterface.BUTTON_POSITIVE).performClick()
@@ -132,6 +133,7 @@ class AndroidPartsTest {
 
         assertNull(status.last())
         assertNull(status.lastContact())
+        assertTrue(commandLog.entries().isEmpty())
         // Below Android 17 nothing more to ask: the activity is done.
         assertTrue(activity.isFinishing)
     }
@@ -141,7 +143,7 @@ class AndroidPartsTest {
         val store = InMemoryTokenStore()
         val controller = Robolectric.buildActivity(PairActivity::class.java, pairIntent("https://sunrise.example.org"))
         controller.get().tokenStore = { store }
-        controller.get().statusStore = { InMemoryStatusStore() }
+        controller.get().forgetOldPairing = {}
         controller.get().sdkInt = LocalNetwork.FIRST_API
         val activity = controller.create().get()
 
@@ -157,6 +159,31 @@ class AndroidPartsTest {
         assertFalse(activity.isFinishing)
 
         activity.onRequestPermissionsResult(request.requestCode, request.requestedPermissions, intArrayOf(-1))
+        assertTrue(activity.isFinishing)
+    }
+
+    @Test
+    fun `a rotation while Android asks for the network does not ask to pair again`() {
+        val store = InMemoryTokenStore()
+        val first = Robolectric.buildActivity(PairActivity::class.java, pairIntent("https://sunrise.example.org"))
+        first.get().tokenStore = { store }
+        first.get().forgetOldPairing = {}
+        first.get().sdkInt = LocalNetwork.FIRST_API
+        first.create()
+        (ShadowDialog.getLatestDialog() as AlertDialog).getButton(DialogInterface.BUTTON_POSITIVE).performClick()
+        shadowOf(Looper.getMainLooper()).idle()
+        val saved = android.os.Bundle()
+        first.saveInstanceState(saved)
+        val dialogsBefore = ShadowDialog.getShownDialogs().size
+
+        val second = Robolectric.buildActivity(PairActivity::class.java, pairIntent("https://sunrise.example.org"))
+        second.get().tokenStore = { store }
+        second.get().sdkInt = LocalNetwork.FIRST_API
+        val activity = second.create(saved).get()
+
+        assertEquals(dialogsBefore, ShadowDialog.getShownDialogs().size)
+        assertFalse(activity.isFinishing)
+        activity.onRequestPermissionsResult(1, arrayOf(LocalNetwork.PERMISSION), intArrayOf(0))
         assertTrue(activity.isFinishing)
     }
 
