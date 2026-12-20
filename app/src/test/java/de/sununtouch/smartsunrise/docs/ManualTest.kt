@@ -9,7 +9,7 @@ import javax.xml.parsers.DocumentBuilderFactory
 
 /**
  * Checks the user manual in `docs/manual`, one Markdown file per language, against itself, the other language and the
- * texts of the app.
+ * texts of the app and of its bridge app.
  *
  * Unit tests run in the `app` directory, so the repository root is one level up. The Gradle test task lists
  * `docs/manual` as an input, so that a change of the text alone runs this test again.
@@ -93,7 +93,8 @@ class ManualTest {
     @Test
     fun `bold text is a text of the app in the same language`() {
         languages.forEach { language ->
-            val texts = appTexts(File(language.valuesDir.let { "src/main/res/$it/strings.xml" }))
+            // The remote control chapter also names the screens of the bridge app, which has texts of its own.
+            val texts = listOf("src/main/res", BRIDGE_RES).flatMap { appTexts(File("$it/${language.valuesDir}/strings.xml")) }
             val bold = BOLD.findAll(language.text).map { it.groupValues[1].collapseSpaces() }.toList()
             assertTrue("${language.code}: the manual names parts of the app", bold.isNotEmpty())
             val unknown = bold.filter { name -> texts.none { name in it } }.distinct()
@@ -158,6 +159,7 @@ class ManualTest {
 
     private companion object {
         val MANUAL_DIR = File("../docs/manual")
+        const val BRIDGE_RES = "../bridge/src/main/res"
         val HEADING = Regex("(#{1,6})\\s+(.+)")
         val CHAPTER = Regex("(\\d+)\\.\\s+.+")
         val LINK = Regex("\\[[^\\]]*]\\(([^)\\s]+)\\)")

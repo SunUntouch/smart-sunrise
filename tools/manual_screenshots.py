@@ -3,7 +3,9 @@
 Usage: python tools/manual_screenshots.py <serial> [--locale de-DE|en-US] [--theme dark|light] [--only timer,card-menu]
 
 Needs the same as store_screenshots.py: an emulator with Android 13 or newer whose adb shell may use `su 0` (an image
-without Google Play), the debug build installed, and Python with Pillow. Never run it on a real phone: it replaces all
+without Google Play), the debug build installed, and Python with Pillow. The pictures of the remote control also need
+the debug build of the bridge (`./gradlew :bridge:assembleDebug`), which they install; they pair it with a made-up
+server, so it never reaches one. Never run it on a real phone: it replaces all
 alarms and settings of the app and changes the clock.
 
 Each picture belongs to a placeholder `<!-- screenshot: <name> - ... -->` in docs/manual/de.md and en.md and is saved
@@ -28,13 +30,20 @@ WIDTH = 540
 TIME_ZONE_NOTE = "0|android|1001|TimeZoneDetector|1000"
 LANGUAGES = {"de-DE": "de", "en-US": "en"}
 RES = ROOT / "app/src/main/res"
+BRIDGE_NAMESPACE = f"{NAMESPACE}.bridge"
+BRIDGE_PACKAGE = f"{BRIDGE_NAMESPACE}.debug"
+BRIDGE_RES = ROOT / "bridge/src/main/res"
+# A pairing link with a made-up server and a token of the right form: the bridge pairs without asking the server.
+PAIR_LINK = "smartsunrise-bridge://pair?u=https%3A%2F%2Fsunrise.example.org&t=" + "x" * 43
+# The remote control with the first three groups on and the guard window at its default of 12 hours.
+REMOTE_SETTINGS = {"remote_group_1": True, "remote_group_2": True, "remote_group_3": True, "remote_guard_hours": 12}
 
 
-def strings(locale):
-    """The string resources of the app in [locale], English where a German text is missing."""
+def strings(locale, res=RES):
+    """The string resources of the app (or of the bridge, [res]) in [locale], English where a German text is missing."""
     texts = {}
     for folder in ["values"] + (["values-de"] if locale == "de-DE" else []):
-        for node in ElementTree.parse(RES / folder / "strings.xml").getroot().iter("string"):
+        for node in ElementTree.parse(res / folder / "strings.xml").getroot().iter("string"):
             texts[node.get("name")] = (node.text or "").replace("\\'", "'").replace('\\"', '"')
     return texts
 
@@ -47,6 +56,7 @@ class Manual:
         self.locale = locale
         self.dark = dark
         self.text = strings(locale)
+        self.bridge_text = strings(locale, BRIDGE_RES)
 
     def prepare(self, **arguments):
         # Without this, setting the time zone in prepare() leaves the note "Time zone changed" in the status bar.
@@ -251,6 +261,93 @@ def backup_restore(m):
     time.sleep(3)
 
 
+def prepare_remote(m):
+    """The sample alarms with the remote control switched on, the debug bridge installed and no earlier commands."""
+    m.device.adb("install", "-r", str(ROOT / "bridge/build/outputs/apk/debug/bridge-debug.apk"))
+    m.prepare(settings=REMOTE_SETTINGS)
+    m.device.shell(f"run-as {PACKAGE} rm -f {DATA}/files/remote-state.json {DATA}/files/remote-log.json")
+
+
+def remote_command(m, op, alarm_id=None):
+    """Runs one command through the executor of the app, as the bridge would, by the debug-only TestRemoteReceiver."""
+    alarm = f" --ei alarmId {alarm_id}" if alarm_id else ""
+    m.device.shell(f"am broadcast -n {PACKAGE}/{NAMESPACE}.debug.TestRemoteReceiver --es op {op}{alarm} --es client claude")
+    time.sleep(3)
+
+
+def remote_settings(m):
+    """The page Remote control, with one command in the log, so that the last command shows a time."""
+    prepare_remote(m)
+    demo_bar(m.device, "2140")
+    remote_command(m, "state.snapshot")
+    open_route(m.device, "settings?page=remote")
+
+
+def remote_notification(m, op, alarm_id):
+    """The notification shade with the one notification [op] on [alarm_id] leads to."""
+    prepare_remote(m)
+    demo_bar(m.device, "2140")
+    open_route(m.device, "list")
+    m.device.shell("input keyevent 3")
+    # The shade shows every notification: put away those of the emulator itself, such as "Serial console enabled" or
+    # the keyboard layout after a cold start.
+    for key in m.device.shell("cmd notification list").split():
+        if f"|{PACKAGE}|" not in key:
+            m.device.shell(f"cmd notification snooze --for 86400000 '{key}'")
+    remote_command(m, op, alarm_id)
+    m.device.shell("cmd statusbar expand-notifications")
+    time.sleep(2)
+
+
+def remote_approval(m):
+    # Sunday 21:40: "Work" rings on Monday at 6:30, within the guard window, so switching it off waits for a tap.
+    remote_notification(m, "alarm.disable", 1)
+
+
+def remote_undo(m):
+    # "Weekend" rings on Saturday, far outside the guard window, so switching it off goes through with Undo.
+    remote_notification(m, "alarm.disable", 3)
+
+
+def prepare_bridge(m, over_app=False):
+    """
+    A fresh debug bridge beside the app with the remote control on, everything on its check list done, and its question
+    before pairing on the screen: over the page Remote control of the app with [over_app], else over the home screen.
+    The page of the app names no app, unlike the list, whose title would read "Smart Sunrise Debug".
+    """
+    prepare_remote(m)
+    # The app plans its alarms anew when it starts and tells the bridge, which would then try the made-up server and
+    # show "Server not reachable". So start the app first and let that pass, then give the bridge a fresh start.
+    open_route(m.device, "list")
+    time.sleep(8)
+    m.device.shell(f"pm clear {BRIDGE_PACKAGE}; pm grant {BRIDGE_PACKAGE} android.permission.ACCESS_LOCAL_NETWORK; "
+                   f"cmd deviceidle whitelist +{BRIDGE_PACKAGE}")
+    demo_bar(m.device, "2140")
+    if over_app:
+        open_route(m.device, "settings?page=remote")
+    else:
+        m.device.shell("input keyevent 3")
+        time.sleep(1)
+    m.device.shell(f"am start -W -a android.intent.action.VIEW -d '{PAIR_LINK}' {BRIDGE_PACKAGE}")
+    time.sleep(2.5)
+
+
+def bridge_pair_dialog(m):
+    """The question of the bridge before it pairs, opened by a pairing link, as if it came from a message."""
+    prepare_bridge(m, over_app=True)
+
+
+def bridge_main(m):
+    """The screen of the bridge, paired with the made-up server and not yet in touch with it."""
+    prepare_bridge(m)
+    # The dialog of the platform writes its buttons in capitals.
+    confirm = m.bridge_text["pair_confirm"]
+    m.tap_text(confirm, confirm.upper())
+    time.sleep(1.5)
+    m.device.shell(f"am start -W -n {BRIDGE_PACKAGE}/{BRIDGE_NAMESPACE}.MainActivity")
+    time.sleep(3)
+
+
 # The names of the placeholders in the manual, in the order of its chapters.
 SHOTS = [
     ("welcome-permissions", welcome_permissions), ("setup-card", setup_card), ("add-menu", add_menu),
@@ -258,6 +355,8 @@ SHOTS = [
     ("sound-picker", sound_picker), ("alarm-screen", alarm_screen), ("switch-off-dialog", switch_off_dialog),
     ("card-menu", card_menu), ("timer", timer), ("stopwatch", stopwatch), ("world-clock-map", world_clock_map),
     ("widgets-home", widgets_home), ("games-grid", games_grid), ("backup-restore", backup_restore),
+    ("remote-settings", remote_settings), ("bridge-main", bridge_main), ("bridge-pair-dialog", bridge_pair_dialog),
+    ("remote-approval", remote_approval), ("remote-undo", remote_undo),
 ]
 
 
@@ -286,7 +385,7 @@ def main():
                     continue
                 take(manual)
                 device.shell(f"cmd notification snooze --for 86400000 '{TIME_ZONE_NOTE}'")
-                time.sleep(0.5)
+                time.sleep(1.5)
                 picture = folder / f"{name}-{theme}.png"
                 shot = Image.open(io.BytesIO(device.adb("exec-out", "screencap", "-p"))).convert("RGB")
                 shot = shot.resize((WIDTH, round(shot.height * WIDTH / shot.width)), Image.LANCZOS)
