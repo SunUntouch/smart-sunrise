@@ -7,7 +7,7 @@
 <ul>
 <li>Der Server sammelt die Befehle und weckt die Brücke; sie holt sie ab und gibt jeden einzeln an Smart Sunrise auf dem Handy weiter</li>
 <li>Smart Sunrise prüft jeden Befehl und entscheidet; die Brücke meldet das Ergebnis und die geänderten Wecker an den Server zurück</li>
-<li>In Smart Sunrise bleibt alles aus, bis du es einschaltest, und du legst fest, was erlaubt ist: Lesen; Ein-/Ausschalten und Aussetzen; Anlegen, Ändern, Löschen; den laufenden Wecker steuern</li>
+<li>In Smart Sunrise bleibt alles aus, bis du es einschaltest, und du legst fest, was erlaubt ist: Lesen; Ein-/Ausschalten und Aussetzen; Anlegen, Ändern, Löschen; den laufenden Wecker steuern (Stopp, Schlummern, Licht aus)</li>
 <li>Ein Schutzfenster in Smart Sunrise verlangt einen Tipp am Handy, bevor ein Befehl einen bald klingelnden Wecker abschwächt</li>
 </ul>
 

@@ -1,6 +1,8 @@
 package de.sununtouch.smartsunrise.bridge.ui
 
 import android.graphics.Bitmap
+import android.graphics.Canvas
+import androidx.core.content.ContextCompat
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
@@ -115,6 +117,28 @@ class BridgeScreenshotTest(private val dark: Boolean, private val language: Stri
         save("bridge-icon", compose.onRoot())
     }
 
+    /**
+     * The store icon of the bridge, 512 x 512 (`bridge/fastlane/metadata/android/<locale>/images/icon.png`): both layers
+     * of the launcher icon, full-bleed and without a mask, cut to the visible 72 x 72 middle of their 108 x 108
+     * drawing, as `tools/store_frames.py` draws the icon of the app. Copy the PNG into both locales after a change of
+     * the launcher icon.
+     */
+    @Test
+    fun storeIcon() {
+        Assume.assumeTrue(dark && language == "en")
+        val size = STORE_ICON_SIZE
+        val inset = (size * 108 / 72 - size) / 2
+        val bitmap = Bitmap.createBitmap(size, size, Bitmap.Config.ARGB_8888)
+        val canvas = Canvas(bitmap)
+        val context = RuntimeEnvironment.getApplication()
+        for (layer in listOf(R.drawable.ic_launcher_background, R.drawable.ic_launcher_foreground)) {
+            val drawable = checkNotNull(ContextCompat.getDrawable(context, layer))
+            drawable.setBounds(-inset, -inset, size + inset, size + inset)
+            drawable.draw(canvas)
+        }
+        write("bridge-store-icon", bitmap)
+    }
+
     @Test
     fun stale() = capture("bridge-stale") {
         val day = BridgeUiState.STALE_AFTER_MS
@@ -143,14 +167,18 @@ class BridgeScreenshotTest(private val dark: Boolean, private val language: Stri
     private fun Themed(content: @Composable () -> Unit) =
         BridgeTheme(darkTheme = isSystemInDarkTheme(), dynamicColor = false, content = content)
 
-    private fun save(name: String, node: SemanticsNodeInteraction) {
-        val bitmap = node.captureToImage().asAndroidBitmap()
+    private fun save(name: String, node: SemanticsNodeInteraction) = write(name, node.captureToImage().asAndroidBitmap())
+
+    private fun write(name: String, bitmap: Bitmap) {
         val dir = File(System.getProperty("screenshotDir") ?: "build/screenshots")
         val file = File(dir, "$name/$variant.png").apply { parentFile?.mkdirs() }
         file.outputStream().use { bitmap.compress(Bitmap.CompressFormat.PNG, 100, it) }
     }
 
     companion object {
+        /** The side of the store icon in pixels, as F-Droid and Google Play want it. */
+        private const val STORE_ICON_SIZE = 512
+
         @JvmStatic
         @ParameterizedRobolectricTestRunner.Parameters(name = "{0}-{1}")
         fun variants(): List<Array<Any>> = listOf(true, false).flatMap { dark ->

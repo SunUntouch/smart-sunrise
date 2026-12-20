@@ -7,7 +7,7 @@
 <ul>
 <li>The server queues the commands and wakes the bridge, which fetches them and hands each one to Smart Sunrise on the phone</li>
 <li>Smart Sunrise checks every command and decides; the bridge sends the result and the changed alarms back to the server</li>
-<li>In Smart Sunrise everything stays off until you switch it on, and you choose what is allowed: read; switch on and off; create, change and delete; control the running alarm</li>
+<li>In Smart Sunrise everything stays off until you switch it on, and you choose what is allowed: read; switch on and off, skip; create, change and delete; control the running alarm (stop, snooze, light off)</li>
 <li>A guard window in Smart Sunrise asks for a tap on the phone before a command weakens an alarm that rings soon</li>
 </ul>
 
