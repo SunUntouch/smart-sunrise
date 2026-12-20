@@ -561,12 +561,15 @@ Wecker klingeln morgen?“ oder sagst „Setz meinen Wecker morgen aus“.
 Die Fernsteuerung ist von Anfang an aus. Du brauchst sie nur, wenn du einen eigenen Server betreibst, etwa zu Hause
 neben Home Assistant. Ohne Fernsteuerung funktioniert Smart Sunrise ganz normal.
 
+Die Fernsteuerung und die Brücke kommen ab der nächsten Version nach 1.0.0. In 1.0.0 gibt es sie noch nicht.
+
 ### Was du dafür brauchst
 
 - **Smart Sunrise Brücke**: eine kleine Begleit-App auf demselben Handy. Nur sie hat Internetzugriff, Smart Sunrise
-  selbst hat weiterhin keinen. Du findest sie auf der Seite „Releases“ als Datei `smart-sunrise-bridge-<Version>.apk`.
-  Nimm sie aus derselben Quelle wie Smart Sunrise, am besten aus demselben Release. Beide Apps müssen mit demselben
-  Schlüssel signiert sein, sonst lässt Smart Sunrise die Brücke nicht herein.
+  selbst hat weiterhin keinen. Ab der ersten Version mit Fernsteuerung findest du sie auf der Seite „Releases“ als Datei
+  `smart-sunrise-bridge-<Version>.apk`. Nimm sie aus derselben Quelle wie Smart Sunrise, am besten aus demselben
+  Release. Beide Apps müssen mit demselben Schlüssel signiert sein, sonst lässt Smart Sunrise die Brücke nicht
+  herein.
 - **Einen eigenen Server mit sunrise-mcp**: ein kleines Programm aus diesem Projekt, das du selbst betreibst. Einen
   öffentlichen Dienst gibt es nicht. Der Server braucht eine https-Adresse mit einem Zertifikat, dem Android vertraut.
   Er sollte nur aus deinem Heimnetz oder über ein VPN erreichbar sein. Wie man ihn einrichtet, steht (auf Englisch) in
@@ -690,9 +693,10 @@ Englisch) in [server/README.md](../../server/README.md#deploy).
 Gut zu wissen:
 
 - Die Companion-App muss mit deinem Home Assistant verbunden sein und Benachrichtigungen empfangen können. Die Variante
-  aus dem Play Store bekommt Benachrichtigungen auch unterwegs. Die Variante ohne Google-Dienste (zum Beispiel von
-  F-Droid) bekommt sie nur, solange sie direkt mit Home Assistant verbunden ist, also meist nur zu Hause oder über
-  VPN.
+  aus dem Play Store kann Benachrichtigungen auch unterwegs bekommen. Die Variante ohne Google-Dienste (zum Beispiel
+  von F-Droid) bekommt sie unter Umständen nur, solange sie direkt mit Home Assistant verbunden ist, also oft nur zu
+  Hause oder über VPN. Wie das geht, steht (auf Englisch) in der
+  [Anleitung der Companion-App zu „Local Push“](https://companion.home-assistant.io/docs/notifications/notification-local/).
 - Unterwegs kommt der Stups vielleicht an, aber die Brücke erreicht deinen Server nur über das VPN. Ohne VPN meldet der
   Assistent „Handy nicht erreicht“, und am Handy ändert sich nichts.
 
@@ -734,7 +738,7 @@ nicht sofort aus. Stattdessen erscheint eine Benachrichtigung **Am Handy erlaube
 „Arbeit 06:30“ ausschalten“.
 
 - Tippe auf **Erlauben**, dann wird der Befehl ausgeführt.
-- Tippe auf **Ablehnen**, dann bleibt alles, wie es ist.
+- Tippe auf **Ablehnen**, dann bleibt alles, wie es ist. Im Protokoll steht dann **Am Handy abgelehnt**.
 - Tippst du 10 Minuten lang auf nichts, verfällt der Befehl. Im Protokoll steht dann **Keine Antwort am Handy**.
 
 Einschalten, Anlegen und eine frühere Uhrzeit fragen nie nach. Befehle an einen gerade laufenden Wecker fragen auch
@@ -746,11 +750,14 @@ ausgeführt. Am Sonntag um 22 Uhr sind es nur noch 8 Stunden und 30 Minuten. Dan
 
 ### Rückgängig machen und das Protokoll
 
-Jede Änderung von außen zeigt eine Benachrichtigung **Von außen geändert**, zum Beispiel „Claude hat „Arbeit 06:30“
-ausgeschaltet“. Mit **Rückgängig** stellst du den Wecker genau so wieder her, wie er vorher war. Das geht auch bei
-einem gelöschten Wecker. Einen von außen angelegten Wecker entfernt **Rückgängig** wieder. Die Benachrichtigung bleibt
-bis zum nächsten Lauf des Weckers, höchstens 24 Stunden. Hast du den Wecker inzwischen gesperrt, bleibt er, wie er
-ist.
+Jede Änderung an einem Wecker von außen zeigt eine Benachrichtigung **Von außen geändert**, zum Beispiel „Claude hat
+„Arbeit 06:30“ ausgeschaltet“. Mit **Rückgängig** stellst du den Wecker genau so wieder her, wie er vorher war. Das
+geht auch bei einem gelöschten Wecker. Einen von außen angelegten Wecker entfernt **Rückgängig** wieder. Die
+Benachrichtigung bleibt bis zum nächsten Lauf des Weckers, höchstens 24 Stunden. Hast du den Wecker inzwischen
+gesperrt, bleibt er, wie er ist.
+
+Stopp, Schlummern und **Licht aus** an einem laufenden Wecker zeigen keine solche Benachrichtigung und lassen sich
+nicht rückgängig machen.
 
 Alle Befehle stehen im Protokoll der Fernsteuerung: Öffne die **Einstellungen**, dann **Fernsteuerung**, und tippe auf
 **Protokoll ansehen**. Jeder Eintrag zeigt die Zeit, wer den Befehl geschickt hat, was er wollte und was daraus wurde.
@@ -806,6 +813,11 @@ Im Protokoll steht, warum:
   automatisch aus dem Netz holen.
 - **Abgelehnt: zu viele Änderungen in der letzten Stunde**: Warte ein wenig.
 - **Abgelehnt: abgelaufen**: Der Befehl kam zu spät an, etwa bei schlechtem Netz. Am Wecker hat sich nichts geändert.
+- **Am Handy abgelehnt** und **Keine Antwort am Handy**: siehe
+  [Das Schutzfenster](#das-schutzfenster-rückfrage-am-handy).
+- Dazu kommen ein paar selbsterklärende Meldungen: **Abgelehnt: doppelt gesendet**,
+  **Abgelehnt: Wecker gibt es nicht**, **Abgelehnt: Wecker läuft nicht**, **Abgelehnt: Wecker kann nicht schlummern**,
+  **Abgelehnt: nicht lesbar** und **Abgelehnt: Befehl unbekannt**. Auch dann hat sich am Wecker nichts geändert.
 
 **Der Assistent kennt eine Änderung noch nicht.**
 Der Assistent antwortet aus dem letzten Stand, den die Brücke gemeldet hat, und nennt dazu „Stand:“ mit einer

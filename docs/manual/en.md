@@ -540,12 +540,14 @@ ring tomorrow?" or say "Skip my alarm tomorrow".
 The remote control is off from the start. You only need it if you run a server of your own, for example at home next to
 Home Assistant. Without the remote control, Smart Sunrise works just as usual.
 
+The remote control and the bridge come with the first release after 1.0.0. Version 1.0.0 does not have them yet.
+
 ### What you need
 
 - **Smart Sunrise Bridge**: a small companion app on the same phone. Only the bridge has internet access; Smart Sunrise
-  itself still has none. You find it on the Releases page as the file `smart-sunrise-bridge-<version>.apk`. Take it from
-  the same source as Smart Sunrise, best from the same release. Both apps must be signed with the same key, otherwise
-  Smart Sunrise does not let the bridge in.
+  itself still has none. From the first release with the remote control on, you find it on the Releases page as the
+  file `smart-sunrise-bridge-<version>.apk`. Take it from the same source as Smart Sunrise, best from the same
+  release. Both apps must be signed with the same key, otherwise Smart Sunrise does not let the bridge in.
 - **A server of your own with sunrise-mcp**: a small program from this project that you run yourself. There is no
   public service. The server needs an https address with a certificate that Android trusts. It should only be
   reachable from your home network or through a VPN. How to set it up is described in
@@ -665,8 +667,9 @@ Assistant user of its own without admin rights, and the name of your phone in Ho
 Good to know:
 
 - The companion app must be connected to your Home Assistant and able to receive notifications. The version from the
-  Play Store receives notifications on the go as well. The version without Google services (for example from F-Droid)
-  only receives them while it is connected to Home Assistant directly, so mostly only at home or through a VPN.
+  Play Store can receive notifications on the go as well. The version without Google services (for example from
+  F-Droid) may only receive them while it is connected to Home Assistant directly, so often only at home or through a
+  VPN. How this works is described in the [companion app documentation on "Local Push"](https://companion.home-assistant.io/docs/notifications/notification-local/).
 - On the go, the poke may arrive, but the bridge only reaches your server through the VPN. Without a VPN, the assistant
   reports that the phone was not reached, and nothing changes on the phone.
 
@@ -706,7 +709,7 @@ away. If the next run of this alarm lies within the guard window, Smart Sunrise 
 Instead a notification **Allow on the phone?** shows, for example "Claude wants to switch off “Work 6:30 AM”".
 
 - Tap **Allow**, and the command runs.
-- Tap **Reject**, and everything stays as it is.
+- Tap **Reject**, and everything stays as it is. The log then says **Rejected on the phone**.
 - If you tap nothing for 10 minutes, the command expires. The log then says **No answer on the phone**.
 
 Switching on, creating and an earlier time never ask. Commands to an alarm that is running right now do not ask either.
@@ -717,10 +720,12 @@ at 10 pm it is only 8 hours and 30 minutes away. Then the phone asks.
 
 ### Undo and the log
 
-Every change from outside shows a notification **Changed from outside**, for example "Claude switched off “Work 6:30
-AM”". With **Undo** you put the alarm back exactly as it was. That works for a deleted alarm too. An alarm created from
-outside is removed again by **Undo**. The notification stays until the next run of the alarm, for at most 24 hours. If
-you have locked the alarm since, it stays as it is.
+Every change to an alarm from outside shows a notification **Changed from outside**, for example "Claude switched off
+“Work 6:30 AM”". With **Undo** you put the alarm back exactly as it was. That works for a deleted alarm too. An
+alarm created from outside is removed again by **Undo**. The notification stays until the next run of the alarm, for
+at most 24 hours. If you have locked the alarm since, it stays as it is.
+
+Stop, snooze and **Light off** on a running alarm show no such notification and cannot be undone.
 
 All commands are in the log of the remote control: open **Settings**, then **Remote control**, and tap **View log**.
 Each entry shows the time, who sent the command, what it wanted and what came of it. The app keeps the last 200
@@ -775,11 +780,16 @@ The log says why:
   time from the network automatically.
 - **Refused: too many changes in the last hour**: wait a while.
 - **Refused: expired**: the command arrived too late, for example on a bad network. Nothing changed on the alarm.
+- **Rejected on the phone** and **No answer on the phone**: see
+  [The guard window](#the-guard-window-asking-on-the-phone).
+- There are a few more self-explanatory ones: **Refused: sent twice**, **Refused: no such alarm**,
+  **Refused: the alarm is not running**, **Refused: the alarm cannot snooze**, **Refused: not readable** and
+  **Refused: unknown command**. Then, too, nothing changed on the alarm.
 
 **The assistant does not know about a change yet.**
 The assistant answers from the last state the bridge reported, and names the time of that state (the server writes
-"Stand:" and the time, as it answers in German). Ask it for a fresh
-list, and it fetches the state from the phone again.
+"Stand:" and the time, as it answers in German). Ask it for a fresh list, and it fetches the state from the phone
+again.
 
 ## 12. FAQ
 
