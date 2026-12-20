@@ -55,6 +55,9 @@ version scheme existed.
 - After an alarm was stopped during its light, changing it before its wake-up time, even only its name, no longer
   makes it ring once more at that wake-up time, and skipping its next run skips the next one instead of the run that
   had already ended
+- When the alarms were planned twice at the same moment, for example after an update while the app was opening, a
+  system alarm could be left behind that no later change or deletion reached. It never started the alarm, but it
+  stayed in the list of system alarms, as a second light start or wake-up time, until its time had passed
 
 ## [1.0.0] - 2026-12-19
 
