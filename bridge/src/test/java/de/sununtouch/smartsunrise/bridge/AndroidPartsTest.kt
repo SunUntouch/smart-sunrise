@@ -52,6 +52,8 @@ class AndroidPartsTest {
             .getPackageInfo(context.packageName, android.content.pm.PackageManager.GET_PERMISSIONS)
             .requestedPermissions.orEmpty().toList()
         assertTrue(Manifest.permission.INTERNET in requested)
+        // The jobs have a network constraint: without it, schedule() throws from targetSdk 34 (Robolectric does not).
+        assertTrue(Manifest.permission.ACCESS_NETWORK_STATE in requested)
         assertTrue(LocalNetwork.PERMISSION in requested)
         assertTrue(BridgeNames.remoteControlPermission() in requested)
     }
