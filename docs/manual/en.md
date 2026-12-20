@@ -548,14 +548,14 @@ The remote control and the bridge come with the first release after 1.0.0. Versi
   itself still has none. From the first release with the remote control on, you find it on the Releases page as the
   file `smart-sunrise-bridge-<version>.apk`. Take it from the same source as Smart Sunrise, best from the same
   release. Both apps must be signed with the same key, otherwise Smart Sunrise does not let the bridge in.
-- **A server of your own with sunrise-mcp**: a small program from this project that you run yourself. There is no
+- A server of your own with sunrise-mcp: a small program from this project that you run yourself. There is no
   public service. The server needs an https address with a certificate that Android trusts. It should only be
   reachable from your home network or through a VPN. How to set it up is described in
   [server/README.md](../../server/README.md).
-- **Home Assistant with the companion app on the phone**: through it the server wakes the bridge when a command waits
+- Home Assistant with the companion app on the phone: through it the server wakes the bridge when a command waits
   (the "poke", see below). Without Home Assistant, the bridge only fetches commands when you tap **Fetch now** in it.
-- **On the go, a VPN** into your home network, for example the VPN of your router.
-- **An assistant with MCP**, which the person running the server gives the address and a key of its own.
+- On the go, a VPN into your home network, for example the VPN of your router.
+- An assistant with MCP, which the person running the server gives the address and a key of its own.
 
 This is how the parts fit together:
 
@@ -599,6 +599,11 @@ the outside. When an alarm changes, though, the bridge reports the new state to 
 At the bottom of the page you see whether the bridge is installed (**Bridge installed**), when the **Last command**
 came, and with **View log** all commands of the recent past.
 
+<picture>
+  <source media="(prefers-color-scheme: light)" srcset="images/en/remote-settings-light.png">
+  <img src="images/en/remote-settings-dark.png" width="270" alt="the page Remote control with the switches of the groups, the guard window at 12 hours and Bridge installed">
+</picture>
+
 ### Set up the bridge
 
 1. Install the bridge the same way as the app itself (see chapter 1).
@@ -633,6 +638,15 @@ When the card says **Everything is set up.**, only the pairing is left.
 A new pairing link replaces the old pairing, and the old key no longer works. With **Unpair**, the bridge forgets the
 server and its key. Your alarms stay as they are.
 
+<picture>
+  <source media="(prefers-color-scheme: light)" srcset="images/en/bridge-pair-dialog-light.png">
+  <img src="images/en/bridge-pair-dialog-dark.png" width="270" alt="the question Pair the bridge? with the name of the server and the buttons Cancel and Pair">
+</picture>
+<picture>
+  <source media="(prefers-color-scheme: light)" srcset="images/en/bridge-main-light.png">
+  <img src="images/en/bridge-main-dark.png" width="270" alt="the bridge with Paired, no contact yet, the card Pairing and the finished card Ready to use">
+</picture>
+
 The bridge keeps the key encrypted on the phone, and it goes into no backup. On a new phone, you therefore pair the
 bridge again.
 
@@ -641,12 +655,12 @@ bridge again.
 Android stops apps in the background to save power, at night most of all (the "Doze" mode). For the bridge to answer
 right away at night too, it needs the same permissions as the alarm itself:
 
-- **All phones:** in the app info of the bridge, set the battery use to "Unrestricted".
-- **Xiaomi (HyperOS, MIUI):** also allow "Autostart" and set the battery saver to "No restrictions". The bridge cannot
+- All phones: in the app info of the bridge, set the battery use to "Unrestricted".
+- Xiaomi (HyperOS, MIUI): also allow "Autostart" and set the battery saver to "No restrictions". The bridge cannot
   always read the autostart switch. Then check it yourself.
-- **Samsung:** set the battery use of the bridge to "Unrestricted", and make sure that the bridge is not on a list of
+- Samsung: set the battery use of the bridge to "Unrestricted", and make sure that the bridge is not on a list of
   sleeping apps in the battery settings.
-- **Other vendors:** in the system settings of the bridge, look for battery, background or autostart, and allow it to
+- Other vendors: in the system settings of the bridge, look for battery, background or autostart, and allow it to
   run without restrictions. The names differ from vendor to vendor.
 
 If the poke still does not arrive at night, give the same permissions to the Home Assistant companion app as well.
@@ -684,21 +698,21 @@ Good to know:
 
 These rules apply:
 
-- **Only some fields:** the sound, the look of the light, the task to stop, snoozing and everything else are set only
+- Only some fields: the sound, the look of the light, the task to stop, snoozing and everything else are set only
   in the app. A new alarm from outside is switched on and gets the usual settings of a new alarm for everything else.
   Without days it rings once.
-- **Deleting takes two steps:** the assistant first gets a preview with a code. Only when it confirms the code within 2
+- Deleting takes two steps: the assistant first gets a preview with a code. Only when it confirms the code within 2
   minutes is the alarm deleted. The code works once.
-- **Locked alarms:** an alarm that is **Delete-protected** or **Fully locked** (see chapter 5) can only be read from
+- Locked alarms: an alarm that is **Delete-protected** or **Fully locked** (see chapter 5) can only be read from
   outside. So it cannot be switched on and off or skipped from outside either, and while it rings, not stopped or
   snoozed.
-- **Stop and the task to stop:** if the ringing alarm has a task, a command from outside does not stop it. Instead the
+- Stop and the task to stop: if the ringing alarm has a task, a command from outside does not stop it. Instead the
   phone asks for the task, and the alarm keeps ringing until you solve it. Snoozing and **Light off** still work.
-- **The run counts:** commands to a running alarm name exactly this alarm. If it has ended in the meantime, nothing
+- The run counts: commands to a running alarm name exactly this alarm. If it has ended in the meantime, nothing
   happens, and the command does not hit another alarm either.
-- **Limits:** at most 20 changes per hour. Each command counts only once and expires after 90 seconds. Smart Sunrise
+- Limits: at most 20 changes per hour. Each command counts only once and expires after 90 seconds. Smart Sunrise
   never repeats anything on its own.
-- **Not from outside:** timer, stopwatch, templates and the world clock.
+- Not from outside: timer, stopwatch, templates and the world clock.
 
 Any error and anything unclear leaves the alarm as it is.
 
@@ -711,6 +725,11 @@ Instead a notification **Allow on the phone?** shows, for example "Claude wants 
 - Tap **Allow**, and the command runs.
 - Tap **Reject**, and everything stays as it is. The log then says **Rejected on the phone**.
 - If you tap nothing for 10 minutes, the command expires. The log then says **No answer on the phone**.
+
+<picture>
+  <source media="(prefers-color-scheme: light)" srcset="images/en/remote-approval-light.png">
+  <img src="images/en/remote-approval-dark.png" width="270" alt="the notification Allow on the phone? with the buttons Allow and Reject">
+</picture>
 
 Switching on, creating and an earlier time never ask. Commands to an alarm that is running right now do not ask either.
 
@@ -725,6 +744,11 @@ Every change to an alarm from outside shows a notification **Changed from outsid
 alarm created from outside is removed again by **Undo**. The notification stays until the next run of the alarm, for
 at most 24 hours. If you have locked the alarm since, it stays as it is.
 
+<picture>
+  <source media="(prefers-color-scheme: light)" srcset="images/en/remote-undo-light.png">
+  <img src="images/en/remote-undo-dark.png" width="270" alt="the notification Changed from outside with the button Undo">
+</picture>
+
 Stop, snooze and **Light off** on a running alarm show no such notification and cannot be undone.
 
 All commands are in the log of the remote control: open **Settings**, then **Remote control**, and tap **View log**.
@@ -733,20 +757,21 @@ commands. The bridge shows the last ten under **Last commands**.
 
 ### Security and privacy
 
-- **Smart Sunrise stays without internet.** Only the bridge has internet access, and it only talks to the server you
+- Smart Sunrise stays without internet. Only the bridge has internet access, and it only talks to the server you
   paired it with. Neither of the two apps has ads or trackers.
-- **Only the matching bridge gets in.** Android only lets an app reach the remote control if it is signed with the
+- Only the matching bridge gets in. Android only lets an app reach the remote control if it is signed with the
   same key as Smart Sunrise. Smart Sunrise checks the signature once more by itself. Other apps on the phone cannot
   reach your alarms.
-- **You decide on the phone.** The four switches, the guard window and the locks apply whatever the server allows. On
+- You decide on the phone. The four switches, the guard window and the locks apply whatever the server allows. On
   the server, each assistant also gets a key of its own and fixed groups. So an assistant can, for example, be allowed
   to read only.
-- **Switching it off works at any time:** switch the groups off in the settings, tap **Unpair** in the bridge, or
+- Switching it off works at any time: switch the groups off in the settings, tap **Unpair** in the bridge, or
   uninstall the bridge.
 
 ### When something does not work
 
-**The assistant reports that the phone was not reached, or the command waits to be fetched.**
+#### The assistant reports that the phone was not reached, or the command waits to be fetched
+
 The bridge has not fetched the command.
 
 1. Open the bridge and read what it says at the top (see the table below).
@@ -767,11 +792,13 @@ A command that expired has changed nothing. Ask the assistant to try again.
 | **Server not reachable** | Check the Wi-Fi or the VPN, and whether the server is running. |
 | **Smart Sunrise not reached** | Under **Ready to use**, check that Smart Sunrise is installed and lets the bridge in. Your alarms were not changed. |
 
-**It works during the day, but not at night.**
+#### It works during the day, but not at night
+
 Then Android holds the bridge or the companion app back while the phone sleeps. Check the permissions under
 [Battery and autostart](#battery-and-autostart).
 
-**The command was refused.**
+#### The command was refused
+
 The log says why:
 
 - **Refused: switched off in the settings**: the group is switched off on the page **Remote control**.
@@ -786,7 +813,8 @@ The log says why:
   **Refused: the alarm is not running**, **Refused: the alarm cannot snooze**, **Refused: not readable** and
   **Refused: unknown command**. Then, too, nothing changed on the alarm.
 
-**The assistant does not know about a change yet.**
+#### The assistant does not know about a change yet
+
 The assistant answers from the last state the bridge reported, and names the time of that state (the server writes
 "Stand:" and the time, as it answers in German). Ask it for a fresh list, and it fetches the state from the phone
 again.

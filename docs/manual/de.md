@@ -570,15 +570,15 @@ Die Fernsteuerung und die Brücke kommen ab der nächsten Version nach 1.0.0. In
   `smart-sunrise-bridge-<Version>.apk`. Nimm sie aus derselben Quelle wie Smart Sunrise, am besten aus demselben
   Release. Beide Apps müssen mit demselben Schlüssel signiert sein, sonst lässt Smart Sunrise die Brücke nicht
   herein.
-- **Einen eigenen Server mit sunrise-mcp**: ein kleines Programm aus diesem Projekt, das du selbst betreibst. Einen
+- Einen eigenen Server mit sunrise-mcp: ein kleines Programm aus diesem Projekt, das du selbst betreibst. Einen
   öffentlichen Dienst gibt es nicht. Der Server braucht eine https-Adresse mit einem Zertifikat, dem Android vertraut.
   Er sollte nur aus deinem Heimnetz oder über ein VPN erreichbar sein. Wie man ihn einrichtet, steht (auf Englisch) in
   [server/README.md](../../server/README.md).
-- **Home Assistant mit der Companion-App auf dem Handy**: Darüber weckt der Server die Brücke, wenn ein Befehl wartet
+- Home Assistant mit der Companion-App auf dem Handy: Darüber weckt der Server die Brücke, wenn ein Befehl wartet
   (der „Stups“, siehe unten). Ohne Home Assistant holt die Brücke Befehle nur ab, wenn du in ihr auf **Jetzt abrufen**
   tippst.
-- **Für unterwegs ein VPN** in dein Heimnetz, zum Beispiel das VPN deines Routers.
-- **Einen Assistenten mit MCP**, dem der Betreiber des Servers die Adresse und einen eigenen Zugangsschlüssel gibt.
+- Für unterwegs ein VPN in dein Heimnetz, zum Beispiel das VPN deines Routers.
+- Einen Assistenten mit MCP, dem der Betreiber des Servers die Adresse und einen eigenen Zugangsschlüssel gibt.
 
 So hängen die Teile zusammen:
 
@@ -623,6 +623,11 @@ nach außen offen. Ändert sich ein Wecker, meldet die Brücke den neuen Stand a
 Unten auf der Seite siehst du, ob die Brücke installiert ist (**Brücke installiert**), wann der **Letzte Befehl** kam,
 und mit **Protokoll ansehen** alle Befehle der letzten Zeit.
 
+<picture>
+  <source media="(prefers-color-scheme: light)" srcset="images/de/remote-settings-light.png">
+  <img src="images/de/remote-settings-dark.png" width="270" alt="die Seite Fernsteuerung mit den Schaltern für die Gruppen, dem Schutzfenster von 12 Stunden und Brücke installiert">
+</picture>
+
 ### Die Brücke einrichten
 
 1. Installiere die Brücke wie die App selbst (siehe Kapitel 1).
@@ -659,6 +664,15 @@ Steht oben auf der Karte **Alles eingerichtet.**, fehlt nur noch die Kopplung.
 Ein neuer Kopplungslink ersetzt die alte Kopplung, und der alte Schlüssel gilt dann nicht mehr. Mit **Entkoppeln**
 vergisst die Brücke den Server und ihren Schlüssel. Deine Wecker bleiben dabei, wie sie sind.
 
+<picture>
+  <source media="(prefers-color-scheme: light)" srcset="images/de/bridge-pair-dialog-light.png">
+  <img src="images/de/bridge-pair-dialog-dark.png" width="270" alt="die Frage Brücke koppeln? mit dem Namen des Servers und den Knöpfen Abbrechen und Koppeln">
+</picture>
+<picture>
+  <source media="(prefers-color-scheme: light)" srcset="images/de/bridge-main-light.png">
+  <img src="images/de/bridge-main-dark.png" width="270" alt="die Brücke mit Gekoppelt, noch kein Kontakt, der Karte Kopplung und der erledigten Karte Bereitschaft">
+</picture>
+
 Den Schlüssel speichert die Brücke verschlüsselt auf dem Handy, und er landet in keiner Sicherung. Auf einem neuen
 Handy koppelst du die Brücke deshalb neu.
 
@@ -667,12 +681,12 @@ Handy koppelst du die Brücke deshalb neu.
 Android hält Apps im Hintergrund an, um Strom zu sparen, nachts besonders stark (der „Doze“-Modus). Damit die Brücke
 auch nachts sofort reagiert, braucht sie dieselben Freigaben wie der Wecker selbst:
 
-- **Alle Handys:** In den App-Infos der Brücke die Akkunutzung auf „Nicht eingeschränkt“ stellen.
-- **Xiaomi (HyperOS, MIUI):** zusätzlich „Autostart“ erlauben und den Energiesparmodus auf „Keine Einschränkungen“
+- Alle Handys: In den App-Infos der Brücke die Akkunutzung auf „Nicht eingeschränkt“ stellen.
+- Xiaomi (HyperOS, MIUI): zusätzlich „Autostart“ erlauben und den Energiesparmodus auf „Keine Einschränkungen“
   stellen. Die Brücke kann den Autostart-Schalter nicht immer auslesen. Prüfe ihn dann selbst.
-- **Samsung:** Die Akkunutzung der Brücke auf „Nicht eingeschränkt“ stellen und darauf achten, dass die Brücke in den
+- Samsung: Die Akkunutzung der Brücke auf „Nicht eingeschränkt“ stellen und darauf achten, dass die Brücke in den
   Akku-Einstellungen nicht in einer Liste schlafender Apps steht.
-- **Andere Hersteller:** In den Systemeinstellungen der Brücke nach Akku, Hintergrund oder Autostart suchen und ihr
+- Andere Hersteller: In den Systemeinstellungen der Brücke nach Akku, Hintergrund oder Autostart suchen und ihr
   erlauben, ohne Einschränkungen zu laufen. Die Namen sind bei jedem Hersteller anders.
 
 Kommt der Stups nachts trotzdem nicht an, gib dieselben Freigaben auch der Companion-App von Home Assistant.
@@ -711,22 +725,22 @@ Gut zu wissen:
 
 Dabei gelten diese Regeln:
 
-- **Nur bestimmte Felder:** Ton, Aussehen des Lichts, Aufgabe zum Ausschalten, Schlummern und alles andere stellst du
+- Nur bestimmte Felder: Ton, Aussehen des Lichts, Aufgabe zum Ausschalten, Schlummern und alles andere stellst du
   nur in der App ein. Ein neuer Wecker von außen ist eingeschaltet und bekommt für alles Übrige die normalen
   Einstellungen eines neuen Weckers. Ohne Tage klingelt er einmal.
-- **Löschen in zwei Schritten:** Der Assistent bekommt zuerst eine Vorschau mit einem Code. Erst wenn er den Code
+- Löschen in zwei Schritten: Der Assistent bekommt zuerst eine Vorschau mit einem Code. Erst wenn er den Code
   innerhalb von 2 Minuten bestätigt, wird gelöscht. Der Code gilt nur einmal.
-- **Gesperrte Wecker:** Ein Wecker mit **Löschschutz** oder **Ganz gesperrt** (siehe Kapitel 5) lässt sich von außen
+- Gesperrte Wecker: Ein Wecker mit **Löschschutz** oder **Ganz gesperrt** (siehe Kapitel 5) lässt sich von außen
   nur lesen. Er lässt sich von außen also auch nicht ein- und ausschalten oder aussetzen, und klingelt er, auch nicht
   stoppen oder schlummern.
-- **Stopp und die Aufgabe zum Ausschalten:** Hat der klingelnde Wecker eine Aufgabe, stoppt ein Befehl von außen ihn
+- Stopp und die Aufgabe zum Ausschalten: Hat der klingelnde Wecker eine Aufgabe, stoppt ein Befehl von außen ihn
   nicht. Stattdessen verlangt das Handy die Aufgabe, und der Wecker klingelt weiter, bis du sie löst. Schlummern und
   **Licht aus** gehen auch dann.
-- **Der Lauf zählt:** Befehle an einen laufenden Wecker nennen genau diesen Wecker. Ist er inzwischen zu Ende, passiert
+- Der Lauf zählt: Befehle an einen laufenden Wecker nennen genau diesen Wecker. Ist er inzwischen zu Ende, passiert
   nichts, und der Befehl trifft auch keinen anderen Wecker.
-- **Grenzen:** höchstens 20 Änderungen pro Stunde. Jeder Befehl gilt nur einmal und verfällt nach 90 Sekunden.
+- Grenzen: höchstens 20 Änderungen pro Stunde. Jeder Befehl gilt nur einmal und verfällt nach 90 Sekunden.
   Smart Sunrise wiederholt nie etwas von selbst.
-- **Nicht von außen:** Timer, Stoppuhr, Vorlagen und die Weltzeituhr.
+- Nicht von außen: Timer, Stoppuhr, Vorlagen und die Weltzeituhr.
 
 Jeder Fehler und jede Unklarheit lässt den Wecker so, wie er ist.
 
@@ -740,6 +754,11 @@ nicht sofort aus. Stattdessen erscheint eine Benachrichtigung **Am Handy erlaube
 - Tippe auf **Erlauben**, dann wird der Befehl ausgeführt.
 - Tippe auf **Ablehnen**, dann bleibt alles, wie es ist. Im Protokoll steht dann **Am Handy abgelehnt**.
 - Tippst du 10 Minuten lang auf nichts, verfällt der Befehl. Im Protokoll steht dann **Keine Antwort am Handy**.
+
+<picture>
+  <source media="(prefers-color-scheme: light)" srcset="images/de/remote-approval-light.png">
+  <img src="images/de/remote-approval-dark.png" width="270" alt="die Benachrichtigung Am Handy erlauben? mit den Knöpfen Erlauben und Ablehnen">
+</picture>
 
 Einschalten, Anlegen und eine frühere Uhrzeit fragen nie nach. Befehle an einen gerade laufenden Wecker fragen auch
 nicht nach.
@@ -756,6 +775,11 @@ geht auch bei einem gelöschten Wecker. Einen von außen angelegten Wecker entfe
 Benachrichtigung bleibt bis zum nächsten Lauf des Weckers, höchstens 24 Stunden. Hast du den Wecker inzwischen
 gesperrt, bleibt er, wie er ist.
 
+<picture>
+  <source media="(prefers-color-scheme: light)" srcset="images/de/remote-undo-light.png">
+  <img src="images/de/remote-undo-dark.png" width="270" alt="die Benachrichtigung Von außen geändert mit dem Knopf Rückgängig">
+</picture>
+
 Stopp, Schlummern und **Licht aus** an einem laufenden Wecker zeigen keine solche Benachrichtigung und lassen sich
 nicht rückgängig machen.
 
@@ -765,20 +789,21 @@ Die App behält die letzten 200 Befehle. Die Brücke zeigt unter **Letzte Befehl
 
 ### Sicherheit und Datenschutz
 
-- **Smart Sunrise bleibt ohne Internet.** Nur die Brücke hat Internetzugriff, und sie spricht nur mit dem Server, mit
+- Smart Sunrise bleibt ohne Internet. Nur die Brücke hat Internetzugriff, und sie spricht nur mit dem Server, mit
   dem du sie gekoppelt hast. Werbung und Tracker gibt es in keiner der beiden Apps.
-- **Nur die passende Brücke kommt herein.** Android lässt nur eine App an die Fernsteuerung, die mit demselben
+- Nur die passende Brücke kommt herein. Android lässt nur eine App an die Fernsteuerung, die mit demselben
   Schlüssel signiert ist wie Smart Sunrise. Smart Sunrise prüft die Signatur dabei noch einmal selbst. Andere Apps auf
   dem Handy kommen nicht an deine Wecker.
-- **Du bestimmst auf dem Handy.** Die vier Schalter, das Schutzfenster und die Sperren gelten, egal was der Server
+- Du bestimmst auf dem Handy. Die vier Schalter, das Schutzfenster und die Sperren gelten, egal was der Server
   erlaubt. Auf dem Server bekommt außerdem jeder Assistent einen eigenen Zugangsschlüssel und feste Gruppen. Ein
   Assistent kann also zum Beispiel nur lesen dürfen.
-- **Abschalten geht jederzeit:** Schalte die Gruppen in den Einstellungen aus, tippe in der Brücke auf **Entkoppeln**
+- Abschalten geht jederzeit: Schalte die Gruppen in den Einstellungen aus, tippe in der Brücke auf **Entkoppeln**
   oder deinstalliere die Brücke.
 
 ### Wenn etwas nicht klappt
 
-**Der Assistent meldet „Handy nicht erreicht“ oder der Befehl wartet darauf, abgeholt zu werden.**
+#### Der Assistent meldet „Handy nicht erreicht“ oder der Befehl wartet darauf, abgeholt zu werden
+
 Die Brücke hat den Befehl nicht abgeholt.
 
 1. Öffne die Brücke und lies, was oben steht (siehe die Tabelle unten).
@@ -800,11 +825,13 @@ Ein Befehl, der verfallen ist, hat nichts geändert. Bitte den Assistenten, es n
 | **Server nicht erreichbar** | Prüfe WLAN oder VPN und ob der Server läuft. |
 | **Smart Sunrise nicht erreicht** | Prüfe unter **Bereitschaft**, ob Smart Sunrise installiert ist und die Brücke zulässt. Deine Wecker wurden nicht geändert. |
 
-**Tagsüber klappt es, nachts nicht.**
+#### Tagsüber klappt es, nachts nicht
+
 Dann hält Android die Brücke oder die Companion-App im Schlaf zurück. Prüfe die Freigaben unter
 [Akku und Autostart](#akku-und-autostart).
 
-**Der Befehl wurde abgelehnt.**
+#### Der Befehl wurde abgelehnt
+
 Im Protokoll steht, warum:
 
 - **Abgelehnt: in den Einstellungen aus**: Die Gruppe ist auf der Seite **Fernsteuerung** ausgeschaltet.
@@ -819,7 +846,8 @@ Im Protokoll steht, warum:
   **Abgelehnt: Wecker gibt es nicht**, **Abgelehnt: Wecker läuft nicht**, **Abgelehnt: Wecker kann nicht schlummern**,
   **Abgelehnt: nicht lesbar** und **Abgelehnt: Befehl unbekannt**. Auch dann hat sich am Wecker nichts geändert.
 
-**Der Assistent kennt eine Änderung noch nicht.**
+#### Der Assistent kennt eine Änderung noch nicht
+
 Der Assistent antwortet aus dem letzten Stand, den die Brücke gemeldet hat, und nennt dazu „Stand:“ mit einer
 Uhrzeit. Bitte ihn um eine frische Liste, dann holt er den Stand neu vom Handy.
 

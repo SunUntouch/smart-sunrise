@@ -107,6 +107,14 @@ python tools/manual_screenshots.py emulator-5554 [--locale de-DE|en-US] [--theme
 
 Each `<name>` belongs to a picture in `docs/manual/de.md` and `en.md`, which shows the dark or the light one by the colour scheme of the reader (`<picture>` with `prefers-color-scheme`). The script finds the buttons by the texts in `strings.xml`, so it stops with a message that lists what is on the screen when a screen changed. The pictures are saved at half the width of the screen, with 256 colours. For the first picture (`welcome-permissions`) it installs the debug build anew, as the app greets only a fresh install. A whole run takes about half an hour; take single pictures again with `--only`.
 
+The pictures of the remote control (`remote-settings`, `bridge-main`, `bridge-pair-dialog`, `remote-approval`,
+`remote-undo`) also need the debug build of the bridge (`./gradlew :bridge:assembleDebug`), which the script installs
+and pairs with the made-up server `sunrise.example.org`, so no request ever leaves the emulator for a real one. The
+notifications come from the debug-only `TestRemoteReceiver` of the app, which runs a command through the executor as
+the bridge would. Their header names the debug build ("Smart Sunrise Debug"). If changing the language of the emulator
+crashes it (the script restarts the system for that), set `persist.sys.locale` with `su 0 setprop`, stop the emulator
+and start it cold: the script then finds the language already set.
+
 ## Release signing
 
 Signing credentials are never stored in this repository. To sign release builds, add the path of a properties file

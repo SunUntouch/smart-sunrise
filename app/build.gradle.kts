@@ -130,6 +130,10 @@ android {
             it.inputs.dir(rootProject.layout.projectDirectory.dir("docs/manual"))
                 .withPropertyName("manual")
                 .withPathSensitivity(PathSensitivity.RELATIVE)
+            // The texts of the bridge app are an input too: the manual names them in bold as well.
+            it.inputs.dir(rootProject.layout.projectDirectory.dir("bridge/src/main/res"))
+                .withPropertyName("bridgeTexts")
+                .withPathSensitivity(PathSensitivity.RELATIVE)
             // The screenshot matrix (see ui/screenshot/Screenshots.kt) only runs with -Pscreenshots, so the normal
             // check and the CI stay as fast as before.
             if (project.hasProperty("screenshots")) {
