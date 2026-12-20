@@ -5,7 +5,7 @@
   <p><strong>Version 1.0.0</strong> · Android 8.0 and newer · Works without internet access</p>
 </div>
 
-<p align="center"><img src="fastlane/metadata/android/en-US/images/phoneScreenshots/1_alarm.png" alt="The alarm screen at 6:45 with an orange sun rising, waking at 7:00" width="280"></p>
+<p align="center"><img src="app/fastlane/metadata/android/en-US/images/phoneScreenshots/1_alarm.png" alt="The alarm screen at 6:45 with an orange sun rising, waking at 7:00" width="280"></p>
 
 **Smart Sunrise** wakes you the way a sunrise would: the screen slowly turns from a deep red orange to a bright cool white, the camera LED can join in, and the sound fades in softly. On top of that it is a full clock with world clock, stopwatch, timer and widgets.
 
@@ -21,12 +21,14 @@
 - **Backup in one file:** alarms, templates and settings, to restore them or move to a new phone; optionally every day
   into a folder of your choice (which another app such as Nextcloud can upload)
 - **Light, dark or system theme** with your own color, in English and German
+- **Remote control (optional):** an assistant on your own server can read and change the alarms through a companion
+  app, with a guard window and undo on the phone ([more](#remote-control-and-the-bridge))
 
 <p align="center">
-  <img src="fastlane/metadata/android/en-US/images/phoneScreenshots/2_list.png" alt="The alarm list with the next alarm in a band of sunrise colors" width="200">
-  <img src="fastlane/metadata/android/en-US/images/phoneScreenshots/3_editor.png" alt="The alarm editor with the settings for the sunrise" width="200">
-  <img src="fastlane/metadata/android/en-US/images/phoneScreenshots/4_world.png" alt="The world clock with a map of day and night" width="200">
-  <img src="fastlane/metadata/android/en-US/images/phoneScreenshots/6_widgets.png" alt="The widgets for the next alarm and the clock on the home screen" width="200">
+  <img src="app/fastlane/metadata/android/en-US/images/phoneScreenshots/2_list.png" alt="The alarm list with the next alarm in a band of sunrise colors" width="200">
+  <img src="app/fastlane/metadata/android/en-US/images/phoneScreenshots/3_editor.png" alt="The alarm editor with the settings for the sunrise" width="200">
+  <img src="app/fastlane/metadata/android/en-US/images/phoneScreenshots/4_world.png" alt="The world clock with a map of day and night" width="200">
+  <img src="app/fastlane/metadata/android/en-US/images/phoneScreenshots/6_widgets.png" alt="The widgets for the next alarm and the clock on the home screen" width="200">
 </p>
 
 The complete list is in [docs/features.md](docs/features.md).
@@ -53,10 +55,62 @@ The app has **no internet permission**, no ads and no trackers. The app itself s
 | Vibration | For the alarm, the timer and slider feedback |
 | Ignore battery optimization | So a battery saver does not delay an alarm |
 | Approximate location | Only for the optional "sun by last known location" light setting, and only asked for when you choose it |
+| Remote control (own permission) | Lets only the bridge app signed with the same key reach the app, for the optional remote control |
 
 The optional remote control (switched off by default) works through a separate companion app, the bridge in
-[`bridge/`](bridge/). Only the bridge has internet access, and only to the server you pair it with
-([docs/remote-protocol.md](docs/remote-protocol.md#the-bridge)).
+[`bridge/`](bridge/). Only the bridge has internet access, and only to the server you pair it with (see
+[Remote control and the bridge](#remote-control-and-the-bridge)).
+
+## Remote control and the bridge
+
+An optional remote control lets an assistant such as Claude, or any other [MCP](https://modelcontextprotocol.io)
+client, read and change your alarms from another device: "Which alarms are on tomorrow?", "Skip my alarm
+tomorrow". It is switched off by default and needs two parts that you install only if you want it:
+
+- **Smart Sunrise Bridge** (in [`bridge/`](bridge/)), a small companion app on the same phone. It is the only part on
+  the phone with internet access; Smart Sunrise itself still has none.
+- **sunrise-mcp** (in [`server/`](server/README.md)), a small server in Python without dependencies that you run
+  yourself, for example at home next to Home Assistant. There is no public service: the bridge talks only to the
+  server you pair it with.
+
+```
+assistant --MCP--> sunrise-mcp (your server) --poke--> Home Assistant --> bridge (phone) --> Smart Sunrise
+                        ^                                                    |
+                        '------- fetch commands, send results (https) ------'
+```
+
+How it works:
+
+1. The assistant asks the server, which queues a command for 90 seconds and pokes the bridge through the Home
+   Assistant companion app. The poke carries nothing: it only wakes the bridge, which then fetches the waiting
+   commands over https.
+2. The bridge hands each command to Smart Sunrise through a provider that Android opens only to an app signed with the
+   same key (a `signature` permission), and the app checks the certificate of the caller once more.
+3. Smart Sunrise checks the command and decides, then the bridge sends the result and the changed alarms back.
+
+What the app checks, on the phone:
+
+- **Four groups**, each switched on by itself under Settings > Remote control: read; switch on and off and skip;
+  create, change and delete; control the running alarm (stop, snooze, light off).
+- **Guard window:** a command that would switch off, skip, delete or move later an alarm that rings within the guard
+  window (2 to 24 hours, 12 by default, or off) waits for a tap in a notification on the phone, and is dropped after
+  10 minutes without one. Switching on, creating and an earlier time never wait.
+- **Undo:** every change of an alarm from outside shows a notification with Undo, which puts the alarm back exactly,
+  until its next run and for at most 24 hours.
+- **Limits:** at most 20 changes per hour, commands expire after 90 seconds and count only once, a locked alarm can
+  only be read, and a running alarm with a task to stop it still asks for the task.
+- **Pairing:** the server prints a pairing link with a new token, valid until you pair again, so open it only on the
+  phone. The bridge accepts only https, names the server and pairs only after a tap; a new link makes the old token
+  useless. The token is encrypted in the Android keystore and
+  never logged.
+- **On the server:** each assistant has a token of its own and a fixed set of groups, so one can be limited to
+  reading. Deleting takes a preview and a one-time code. The server speaks plain HTTP on the local host by default
+  and leaves TLS to a reverse proxy, which should let in only your home network or a VPN.
+
+Any error leaves the alarm as it was. The commands, their rules and the security checks are described in
+[docs/remote-protocol.md](docs/remote-protocol.md); how to run the server is in
+[server/README.md](server/README.md#deploy), with a systemd unit and install scripts in [`server/deploy/`](server/deploy/).
+Both apps must come from the same source (the same release), as they have to carry the same signature.
 
 ## Manual and compatibility
 

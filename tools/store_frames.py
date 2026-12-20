@@ -5,7 +5,7 @@ Usage: python tools/store_frames.py <font.ttf>
 
 Google Play takes no picture that is more than twice as high as wide, which the plain screenshots are. Reads the
 pictures that store_screenshots.py took and writes to docs/store/play/<locale>. The icon (512x512) and the feature
-graphic (1024x500) go to fastlane/metadata/android/<locale>/images and repeat the shapes of docs/icon.svg. The link
+graphic (1024x500) go to app/fastlane/metadata/android/<locale>/images and repeat the shapes of docs/icon.svg. The link
 picture (1280x640) goes to docs/store/social-preview.png. The font is Roboto, for example from an emulator: adb pull /system/fonts/Roboto-Regular.ttf
 """
 import pathlib
@@ -117,13 +117,13 @@ def main():
                                            fill="white", anchor="lm", spacing=10)
     social(sys.argv[1]).save(ROOT / "docs/store/social-preview.png", optimize=True)
     for locale, headlines in HEADLINES.items():
-        images = ROOT / "fastlane/metadata/android" / locale / "images"
+        images = ROOT / "app/fastlane/metadata/android" / locale / "images"
         icon.save(images / "icon.png", optimize=True)
         feature.save(images / "featureGraphic.png", optimize=True)
         target = ROOT / "docs/store/play" / locale
         target.mkdir(parents=True, exist_ok=True)
         for name, headline in headlines.items():
-            source = ROOT / "fastlane/metadata/android" / locale / "images/phoneScreenshots" / f"{name}.png"
+            source = ROOT / "app/fastlane/metadata/android" / locale / "images/phoneScreenshots" / f"{name}.png"
             framed(Image.open(source).convert("RGB"), headline, font).save(target / f"{name}.png", optimize=True)
             print(f"{locale} {name}")
 

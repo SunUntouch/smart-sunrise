@@ -12,10 +12,23 @@ version scheme existed.
 
 ### Added
 
-- A remote control for an assistant on your own server, switched off by default: a settings page with four groups of
-  commands (read; switch on and off; create, change, delete; control the running alarm), a guard window that asks on
-  the phone before an alarm about to ring is weakened, and a log. It only answers a bridge
-  app signed with the same key; the bridge and the server part are still being built
+- A remote control for an assistant on your own server, switched off by default
+  ([README](README.md#remote-control-and-the-bridge)). The app gets a settings page with four groups of commands
+  (read; switch on and off; create, change, delete; control the running alarm), a guard window that asks on the phone
+  before an alarm about to ring is switched off, skipped, deleted or moved later, a notification with Undo for every
+  change of an alarm from outside, and a log. The next run it reports and guards is the run as it is planned, so a run stopped
+  during its light no longer counts. The app itself still has no internet access and only answers a bridge app signed
+  with the same key
+- Smart Sunrise Bridge, the companion app of the remote control and the only part with internet access. It fetches
+  the commands from your server when Home Assistant pokes it and hands them to the app. Its screen shows the pairing,
+  the state of the last contact with what to do about it, a "Fetch now" button, a check list of what the remote control
+  needs (the app, the remote control switched on, the local network on Android 17, no battery restrictions, autostart
+  on Xiaomi phones) and the last ten commands. It pairs through an https link with a new token from the server, only after a tap
+- sunrise-mcp, the server of the remote control, in Python without dependencies, with a systemd unit and install
+  scripts ([server/README.md](server/README.md)). Each assistant gets a token of its own and a fixed set of command
+  groups
+- The build checks the permissions of the finished release APKs against a list, so that no library can bring in a
+  permission unnoticed and the app can never get internet access
 - The about page says where updates come from. After installing the APK by hand it links to the latest release and
   names Obtainium; the app still has no internet access
 - Debug builds install next to the release app under their own name, "Smart Sunrise Debug", with an orange badge on
@@ -38,6 +51,9 @@ version scheme existed.
 - A link to the editor of an alarm that no longer exists goes back to the list with a short note, instead of an empty
   editor whose save button did nothing
 - Restoring a backup is no longer refused because of a snooze that ended long ago
+- After an alarm was stopped during its light, changing it before its wake-up time, even only its name, no longer
+  makes it ring once more at that wake-up time, and skipping its next run skips the next one instead of the run that
+  had already ended
 
 ## [1.0.0] - 2026-12-19
 

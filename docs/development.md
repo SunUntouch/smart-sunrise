@@ -95,7 +95,7 @@ python tools/store_screenshots.py emulator-5554
 python tools/store_frames.py Roboto-Regular.ttf
 ```
 
-The first one fills the debug build on an emulator (Android 13 or newer, without Google Play) with example alarms and takes six screenshots in English and German, which F-Droid reads from `fastlane/`. **It replaces all alarms and settings of the app**, so it refuses to run on anything but an emulator. The second one draws the framed versions for Google Play (`docs/store/play/`), the link picture of the repository (`docs/store/social-preview.png`, uploaded by hand in the GitHub settings), the icon and the feature graphic. Both need Python with Pillow.
+The first one fills the debug build on an emulator (Android 13 or newer, without Google Play) with example alarms and takes six screenshots in English and German, which F-Droid reads from `app/fastlane/`. **It replaces all alarms and settings of the app**, so it refuses to run on anything but an emulator. The second one draws the framed versions for Google Play (`docs/store/play/`), the link picture of the repository (`docs/store/social-preview.png`, uploaded by hand in the GitHub settings), the icon and the feature graphic. Both need Python with Pillow.
 
 ## Manual pictures
 
