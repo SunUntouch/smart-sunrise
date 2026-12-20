@@ -912,7 +912,7 @@
     <string name="remote_status_done">Done</string>
     <string name="remote_status_refused">Refused</string>
     <string name="remote_status_waiting">Waiting for a tap on the phone</string>
-    <string name="remote_status_task_on_phone">Task opened on the phone</string>
+    <string name="remote_status_task_on_phone">Task requested on the phone</string>
     <string name="remote_status_failed">Failed, nothing changed</string>
     <string name="remote_status_not_reached">Did not reach the phone</string>
     <string name="remote_status_expired">Expired</string>

@@ -90,7 +90,7 @@
     <string name="result_done">Done</string>
     <string name="result_refused">Refused</string>
     <string name="result_waiting">Waiting for a tap on the phone</string>
-    <string name="result_task_on_phone">Task opened on the phone</string>
+    <string name="result_task_on_phone">Task requested on the phone</string>
     <string name="result_failed">Failed, nothing changed</string>
     <string name="result_not_reached">Did not reach the phone</string>
     <string name="result_expired">Expired</string>

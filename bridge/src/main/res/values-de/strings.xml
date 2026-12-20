@@ -90,7 +90,7 @@
     <string name="result_done">Erledigt</string>
     <string name="result_refused">Abgelehnt</string>
     <string name="result_waiting">Wartet auf Tipp am Handy</string>
-    <string name="result_task_on_phone">Aufgabe am Handy geöffnet</string>
+    <string name="result_task_on_phone">Aufgabe am Handy angefordert</string>
     <string name="result_failed">Fehlgeschlagen, nichts geändert</string>
     <string name="result_not_reached">Handy nicht erreicht</string>
     <string name="result_expired">Abgelaufen</string>

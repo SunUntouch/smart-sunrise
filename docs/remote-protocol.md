@@ -80,7 +80,7 @@ All five keys are always present. `id` is the ID of the command, or `""` when it
 | `done` | app | The command ran. |
 | `refused` | app | Refused, `reason` tells why. Nothing changed. |
 | `waiting_for_phone` | app | The command is weakening and the next run is close, see guard window. It waits up to 10 minutes for a tap on the phone. |
-| `task_on_phone` | app | `run.stop` of an alarm with a dismiss task: the task opened on the phone, the alarm rings until it is solved. |
+| `task_on_phone` | app | `run.stop` of an alarm with a dismiss task: the task was requested on the phone (a heads-up notification asks for it while the screen is on), the alarm rings until it is solved. |
 | `failed` | app | An error inside the app, for example a database write. The alarm stays as it was. |
 | `not_reached` | server only | The phone did not fetch the command. |
 | `expired` | server only | The command expired before the phone fetched it. |

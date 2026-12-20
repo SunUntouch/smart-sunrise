@@ -908,7 +908,7 @@
     <string name="remote_status_done">Erledigt</string>
     <string name="remote_status_refused">Abgelehnt</string>
     <string name="remote_status_waiting">Wartet auf Tipp am Handy</string>
-    <string name="remote_status_task_on_phone">Aufgabe am Handy geöffnet</string>
+    <string name="remote_status_task_on_phone">Aufgabe am Handy angefordert</string>
     <string name="remote_status_failed">Fehlgeschlagen, nichts geändert</string>
     <string name="remote_status_not_reached">Handy nicht erreicht</string>
     <string name="remote_status_expired">Abgelaufen</string>
