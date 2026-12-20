@@ -75,14 +75,24 @@ object NextAlarmCalculator {
     }
 
     /**
+     * The longest lead that can be set, in minutes: the remote control accepts up to this, the editor up to 100. A run
+     * can only have ended during its light this long before its wake-up time, see [endedRun].
+     */
+    const val MAX_LEAD_MINUTES = 120
+
+    /**
      * Returns the wake-up time of a run of [alarm] that ended during its light, or null when there is none.
      *
      * Stopped at 06:50 for 07:00, a repeating alarm is planned for its next day, while 07:00 still lies ahead. That run
      * is the next one from [now] of the stored [alarm], when all of this holds:
      * - it lies before [Alarm.plannedWakeAt];
-     * - it has started: its light, LED or sound before the alarm began at [now] or earlier, as a run without any of
-     *   them cannot end before its wake-up time;
+     * - it could have started: [now] lies at most [MAX_LEAD_MINUTES] before its wake-up time, or the longest lead of
+     *   [alarm] when that is longer;
      * - the stored run is exactly the one after it.
+     *
+     * The window does not use the leads as they are stored now, as they may have changed since the stop: a light
+     * shortened from 30 to 5 minutes at 06:52, or switched off, has not started at 06:53 by its new lead, yet the run
+     * of 07:00 ended at 06:50.
      *
      * Anything else, such as a stored run from before a change of the time zone, is not trusted, and the caller plans
      * from [now]: that may ring once more, but never leaves a run out. An alarm that is off or snoozed, and a planned
@@ -91,12 +101,16 @@ object NextAlarmCalculator {
     fun endedRun(alarm: Alarm, now: ZonedDateTime): Instant? {
         val planned = alarm.plannedWakeAt
         if (!alarm.enabled || alarm.snoozedUntil != null || planned == null || !planned.isAfter(now.toInstant())) return null
-        // Without the shortening to now, so that the start of the run is its real one.
-        val run = next(alarm, now, startsNotBefore = Instant.MIN)
-        val hasStarted = run.triggerAt.isBefore(run.wakeAt) && !run.triggerAt.isAfter(now.toInstant())
+        val run = next(alarm, now)
+        val window = Duration.ofMinutes(maxOf(MAX_LEAD_MINUTES, alarm.longestLeadMinutes).toLong())
+        val couldHaveStarted = !run.wakeAt.minus(window).isAfter(now.toInstant())
         val isFollowedByPlanned = next(alarm, run.wakeAt.atZone(now.zone)).wakeAt == planned
-        return run.wakeAt.takeIf { it.isBefore(planned) && hasStarted && isFollowedByPlanned }
+        return run.wakeAt.takeIf { it.isBefore(planned) && couldHaveStarted && isFollowedByPlanned }
     }
+
+    /** The longest of the stored leads, also of a light that is off, as it may have been on during the run. */
+    private val Alarm.longestLeadMinutes: Int
+        get() = maxOf(screenLight.leadMinutes, ledLight.leadMinutes, leadSound.leadMinutes)
 
     /**
      * Where planning starts when the stored alarm [before] is changed into [after]. A change that leaves time and days

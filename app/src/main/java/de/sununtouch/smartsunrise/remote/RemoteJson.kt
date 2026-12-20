@@ -1,5 +1,6 @@
 package de.sununtouch.smartsunrise.remote
 
+import de.sununtouch.smartsunrise.domain.NextAlarmCalculator
 import org.json.JSONArray
 import org.json.JSONException
 import org.json.JSONObject
@@ -31,7 +32,7 @@ object RemoteJson {
     const val MAX_NAME_LENGTH = 100
 
     /** The lead minutes accepted for the light. */
-    val LEAD_MINUTES_RANGE = 0..120
+    val LEAD_MINUTES_RANGE = 0..NextAlarmCalculator.MAX_LEAD_MINUTES
 
     private val TIME_PATTERN = Regex("""([01]\d|2[0-3]):[0-5]\d""")
     private val FIELD_NAMES = setOf("time", "days", "name", "light", "leadMinutes")

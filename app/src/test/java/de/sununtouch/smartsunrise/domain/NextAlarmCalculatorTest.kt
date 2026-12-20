@@ -320,15 +320,38 @@ class NextAlarmCalculatorTest {
     }
 
     @Test
-    fun `run without anything before its wake-up time has not ended`() {
-        val alarm = alarm(7, repeatDays = DayOfWeek.entries.toSet()).copy(enabled = true, plannedWakeAt = at(6, 2, 7).toInstant())
+    fun `run whose light was shortened after the stop is still the ended run`() {
+        // #101: stopped at 06:50 for 07:00 with 30 minutes of light, shortened to 5 minutes at 06:52, renamed at 06:53.
+        // By the new lead the light starts at 06:55, after 06:53, yet the run of today ended at 06:50.
+        val shortened = planned(at(6, 2, 7)).let { it.copy(screenLight = it.screenLight.copy(leadMinutes = 5)) }
+        val now = at(6, 1, 6, 53)
 
-        assertNull(NextAlarmCalculator.endedRun(alarm, at(6, 1, 6, 55)))
+        assertEquals(at(6, 1, 7).toInstant(), NextAlarmCalculator.endedRun(shortened, now))
+        assertEquals(at(6, 1, 7), NextAlarmCalculator.replanFrom(shortened, shortened.copy(name = "Renamed"), now))
+        assertEquals(at(6, 2, 7).toInstant(), NextAlarmCalculator.nextPlanned(shortened, now)!!.wakeAt)
     }
 
     @Test
-    fun `run whose light has not started has not ended`() {
-        assertNull(NextAlarmCalculator.endedRun(planned(at(6, 2, 7)), at(6, 1, 6, 30)))
+    fun `run whose light was switched off after the stop is still the ended run`() {
+        val dark = alarm(7, repeatDays = DayOfWeek.entries.toSet()).copy(enabled = true, plannedWakeAt = at(6, 2, 7).toInstant())
+
+        assertEquals(at(6, 1, 7).toInstant(), NextAlarmCalculator.endedRun(dark, at(6, 1, 6, 55)))
+    }
+
+    @Test
+    fun `run further ahead than the longest lead has not ended`() {
+        val window = NextAlarmCalculator.MAX_LEAD_MINUTES.toLong()
+
+        assertEquals(at(6, 1, 7).toInstant(), NextAlarmCalculator.endedRun(planned(at(6, 2, 7)), at(6, 1, 7).minusMinutes(window)))
+        assertNull(NextAlarmCalculator.endedRun(planned(at(6, 2, 7)), at(6, 1, 7).minusMinutes(window + 1)))
+    }
+
+    @Test
+    fun `stored lead longer than the window widens it`() {
+        // A lead beyond what the editor and the remote control set, such as from an edited backup.
+        val longLead = planned(at(6, 2, 7)).let { it.copy(screenLight = it.screenLight.copy(leadMinutes = 180)) }
+
+        assertEquals(at(6, 1, 7).toInstant(), NextAlarmCalculator.endedRun(longLead, at(6, 1, 4, 30)))
     }
 
     @Test

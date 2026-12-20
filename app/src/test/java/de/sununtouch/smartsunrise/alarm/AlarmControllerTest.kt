@@ -399,6 +399,58 @@ class AlarmControllerTest {
     }
 
     @Test
+    fun `undoing a change made before a run stopped during its light keeps the next day`() = runTest {
+        // #101: renamed by the remote control the evening before, stopped at 06:50 for 07:00, undone at 06:55.
+        val weekdays = DayOfWeek.entries.toSet() - DayOfWeek.SATURDAY - DayOfWeek.SUNDAY
+        val id = controller.create(alarm(repeatDays = weekdays).copy(screenLight = ScreenLight(enabled = true, leadMinutes = 20)))
+        val beforeRemoteChange = repository.get(id)!!
+        controller.update(beforeRemoteChange.copy(name = "Renamed"))
+        now = at(6, 50)
+        controller.onRunDismissed(id, at(7).toInstant())
+        now = at(6, 55)
+
+        controller.restore(beforeRemoteChange)
+
+        assertEquals(at(7, day = 2).toInstant(), plannedWake(id))
+        assertEquals(at(7, day = 2).toInstant(), repository.get(id)?.plannedWakeAt)
+        assertEquals(beforeRemoteChange.name, repository.get(id)?.name)
+    }
+
+    @Test
+    fun `undoing a change of the time after a run stopped during its light plans the old time from now`() = runTest {
+        // Moved to 07:30 by the remote control, that run stopped at 07:20, undone at 07:25: 07:00 of today has passed.
+        val weekdays = DayOfWeek.entries.toSet() - DayOfWeek.SATURDAY - DayOfWeek.SUNDAY
+        val id = controller.create(alarm(repeatDays = weekdays).copy(screenLight = ScreenLight(enabled = true, leadMinutes = 20)))
+        val beforeRemoteChange = repository.get(id)!!
+        controller.update(beforeRemoteChange.copy(time = LocalTime.of(7, 30)))
+        now = at(7, 20)
+        controller.onRunDismissed(id, at(7, 30).toInstant())
+        now = at(7, 25)
+
+        controller.restore(beforeRemoteChange)
+
+        assertEquals(at(7, day = 2).toInstant(), plannedWake(id))
+    }
+
+    @Test
+    fun `changes after shortening the light of a stopped run keep the next day`() = runTest {
+        // #101: stopped at 06:50 for 07:00 with 30 minutes of light, shortened to 5 minutes at 06:52, renamed at 06:53.
+        val id = controller.create(alarm(repeatDays = DayOfWeek.entries.toSet()).copy(screenLight = ScreenLight(enabled = true, leadMinutes = 30)))
+        now = at(6, 50)
+        controller.onRunDismissed(id, at(7).toInstant())
+        now = at(6, 52)
+        val stored = repository.get(id)!!
+        controller.update(stored.copy(screenLight = stored.screenLight.copy(leadMinutes = 5)))
+        assertEquals(at(7, day = 2).toInstant(), plannedWake(id))
+        now = at(6, 53)
+
+        controller.update(repository.get(id)!!.copy(name = "Renamed"))
+
+        assertEquals(at(7, day = 2).toInstant(), plannedWake(id))
+        assertEquals(at(6, 55, day = 2).toInstant(), scheduler.planned[id]?.wake?.screenStartAt)
+    }
+
+    @Test
     fun `switching on afresh after a run stopped during its light plans from now`() = runTest {
         // As for "set an alarm for 07:00" from another app.
         val id = stoppedDuringTheLight()

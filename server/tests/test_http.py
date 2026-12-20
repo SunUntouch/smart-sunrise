@@ -17,7 +17,7 @@ from unittest import mock
 from sunrise_mcp import __main__ as cli
 from sunrise_mcp import auth
 from sunrise_mcp.notify import BRIDGE_PACKAGE, POLL_ACTION, HaPoker
-from sunrise_mcp.web import AppConfig, make_server
+from sunrise_mcp.web import AppConfig, Handler, make_server
 from tests.helpers import SNAPSHOT, make_service, result
 
 CLAUDE_TOKEN = "claude-token-0123456789abcdef"
@@ -282,6 +282,48 @@ class KeepAliveTest(ServerTestCase):
         answer = self._raw(req + b"GET /nope HTTP/1.1\r\nHost: x\r\nConnection: close\r\n\r\n")
         statuses = re.findall(r"HTTP/1\.1 \d{3} [A-Za-z ]*?(?=\r\n)", answer)
         self.assertEqual(statuses, ["HTTP/1.1 200 OK", "HTTP/1.1 404 Not Found"], answer)
+
+
+class SocketTimeoutTest(ServerTestCase):
+    """A connection that stops sending is closed after ``Handler.timeout`` instead of holding a thread forever."""
+
+    def setUp(self):
+        super().setUp()
+        patcher = mock.patch.object(Handler, "timeout", 0.5)
+        patcher.start()
+        self.addCleanup(patcher.stop)
+
+    def _closed_within(self, payload, seconds):
+        """Send ``payload``, then wait: True if the server closes the connection within ``seconds``."""
+        import socket
+        import time
+        with socket.create_connection(("127.0.0.1", self.server.server_address[1]), timeout=seconds) as sock:
+            sock.sendall(payload)
+            started = time.monotonic()
+            try:
+                while sock.recv(65536):
+                    pass
+            except socket.timeout:
+                return False
+            return time.monotonic() - started < seconds
+
+    def test_body_shorter_than_its_length_is_given_up(self):
+        head = (b"POST /mcp HTTP/1.1\r\nHost: x\r\nAuthorization: Bearer " + CLAUDE_TOKEN.encode()
+                + b"\r\nContent-Type: application/json\r\nContent-Length: 1000\r\n\r\n")
+        self.assertTrue(self._closed_within(head + b'{"jsonrpc"', 5))
+
+    def test_unfinished_headers_are_given_up(self):
+        self.assertTrue(self._closed_within(b"POST /mcp HTTP/1.1\r\nHost: x\r\n", 5))
+
+    def test_complete_request_is_answered_before_the_timeout(self):
+        status, _ = self.rpc(CLAUDE_TOKEN, "ping")
+        self.assertEqual(status, 200)
+
+
+class TimeoutSettingTest(unittest.TestCase):
+    def test_server_keeps_idle_connections_longer_than_caddy(self):
+        # Caddy keeps an idle upstream connection for 2 minutes by default and must always be the one to close it.
+        self.assertGreater(Handler.timeout, 120)
 
 
 class TokenLogTest(ServerTestCase):

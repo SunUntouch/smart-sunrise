@@ -121,14 +121,25 @@ class AlarmController(
 
     /**
      * Puts [alarm] back exactly as it was, also one that was deleted, which comes back under its own ID. For undoing a
-     * change of the remote control. Only the planned run is worked out again, from now, or after a run of [alarm] that
-     * ended during its light.
+     * change of the remote control. Only the planned run is worked out again: after a run that ended during its light,
+     * and otherwise from now.
+     *
+     * That run may have ended after the change, then only the stored alarm knows it: renamed at 22:00, stopped at 06:50
+     * for 07:00, undone at 06:55. Or before the change, then only [alarm] may know it, when the change switched the
+     * alarm off. The stored alarm counts only with the time and days of [alarm], as a run of another time is no run of
+     * the alarm that comes back.
      */
     suspend fun restore(alarm: Alarm) {
         AppLog.i(TAG, "Alarm ${alarm.id} restored")
-        val wake = if (alarm.enabled) nextWake(alarm, NextAlarmCalculator.replanFrom(alarm, alarm, now())) else null
+        val stored = repository.get(alarm.id)
+        val current = now()
+        val endedRun = stored
+            ?.takeIf { it.time == alarm.time && it.repeatDays == alarm.repeatDays }
+            ?.let { NextAlarmCalculator.endedRun(it, current) }
+            ?: NextAlarmCalculator.endedRun(alarm, current)
+        val wake = if (alarm.enabled) nextWake(alarm, endedRun?.atZone(current.zone) ?: current) else null
         val restored = alarm.copy(plannedWakeAt = wake?.wakeAt)
-        if (repository.get(alarm.id) == null) repository.restore(restored) else repository.update(restored)
+        if (stored == null) repository.restore(restored) else repository.update(restored)
         if (wake != null) scheduler.schedule(ScheduledRun(alarm.id, wake)) else scheduler.cancel(alarm.id)
     }
 

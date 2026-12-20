@@ -70,6 +70,12 @@ class Handler(BaseHTTPRequestHandler):
 
     server_version = "sunrise-mcp"
     protocol_version = "HTTP/1.1"
+    # Seconds a connection may wait for bytes, between requests and within one. Without it a body shorter than its
+    # Content-Length, or a client that never finishes its headers, holds a thread forever. Longer than the 2 minutes a
+    # reverse proxy such as Caddy keeps an idle upstream connection by default, so that the proxy always closes an idle
+    # connection first and never sends a request into one that the server is closing. Nothing here streams or waits
+    # longer: there are no server-sent events, and /bridge/next answers at once.
+    timeout = 300
 
     def log_message(self, fmt, *args):  # noqa: D401 - BaseHTTPRequestHandler API
         """Log without headers: only method, path and status reach the log."""
