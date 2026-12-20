@@ -20,7 +20,9 @@ app, by fdroidserver master since July 2025 (the 2.4 releases do not read it at 
 ## What the drafts rely on
 
 - **Version:** both apps take `appVersionName` and `appVersionCode` from `gradle.properties`, so one tag `vX.Y.Z`
-  releases both. `UpdateCheckData` reads the two values from there.
+  releases both. `UpdateCheckData` reads the two values from there. So every new tag also brings a new bridge
+  version to F-Droid, even when only the app changed. Until the first tag that contains the bridge,
+  `fdroid checkupdates` reports for the bridge "current version is newer" (its placeholder 1.1.0 against 1.0.0).
 - **Reproducible build:** `Binaries` points to the signed APKs of the GitHub release, and `AllowedAPKSigningKeys` is the
   SHA-256 of our release certificate (the same key for both apps). F-Droid then ships our own APKs, provided its build
   has the same bytes (see `docs/development.md`, "Reproducible release builds"). The bridge depends on this: the app
@@ -41,16 +43,33 @@ app, by fdroidserver master since July 2025 (the 2.4 releases do not read it at 
    has its real screen since smart-sunrise#88) and a changelog `changelogs/<versionCode>.txt` per release in both
    locales. The icon (`images/icon.png`) is drawn from the launcher icon by `storeIcon()` in
    `bridge/src/test/.../ui/BridgeScreenshotTest.kt` (`-Pscreenshots`); draw it again when the launcher icon changes.
-3. **Repeat the build check at the release tag:** see "Checked" below; F-Droid's own build server and
-   `fdroid checkupdates` need the public repository and the tag.
+3. **Repeat the build check at the tag that is submitted:** the recipe in "Checked" below, with the unchanged draft.
+   Dependencies move on between releases (a new R8 can bring back a race like the `emitAbort` one), so the check at
+   1.0.0 does not cover a later tag. Only F-Droid's own build server is still untested.
 4. **Policies:** re-read the inclusion policy (six months of public development, counted from 18 December 2026, when
-   the repository became public) and say openly in the request that the code is written with Claude.
+   the repository became public) and say openly in the request that the code is written with Claude. F-Droid has no
+   rule on AI-written code yet; an anti-feature for it is under discussion
+   (<https://gitlab.com/fdroid/admin/-/work_items/641>), so look there again before the request.
 
 ## Checked
 
-On 20 December 2026, at commit `a731a03` (version 1.0.0 / 10000 for both apps), in a throwaway container of F-Droid's
-build server image `fdroidserver:buildserver-trixie` (JDK 21, fdroidserver master of 16 December 2026), with these
-drafts plus a test `Builds` entry for that commit:
+On 20 December 2026, at the tag `v1.0.0`, with the app draft exactly as it is here (public GitHub repository,
+`Binaries` and `AllowedAPKSigningKeys` included), in a throwaway container of `fdroidserver:buildserver-trixie`
+(JDK 21, fdroidserver master of 16 December 2026, fdroiddata `config/` of 20 December 2026):
+
+- `fdroid readmeta` and `fdroid lint` find nothing in either draft, and `fdroid rewritemeta` leaves both unchanged.
+- `fdroid checkupdates` of the app finds the tag `v1.0.0` and 1.0.0 / 10000, the values already in the draft.
+- `fdroid build --on-server` of the app succeeded in about 10 minutes (2.5 CPUs). Its scanner found nothing, and the
+  build itself downloaded the release APK through `Binaries`: "compared built binary to supplied reference binary
+  successfully", "supplied reference binary has allowed signer 5a4d14af…".
+- Cross-check by hand: all 192 entries of the F-Droid build equal those of `smart-sunrise-1.0.0.apk` from the GitHub
+  release; the signature of the release APK, copied with `apksigcopier` onto the F-Droid build, verifies with
+  `apksigner` 34 and gives a file byte for byte the same as the release APK. The release APK has no dependency info
+  block in its signing block (only the v2 signature and padding), and `version-control-info.textproto` names the
+  tag's commit.
+
+Before that, on 20 December 2026, at commit `a731a03` (version 1.0.0 / 10000 for both apps), in a throwaway container
+of the same image, with these drafts plus a test `Builds` entry for that commit:
 
 - `fdroid build --on-server` of both apps succeeded, and its scanner found nothing (it only removes
   `gradle-wrapper.jar`, as always). The app took about 7 minutes, the bridge about 4. `fdroid build --on-server`
