@@ -25,8 +25,10 @@ import de.sununtouch.smartsunrise.domain.SunriseEffect
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
+import java.time.Duration
 import java.time.Instant
-import java.time.LocalTime
+import java.time.ZonedDateTime
+import java.time.temporal.ChronoUnit
 
 /**
  * Plans a real alarm run within seconds, for device tests before the alarm UI exists:
@@ -36,22 +38,29 @@ import java.time.LocalTime
  *     --ei wakeIn 60 --ei screenIn 10 --ei ledIn 20 --es uri content://broken --ez vibrate true
  * ```
  *
- * All times are seconds from now. Without `screenIn` or `ledIn` that light stays off. A sound before the alarm
- * needs `leadSoundIn` and `leadSoundMinutes`, and fades only with `leadSoundFrom`. The run stays in the alarm list
- * switched off, so it has to be deleted by hand.
+ * All times are seconds from now. The wake-up time is rounded up to the next whole minute, and the other times move
+ * along by the same seconds, so that the run starts up to 59 seconds later than asked, with the leads as asked. The
+ * alarm then rings at its `time` exactly, and planning it again (app start, update) keeps the run instead of moving it
+ * to the next day. Without `screenIn` or `ledIn` that light stays off. A sound before the alarm needs `leadSoundIn`
+ * and `leadSoundMinutes`, and fades only with `leadSoundFrom`. The run stays in the alarm list switched off, so it has
+ * to be deleted by hand.
  */
 class TestAlarmReceiver : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent) {
         val container = (context.applicationContext as SmartSunriseApplication).container
-        val now = Instant.now()
-        val wakeAt = now.plusSeconds(intent.getIntExtra("wakeIn", 30).toLong())
+        val received = ZonedDateTime.now()
+        val asked = received.plusSeconds(intent.getIntExtra("wakeIn", 30).toLong())
+        val wakeTime = asked.truncatedTo(ChronoUnit.MINUTES).let { if (it == asked) it else it.plusMinutes(1) }
+        val wakeAt = wakeTime.toInstant()
+        // The moment all "...In" extras count from, moved along with the wake-up time.
+        val now = received.toInstant().plus(Duration.between(asked, wakeTime))
         val screenAt = intent.instantAfter(now, "screenIn")
         val ledAt = intent.instantAfter(now, "ledIn")
         val soundAt = intent.instantAfter(now, "leadSoundIn")
 
         val alarm = Alarm(
             name = intent.getStringExtra("name") ?: "Test",
-            time = LocalTime.now(),
+            time = wakeTime.toLocalTime(),
             enabled = true,
             snoozeMinutes = intent.getIntExtra("snooze", 1),
             sound = AlarmSound(

@@ -142,7 +142,8 @@ it is checked like any other (group 1 must be on) but does not count for the rat
 
 - `skippedDate`: `"YYYY-MM-DD"` of a skipped run, or `null`.
 - `lock`: `NONE`, `DELETE` or `FULL`.
-- `nextRun`: `null` when the alarm is off. `lightStart` is `null` without a screen light. Epoch milliseconds.
+- `nextRun`: the run as it is planned on the phone, so a run stopped during its light no longer shows. `null` when the
+  alarm is off. `lightStart` is `null` without a screen light. Epoch milliseconds.
 - `run`: the run in progress or `null`. `phase` is `LIGHT`, `RINGING` or `SNOOZED`; `snoozeUntil` epoch milliseconds or
   `null`.
 - `takenAt`: epoch milliseconds.
@@ -201,10 +202,11 @@ A command is weakening when the next run of its alarm lies later afterwards or i
 deleting, a later time, fewer days. Switching on, creating and an earlier time are never weakening. Group 4 is never
 held back, as it only acts on a run in progress.
 
-A weakening command waits for a tap on the phone when the next run before the change lies within `guardHours` from
-now, the edge included (a run exactly `guardHours` ahead is inside). `guardHours` is set on the phone: 0 (off, nothing
-waits) or 2 to 24, default 12. A command that waits is approved or rejected on the phone within 10 minutes, and
-otherwise dropped (`approval_timeout`). The app never retries anything on its own.
+A weakening command waits for a tap on the phone when the next run before the change, as it is planned (like `nextRun`
+of the snapshot), lies within `guardHours` from now, the edge included (a run exactly `guardHours` ahead is inside).
+`guardHours` is set on the phone: 0 (off, nothing waits) or 2 to 24, default 12. A command that waits is approved or
+rejected on the phone within 10 minutes, and otherwise dropped (`approval_timeout`). The app never
+retries anything on its own.
 
 ## Undo and log (in the app)
 

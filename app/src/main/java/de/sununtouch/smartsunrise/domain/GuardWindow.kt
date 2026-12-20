@@ -28,19 +28,26 @@ object GuardWindow {
     fun sanitize(hours: Int): Int = if (hours == OFF || hours in HOURS_RANGE) hours else DEFAULT_HOURS
 
     /**
-     * The wake-up time of the next run of [alarm] after [now], or null when it has none, as it is off or missing.
-     * A snooze in progress counts as the next run, like for the system alarm.
+     * The wake-up time of the next run of [alarm] as it is planned ([NextAlarmCalculator.nextPlanned]), or null when it
+     * has none, as it is off or missing. A snooze in progress counts as the next run, like for the system alarm, and a
+     * run that ended during its light no longer counts.
      */
     fun nextRun(alarm: Alarm?, now: ZonedDateTime): Instant? =
-        if (alarm == null || !alarm.enabled) null else NextAlarmCalculator.next(alarm, now).wakeAt
+        alarm?.let { NextAlarmCalculator.nextPlanned(it, now) }?.wakeAt
 
     /**
      * Whether turning [before] into [after] moves its next run later or drops it. A new alarm ([before] null) and an
      * alarm without a next run before the change are never weakened.
+     *
+     * [after] is not planned yet, so its stored run does not count. It is planned like the AlarmController does, from
+     * [NextAlarmCalculator.replanFrom].
      */
     fun isWeakening(before: Alarm?, after: Alarm?, now: ZonedDateTime): Boolean {
+        if (before == null) return false
         val old = nextRun(before, now) ?: return false
-        val new = nextRun(after, now) ?: return true
+        val new = after?.takeIf { it.enabled }
+            ?.let { NextAlarmCalculator.next(it, NextAlarmCalculator.replanFrom(before, it, now)).wakeAt }
+            ?: return true
         return new.isAfter(old)
     }
 
