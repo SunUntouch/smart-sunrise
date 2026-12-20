@@ -1,10 +1,10 @@
 package de.sununtouch.smartsunrise.bridge
 
-import android.annotation.SuppressLint
 import android.content.Context
 import android.security.keystore.KeyGenParameterSpec
 import android.security.keystore.KeyProperties
 import android.util.Base64
+import androidx.core.content.edit
 import java.security.GeneralSecurityException
 import java.security.KeyStore
 import javax.crypto.Cipher
@@ -61,20 +61,18 @@ class KeystoreTokenStore(context: Context) : TokenStore {
     }
 
     // commit, not apply: the pairing must be on disk before the screen says "paired".
-    @SuppressLint("ApplySharedPref")
     override fun save(pairing: Pairing) {
         val cipher = Cipher.getInstance(TRANSFORMATION)
         cipher.init(Cipher.ENCRYPT_MODE, existingKey() ?: newKey())
         val sealed = cipher.iv + cipher.doFinal(pairing.token.toByteArray(Charsets.UTF_8))
-        prefs.edit()
-            .putString(KEY_URL, pairing.serverUrl)
-            .putString(KEY_TOKEN, Base64.encodeToString(sealed, Base64.NO_WRAP))
-            .commit()
+        prefs.edit(commit = true) {
+            putString(KEY_URL, pairing.serverUrl)
+            putString(KEY_TOKEN, Base64.encodeToString(sealed, Base64.NO_WRAP))
+        }
     }
 
-    @SuppressLint("ApplySharedPref")
     override fun clear() {
-        prefs.edit().clear().commit()
+        prefs.edit(commit = true) { clear() }
     }
 
     private fun keyStore(): KeyStore = KeyStore.getInstance(ANDROID_KEYSTORE).apply { load(null) }

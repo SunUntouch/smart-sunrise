@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- The window behind the Compose screen; light here, dark in values-night, as in the app. -->
+    <style name="Theme.Bridge" parent="android:Theme.Material.Light.NoActionBar" />
+
+    <!-- The pairing question: only its dialog shows, in the Material look of the light or dark system setting. -->
+    <style name="Theme.Bridge.Translucent" parent="android:Theme.Material.Light.NoActionBar">
+        <item name="android:windowIsTranslucent">true</item>
+        <item name="android:windowBackground">@android:color/transparent</item>
+        <item name="android:windowContentOverlay">@null</item>
+        <item name="android:backgroundDimEnabled">false</item>
+    </style>
+</resources>

@@ -18,6 +18,32 @@ object ResultJson {
     /** The `id` of the result JSON [result] ("" for a command the app could not read), or null when unreadable. */
     fun resultId(result: String?): String? = result?.let(::idOf)
 
+    /** The `op` of the command JSON [command], or null when it is missing or no operation name. */
+    fun opOf(command: String): String? = word(parse(command)?.opt("op"))
+
+    /** The `client` of the command JSON [command], or null when it is missing or too long. */
+    fun clientOf(command: String): String? =
+        (parse(command)?.opt("client") as? String)?.takeIf { it.length in 1..MAX_ID_LENGTH }
+
+    /** The `status` of the result JSON [result], or null when unreadable. */
+    fun statusOf(result: String): String? = word(parse(result)?.opt("status"))
+
+    /** The `reason` of the result JSON [result], or null when there is none. */
+    fun reasonOf(result: String): String? = word(parse(result)?.opt("reason"))
+
+    /** The command a `command.status` command [command] asks about (`args.commandId`), or null for any other command. */
+    fun statusQuestionTarget(command: String): String? {
+        val json = parse(command) ?: return null
+        if (json.opt("op") != OP_COMMAND_STATUS) return null
+        val target = json.optJSONObject("args")?.opt("commandId") as? String ?: return null
+        return target.takeIf { it.length in 1..MAX_ID_LENGTH }
+    }
+
+    /** [value] when it is a plain lower-case name as the contract uses them, else null. */
+    private fun word(value: Any?): String? = (value as? String)?.takeIf(WORD::matches)
+
+    private val WORD = Regex("[a-z][a-z0-9_.]{0,63}")
+
     private fun idOf(json: String): String? {
         val id = parse(json)?.opt("id") as? String ?: return null
         return id.takeIf { it.length <= MAX_ID_LENGTH }
@@ -49,7 +75,7 @@ object ResultJson {
      */
     fun commandStatusCommand(id: String, commandId: String, now: Long): String = JSONObject()
         .put("id", id)
-        .put("op", "command.status")
+        .put("op", OP_COMMAND_STATUS)
         .put("args", JSONObject().put("commandId", commandId))
         .put("issuedAt", now)
         .put("expiresAt", now + STATUS_TTL_MS)
@@ -87,6 +113,9 @@ object ResultJson {
     } catch (e: JSONException) {
         null
     }
+
+    /** The operation that asks for the outcome of another command. */
+    const val OP_COMMAND_STATUS = "command.status"
 
     /** The client name of commands the bridge makes itself; shown in the log of the app. */
     const val CLIENT = "bridge"

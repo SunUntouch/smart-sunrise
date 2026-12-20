@@ -12,7 +12,8 @@ import java.util.UUID
  *   no request is made.
  * @param clientFor builds the HTTP client for a pairing.
  * @param app the provider of the app.
- * @param status where the outcome of each call is kept for the screen of D2.
+ * @param status where the outcome of each call and the last answer of the server are kept for the screen of D2.
+ * @param commandLog the last commands with their results, for the screen of D2.
  * @param clock epoch milliseconds of the phone.
  * @param newQuestionId IDs for the `command.status` questions of the bridge.
  */
@@ -22,6 +23,7 @@ class BridgeEngine(
     private val clientFor: (Pairing) -> ServerClient = { ServerClient(it.serverUrl, it.token) },
     private val app: AppGateway,
     private val status: StatusStore,
+    private val commandLog: CommandLog = InMemoryCommandLog(),
     private val clock: () -> Long = System::currentTimeMillis,
     private val newQuestionId: () -> String = { "b-" + UUID.randomUUID().toString() },
 ) {
@@ -39,7 +41,9 @@ class BridgeEngine(
         }
         var state = BridgeState.OK
         repeat(MAX_COMMANDS_PER_POLL) {
-            when (val fetch = client.next()) {
+            val fetch = client.next()
+            if (fetch is ServerClient.Fetch.Command || fetch == ServerClient.Fetch.Empty) contact()
+            when (fetch) {
                 is ServerClient.Fetch.Command -> {
                     val handled = handle(client, fetch.body)
                     if (handled != BridgeState.OK && state == BridgeState.OK) state = handled
@@ -77,10 +81,39 @@ class BridgeEngine(
             BridgeLog.w(TAG, "Command without a readable ID; nothing to report")
             return state
         }
-        return when (post(client.postResult(result), "result")) {
-            BridgeState.UNAUTHORIZED -> BridgeState.UNAUTHORIZED
-            else -> state
+        val httpStatus = client.postResult(result)
+        log(command, answer, result, delivered = httpStatus in 200..299)
+        return worse(state, post(httpStatus, "result"))
+    }
+
+    /**
+     * Notes a handled command in the [commandLog]. A `command.status` question of the server goes in only as the final
+     * outcome of the command it asks about, when that one is in the log: the server asks every few seconds while a
+     * command waits for a tap, which would push every other command out.
+     */
+    private fun log(command: String, answer: String?, result: String, delivered: Boolean) {
+        val target = ResultJson.statusQuestionTarget(command)
+        if (target != null) {
+            val final = ResultJson.finalResultFromStatus(answer, target) ?: return
+            if (commandLog.contains(target)) logResult(target, final, op = null, client = null, delivered = delivered)
+            return
         }
+        val id = ResultJson.resultId(result)?.takeIf { it.isNotEmpty() } ?: return
+        logResult(id, result, ResultJson.opOf(command), ResultJson.clientOf(command), delivered)
+    }
+
+    private fun logResult(id: String, result: String, op: String?, client: String?, delivered: Boolean) {
+        commandLog.record(
+            CommandLogEntry(
+                at = clock(),
+                id = id,
+                op = op,
+                client = client,
+                status = ResultJson.statusOf(result),
+                reason = ResultJson.reasonOf(result),
+                delivered = delivered,
+            ),
+        )
     }
 
     /** Notes that the waiting command [commandId] was approved or rejected; [report] tells the server. */
@@ -110,15 +143,16 @@ class BridgeEngine(
                     BridgeLog.i(TAG, "No final outcome yet for $commandId")
                     continue
                 }
-                if (post(client.postResult(final), "outcome") == BridgeState.UNAUTHORIZED) {
-                    return record(BridgeState.UNAUTHORIZED)
-                }
+                val httpStatus = client.postResult(final)
+                logResult(commandId, final, op = null, client = null, delivered = httpStatus in 200..299)
+                state = worse(state, post(httpStatus, "outcome"))
+                if (state == BridgeState.UNAUTHORIZED) return record(state)
             }
             val snapshot = ResultJson.snapshotOf(app.snapshot())
             if (snapshot == null) {
                 BridgeLog.i(TAG, "No snapshot to report (reading switched off in the app?)")
             } else {
-                state = post(client.postSnapshot(snapshot), "snapshot")
+                state = worse(state, post(client.postSnapshot(snapshot), "snapshot"))
             }
         } catch (e: RuntimeException) {
             BridgeLog.w(TAG, "App not reachable for the report", e)
@@ -140,16 +174,44 @@ class BridgeEngine(
         return Gate.Open(clientFor(pairing))
     }
 
-    /** Maps the HTTP status of a post to a state; a refused result (400/404/409) is logged, it changes nothing here. */
+    /**
+     * Maps the HTTP status of a post to a state. No answer, a server error (5xx) or any other unexpected status (403 of a
+     * proxy, say) is [BridgeState.SERVER_UNREACHABLE], so the screen never shows "ready" for a result that did not
+     * arrive. A result the server read and refused by the contract (400, 404 unknown command, 409 conflict, such as a
+     * second result) is no fault of the connection: it is logged, the command log shows it as not delivered, and the
+     * state stays as it is.
+     */
     private fun post(httpStatus: Int?, what: String): BridgeState = when {
         httpStatus == null -> BridgeState.SERVER_UNREACHABLE
         httpStatus == 401 -> BridgeState.UNAUTHORIZED
-        httpStatus in 200..299 -> BridgeState.OK
-        else -> {
+        httpStatus in 200..299 -> {
+            contact()
+            BridgeState.OK
+        }
+        httpStatus in REFUSED_BY_CONTRACT -> {
             BridgeLog.w(TAG, "Server did not take the $what: HTTP $httpStatus")
             BridgeState.OK
         }
+        else -> {
+            BridgeLog.w(TAG, "Server failed on the $what: HTTP $httpStatus")
+            BridgeState.SERVER_UNREACHABLE
+        }
     }
+
+    /** The more serious of two states: a refused token over anything, then any fault over [BridgeState.OK]. */
+    private fun worse(a: BridgeState, b: BridgeState): BridgeState = when {
+        a == BridgeState.UNAUTHORIZED || b == BridgeState.UNAUTHORIZED -> BridgeState.UNAUTHORIZED
+        a != BridgeState.OK -> a
+        else -> b
+    }
+
+    /** Forgets the approvals not reported yet, for a new or removed pairing: they belong to the old server. */
+    fun forgetConfirmations() {
+        synchronized(confirmationsLock) { pendingConfirmations.clear() }
+    }
+
+    /** The server took a request just now. */
+    private fun contact() = status.recordContact(clock())
 
     private fun record(state: BridgeState): BridgeState {
         status.record(state, clock())
@@ -162,5 +224,8 @@ class BridgeEngine(
 
         /** At most this many commands per poke; the rate limit of the app allows 20 changing ones per hour anyway. */
         const val MAX_COMMANDS_PER_POLL = 30
+
+        /** HTTP statuses of a result the server read and refused by the contract (bad, unknown, conflict). */
+        private val REFUSED_BY_CONTRACT = setOf(400, 404, 409)
     }
 }

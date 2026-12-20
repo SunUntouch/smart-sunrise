@@ -2,6 +2,7 @@ import java.util.Properties
 
 plugins {
     alias(libs.plugins.android.application)
+    alias(libs.plugins.kotlin.compose)
 }
 
 /**
@@ -94,7 +95,10 @@ android {
         release {
             isMinifyEnabled = true
             isShrinkResources = true
-            proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"))
+            proguardFiles(
+                getDefaultProguardFile("proguard-android-optimize.txt"),
+                "proguard-rules.pro",
+            )
             signingConfig = signingConfigs.findByName("release")
         }
     }
@@ -105,6 +109,7 @@ android {
     }
 
     buildFeatures {
+        compose = true
         buildConfig = true
     }
 
@@ -117,12 +122,33 @@ android {
             it.inputs.dir(rootProject.layout.projectDirectory.dir("docs/remote-protocol/examples"))
                 .withPropertyName("protocolExamples")
                 .withPathSensitivity(PathSensitivity.RELATIVE)
+            // The screenshots (see ui/BridgeScreenshotTest.kt) only run with -Pscreenshots, as in the app.
+            if (project.hasProperty("screenshots")) {
+                val screenshotDir = layout.buildDirectory.dir("screenshots").get().asFile
+                it.systemProperty("screenshots", "true")
+                it.systemProperty("screenshotDir", screenshotDir.path)
+                it.outputs.dir(screenshotDir)
+                it.outputs.upToDateWhen { false }
+            } else {
+                it.exclude("**/*ScreenshotTest*")
+            }
         }
     }
 }
 
 dependencies {
+    // The screen of D2 (smart-sunrise#88): the same Compose and AndroidX artifacts and versions as the app.
+    implementation(libs.androidx.core.ktx)
+    implementation(libs.androidx.activity.compose)
+    implementation(libs.androidx.lifecycle.runtime.compose)
+    implementation(libs.androidx.lifecycle.viewmodel.compose)
+    implementation(platform(libs.compose.bom))
+    implementation(libs.compose.material3)
+    debugImplementation(libs.compose.ui.test.manifest)
+
     testImplementation(libs.junit)
     testImplementation(libs.robolectric)
     testImplementation(libs.androidx.test.core)
+    testImplementation(platform(libs.compose.bom))
+    testImplementation(libs.compose.ui.test.junit4)
 }
