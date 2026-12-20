@@ -817,6 +817,41 @@ class AlarmControllerTest {
         assertFalse(isOutdated(id, run))
     }
 
+    /**
+     * A light start that a system alarm brings for an old planning, such as one left behind by two plannings at once
+     * (smart-sunrise#103), takes the same check as a run delivered again, and must not start the light at the old time.
+     */
+    @Test
+    fun `a light start left from before a change or a skip is outdated`() = runTest {
+        val light = ScreenLight(enabled = true, leadMinutes = 20)
+        val id = controller.create(alarm(repeatDays = DayOfWeek.entries.toSet()).copy(screenLight = light))
+        val oldStart = scheduler.planned[id]!!
+        assertEquals(at(6, 40).toInstant(), oldStart.wake.screenStartAt)
+
+        // Moved to 07:30, a light start of 06:40 for 07:00 comes in.
+        controller.update(repository.get(id)!!.copy(time = LocalTime.of(7, 30)))
+        now = at(6, 40)
+        assertTrue(isOutdated(id, oldStart))
+
+        // Moved to an earlier time that has rung already, so the next run is the one of tomorrow.
+        now = at(6, 0)
+        controller.update(repository.get(id)!!.copy(time = LocalTime.of(6, 30)))
+        now = at(6, 40)
+        controller.onRunDismissed(id, at(6, 30).toInstant())
+        assertTrue(isOutdated(id, oldStart))
+
+        // Back to 07:00, but the run of the day skipped: the next run is the one of tomorrow.
+        now = at(6, 0)
+        controller.update(repository.get(id)!!.copy(time = LocalTime.of(7, 0)))
+        controller.skipNextRun(id)
+        now = at(6, 40)
+        assertTrue(isOutdated(id, oldStart))
+
+        // The light start of the run still planned counts.
+        controller.cancelSkip(id)
+        assertFalse(isOutdated(id, scheduler.planned[id]!!))
+    }
+
     @Test
     fun `dismissing a recovered run returns to the regular schedule`() = runTest {
         val id = repository.add(alarm(repeatDays = setOf(DayOfWeek.MONDAY)))

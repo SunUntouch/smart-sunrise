@@ -17,7 +17,7 @@ The app never gets the INTERNET permission; only the bridge app in `bridge/` tal
 
 ## How an alarm runs
 
-1. `AlarmController` stores the next wake-up time, and `SystemAlarmScheduler` sets a system alarm clock for it, plus an exact alarm allowed while idle for the start of the light phase. Only the wake-up time shows as the next alarm of the system.
+1. `AlarmController` stores the next wake-up time, and `SystemAlarmScheduler` sets a system alarm clock for it, plus an exact alarm allowed while idle for the start of the light phase. Only the wake-up time shows as the next alarm of the system. Each alarm and kind has one pending intent, which a cancel never cancels, and planning runs one call at a time: otherwise two plannings at once can leave a system alarm on a cancelled pending intent that no later cancel reaches (smart-sunrise#103).
 2. `AlarmReceiver` receives it and starts `SunriseService`, which performs the run.
 3. `AlarmActivity` only draws the state published through `AlarmRunStore`. While no run is published, `NextRun` tells it whether to close: it waits a few seconds for the next alarm that is due, or for the service after a restart of the app, and else closes at once.
 4. Stop or Snooze returns to `AlarmController`, which plans the next run.

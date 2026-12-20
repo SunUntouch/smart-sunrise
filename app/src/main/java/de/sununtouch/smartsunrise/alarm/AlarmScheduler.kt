@@ -31,22 +31,37 @@ interface AlarmScheduler {
  * The wake-up alarm is also the backstop: if the start alarm comes late in Doze, or the system killed the
  * service during the light phase, it starts or restarts the run at the wake-up time at the latest.
  * A run without a light phase starts at its wake-up time and uses only the alarm clock.
+ *
+ * Each alarm and kind has exactly one pending intent, which the system keeps for as long as a system alarm holds it,
+ * so that setting a system alarm again replaces the one before. Two rules keep it that way (smart-sunrise#103):
+ * - Planning and cancelling run one at a time. The app plans from several threads at once, such as the replanning
+ *   after an update in the background and the one of the app start on the main thread.
+ * - Cancelling only takes back the system alarm and leaves the pending intent alive. A cancelled pending intent is
+ *   gone for every later lookup, but a system alarm that another planning set with it a moment later stays, and no
+ *   cancel can reach it any more. Seen on a phone as a second light start of the same run, and reproduced on an
+ *   emulator by planning on two threads at once.
  */
 class SystemAlarmScheduler(private val context: Context) : AlarmScheduler {
 
     private val alarmManager = context.getSystemService(AlarmManager::class.java)
 
     override fun schedule(run: ScheduledRun) {
-        cancel(run.alarmId)
-        AppLog.i("AlarmScheduler", "Planned alarm ${run.alarmId} for ${run.wake.wakeAt}, starting at ${run.wake.triggerAt}")
+        synchronized(LOCK) {
+            cancelLocked(run.alarmId)
+            AppLog.i("AlarmScheduler", "Planned alarm ${run.alarmId} for ${run.wake.wakeAt}, starting at ${run.wake.triggerAt}")
 
-        setAlarmClock(run.wake.wakeAt.toEpochMilli(), triggerIntent(run, KIND_WAKE))
-        if (run.wake.triggerAt != run.wake.wakeAt) {
-            setExactWhileIdle(run.wake.triggerAt.toEpochMilli(), triggerIntent(run, KIND_START))
+            setAlarmClock(run.wake.wakeAt.toEpochMilli(), triggerIntent(run, KIND_WAKE))
+            if (run.wake.triggerAt != run.wake.wakeAt) {
+                setExactWhileIdle(run.wake.triggerAt.toEpochMilli(), triggerIntent(run, KIND_START))
+            }
         }
     }
 
     override fun cancel(alarmId: Long) {
+        synchronized(LOCK) { cancelLocked(alarmId) }
+    }
+
+    private fun cancelLocked(alarmId: Long) {
         for (kind in listOf(KIND_START, KIND_WAKE)) {
             val intent = PendingIntent.getBroadcast(
                 context,
@@ -54,8 +69,8 @@ class SystemAlarmScheduler(private val context: Context) : AlarmScheduler {
                 baseIntent(alarmId, kind),
                 PendingIntent.FLAG_NO_CREATE or PendingIntent.FLAG_IMMUTABLE,
             ) ?: continue
+            // Not intent.cancel(), see the class description.
             alarmManager.cancel(intent)
-            intent.cancel()
         }
     }
 
@@ -100,5 +115,8 @@ class SystemAlarmScheduler(private val context: Context) : AlarmScheduler {
     private companion object {
         const val KIND_START = "start"
         const val KIND_WAKE = "wake"
+
+        /** One for the whole process, as every instance plans with the same system alarms. */
+        val LOCK = Any()
     }
 }

@@ -2,6 +2,9 @@ package de.sununtouch.smartsunrise.alarm
 
 import android.app.AlarmManager
 import android.app.Application
+import android.app.PendingIntent
+import android.content.Intent
+import androidx.core.net.toUri
 import androidx.test.core.app.ApplicationProvider
 import de.sununtouch.smartsunrise.domain.ScheduledRun
 import de.sununtouch.smartsunrise.domain.ScheduledWake
@@ -30,6 +33,7 @@ import java.time.temporal.ChronoUnit
 @Config(sdk = [36], application = Application::class)
 class SystemAlarmSchedulerTest {
 
+    private lateinit var context: Application
     private lateinit var alarmManager: AlarmManager
     private lateinit var scheduler: SystemAlarmScheduler
 
@@ -39,7 +43,7 @@ class SystemAlarmSchedulerTest {
     @Before
     fun setUp() {
         ShadowAlarmManager.setCanScheduleExactAlarms(true)
-        val context = ApplicationProvider.getApplicationContext<Application>()
+        context = ApplicationProvider.getApplicationContext()
         alarmManager = context.getSystemService(AlarmManager::class.java)
         scheduler = SystemAlarmScheduler(context)
     }
@@ -106,6 +110,32 @@ class SystemAlarmSchedulerTest {
         assertTrue(alarms.all { it.alarmId() == 2L })
         assertFalse(alarms.any { it.alarmId() == 1L })
         assertEquals(otherWake.toEpochMilli(), alarmManager.nextAlarmClock?.triggerTime)
+    }
+
+    /**
+     * Two plannings on different threads (smart-sunrise#103): one has fetched the pending intent of the light start and
+     * sets its system alarm only after the other took the run back. That system alarm has to stay reachable for a
+     * later cancel, which it is not if cancelling also cancelled the pending intent.
+     *
+     * Robolectric compares pending intents by their content, not as records of the system, so it shows only that the
+     * cancel still reaches such a system alarm. That planning again does not replace one of a cancelled pending intent
+     * shows on a device only.
+     */
+    @Test
+    fun aSystemAlarmSetWithAPendingIntentFetchedBeforeACancelCanStillBeCancelled() {
+        scheduler.schedule(runWithLight(alarmId = 1))
+        val heldByOtherPlanning = PendingIntent.getBroadcast(
+            context,
+            0,
+            Intent(context, AlarmReceiver::class.java).setData("smartsunrise://alarm/1/start".toUri()),
+            PendingIntent.FLAG_NO_CREATE or PendingIntent.FLAG_IMMUTABLE,
+        )!!
+
+        scheduler.cancel(1)
+        alarmManager.setExactAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, lightStartAt.toEpochMilli(), heldByOtherPlanning)
+        scheduler.cancel(1)
+
+        assertTrue(scheduledAlarms().isEmpty())
     }
 
     private fun runWithLight(alarmId: Long) =
