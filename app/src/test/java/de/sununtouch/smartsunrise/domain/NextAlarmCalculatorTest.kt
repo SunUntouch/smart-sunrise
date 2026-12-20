@@ -292,4 +292,56 @@ class NextAlarmCalculatorTest {
 
         assertEquals(at(6, 1, 7).toInstant(), wake.wakeAt)
     }
+
+    // ---- Planning again after a run that ended during its light ----
+
+    @Test
+    fun `run stopped during its light is the ended run`() {
+        assertEquals(at(6, 1, 7).toInstant(), NextAlarmCalculator.endedRun(planned(at(6, 2, 7)), at(6, 1, 6, 55)))
+    }
+
+    @Test
+    fun `alarm planned as usual has no ended run`() {
+        assertNull(NextAlarmCalculator.endedRun(planned(at(6, 1, 7)), at(6, 1, 6, 55)))
+    }
+
+    @Test
+    fun `skipped day is no ended run`() {
+        val alarm = planned(at(6, 2, 7)).copy(skippedDate = LocalDate.of(2026, 6, 1))
+
+        assertNull(NextAlarmCalculator.endedRun(alarm, at(6, 1, 6, 55)))
+    }
+
+    @Test
+    fun `snoozed alarm has no ended run`() {
+        val alarm = planned(at(6, 2, 7)).copy(snoozedUntil = at(6, 1, 7, 5).toInstant())
+
+        assertNull(NextAlarmCalculator.endedRun(alarm, at(6, 1, 6, 55)))
+    }
+
+    @Test
+    fun `a change that keeps time and days plans after the ended run`() {
+        val stopped = planned(at(6, 2, 7))
+
+        assertEquals(at(6, 1, 7), NextAlarmCalculator.replanFrom(stopped, stopped.copy(name = "Renamed"), at(6, 1, 6, 55)))
+    }
+
+    @Test
+    fun `a new time or new days plan from now`() {
+        val stopped = planned(at(6, 2, 7))
+        val now = at(6, 1, 6, 55)
+
+        assertEquals(now, NextAlarmCalculator.replanFrom(stopped, stopped.copy(time = LocalTime.of(7, 30)), now))
+        assertEquals(now, NextAlarmCalculator.replanFrom(stopped, stopped.copy(repeatDays = setOf(DayOfWeek.MONDAY)), now))
+    }
+
+    @Test
+    fun `skipping after a run stopped during its light skips the next day`() {
+        assertEquals(LocalDate.of(2026, 6, 2), NextAlarmCalculator.nextRunDate(planned(at(6, 2, 7)), at(6, 1, 6, 55)))
+    }
+
+    @Test
+    fun `skipping as usual skips the run of today`() {
+        assertEquals(LocalDate.of(2026, 6, 1), NextAlarmCalculator.nextRunDate(planned(at(6, 1, 7)), at(6, 1, 6, 55)))
+    }
 }

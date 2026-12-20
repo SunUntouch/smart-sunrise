@@ -39,11 +39,15 @@ object GuardWindow {
      * Whether turning [before] into [after] moves its next run later or drops it. A new alarm ([before] null) and an
      * alarm without a next run before the change are never weakened.
      *
-     * [after] is not planned yet. The AlarmController plans a changed alarm from now, so its stored run does not count.
+     * [after] is not planned yet, so its stored run does not count. It is planned like the AlarmController does, from
+     * [NextAlarmCalculator.replanFrom].
      */
     fun isWeakening(before: Alarm?, after: Alarm?, now: ZonedDateTime): Boolean {
+        if (before == null) return false
         val old = nextRun(before, now) ?: return false
-        val new = nextRun(after?.copy(plannedWakeAt = null), now) ?: return true
+        val new = after?.takeIf { it.enabled }
+            ?.let { NextAlarmCalculator.next(it, NextAlarmCalculator.replanFrom(before, it, now)).wakeAt }
+            ?: return true
         return new.isAfter(old)
     }
 

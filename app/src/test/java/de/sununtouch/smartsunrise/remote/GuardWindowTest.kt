@@ -154,6 +154,16 @@ class GuardWindowTest {
     }
 
     @Test
+    fun skippingAfterARunStoppedDuringItsLightIsWeakening() {
+        // Stopped at 06:50 for 07:00 and planned for Tuesday: skipping moves the next run from Tuesday to Wednesday.
+        val stopped = alarm().copy(plannedWakeAt = june(7, day = 2).toInstant())
+        val skipped = stopped.copy(skippedDate = LocalDate.of(2026, 6, 2))
+
+        assertEquals(true, GuardWindow.isWeakening(stopped, skipped, june(6, 55)))
+        assertEquals(false, GuardWindow.isWeakening(stopped, stopped.copy(name = "Renamed"), june(6, 55)))
+    }
+
+    @Test
     fun sanitizeKeepsOffAndTheRangeOnly() {
         assertEquals(0, GuardWindow.sanitize(0))
         assertEquals(2, GuardWindow.sanitize(2))

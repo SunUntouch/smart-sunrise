@@ -133,11 +133,8 @@ class RemoteCommandExecutor(
         return when (command.op) {
             RemoteOp.ALARM_ENABLE -> before.copy(enabled = true, snoozedUntil = null, skippedDate = null)
             RemoteOp.ALARM_DISABLE -> before.copy(enabled = false)
-            RemoteOp.ALARM_SKIP_NEXT -> {
-                val regular = before.copy(snoozedUntil = null, skippedDate = null)
-                val date = NextAlarmCalculator.next(regular, now()).wakeAt.atZone(now().zone).toLocalDate()
-                regular.copy(skippedDate = date)
-            }
+            // Like AlarmController.skipNextRun.
+            RemoteOp.ALARM_SKIP_NEXT -> before.copy(snoozedUntil = null, skippedDate = NextAlarmCalculator.nextRunDate(before, now()))
             RemoteOp.ALARM_CANCEL_SKIP -> before.copy(skippedDate = null)
             RemoteOp.ALARM_UPDATE -> merged(before, command.fields).copy(snoozedUntil = null)
             RemoteOp.ALARM_DELETE -> null

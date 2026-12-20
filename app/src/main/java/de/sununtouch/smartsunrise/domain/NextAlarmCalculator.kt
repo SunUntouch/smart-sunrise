@@ -2,6 +2,7 @@ package de.sununtouch.smartsunrise.domain
 
 import java.time.Duration
 import java.time.Instant
+import java.time.LocalDate
 import java.time.ZonedDateTime
 
 /**
@@ -76,6 +77,39 @@ object NextAlarmCalculator {
         // Just before the stored moment, so that the same run comes out of the calculation again.
         val from = if (keeps) planned.minusMillis(1).atZone(now.zone) else now
         return next(alarm, from, startsNotBefore = now.toInstant())
+    }
+
+    /**
+     * Returns the wake-up time of a run of [alarm] that ended during its light, or null when there is none.
+     *
+     * Stopped at 06:50 for 07:00, a repeating alarm is planned for its next day, while 07:00 still lies ahead. That run
+     * is the next one from [now] of the stored [alarm], when it lies before [Alarm.plannedWakeAt]. An alarm that is
+     * off or snoozed, and a planned run that has passed, have none.
+     */
+    fun endedRun(alarm: Alarm, now: ZonedDateTime): Instant? {
+        val planned = alarm.plannedWakeAt
+        if (!alarm.enabled || alarm.snoozedUntil != null || planned == null || !planned.isAfter(now.toInstant())) return null
+        return next(alarm, now).wakeAt.takeIf { it.isBefore(planned) }
+    }
+
+    /**
+     * Where planning starts when the stored alarm [before] is changed into [after]. A change that leaves time and days
+     * alone starts at a run of [before] that ended during its light ([endedRun]), so that this run does not come back.
+     * Anything else starts at [now]: a new time or new days, and switching on an alarm that was off, which has no
+     * planned run.
+     */
+    fun replanFrom(before: Alarm, after: Alarm, now: ZonedDateTime): ZonedDateTime {
+        val keepsTiming = after.time == before.time && after.repeatDays == before.repeatDays
+        return if (keepsTiming) endedRun(before, now)?.atZone(now.zone) ?: now else now
+    }
+
+    /**
+     * The day that skipping the next run of the stored [alarm] sets as its skipped date: the day of its next regular
+     * run, which is the one after a run that ended during its light. A snooze and an earlier skipped day do not count.
+     */
+    fun nextRunDate(alarm: Alarm, now: ZonedDateTime): LocalDate {
+        val regular = alarm.copy(snoozedUntil = null, skippedDate = null)
+        return next(regular, replanFrom(alarm, regular, now)).wakeAt.atZone(now.zone).toLocalDate()
     }
 
     /** Returns the wake-up time of a snooze started at [now]. */
