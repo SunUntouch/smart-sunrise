@@ -165,8 +165,8 @@ Two checks guard the provider, and a caller that fails either gets a `SecurityEx
    `<application ID>.permission.REMOTE_CONTROL`, in a debug build `de.sununtouch.smartsunrise.debug.permission.REMOTE_CONTROL`)
    in. A call from the shell (`adb shell content call`) fails here.
 2. `RemoteCallerVerifier` compares the SHA-256 fingerprint of the signing certificate of the calling package with the
-   string array `remote_allowed_cert_sha256`. The release list is empty until the fingerprint of the bridge is entered,
-   so a release refuses every call; debug builds have their own list under `app/src/debug/res`. This second layer is
+   string array `remote_allowed_cert_sha256`. The release list holds the fingerprint of the release key that signs the
+   app and the bridge (an empty list refuses every call); debug builds have their own list under `app/src/debug/res`. This second layer is
    there because `signature` no longer holds when F-Droid signs the app with a key of its own; `knownSigner`
    (Android 12 and later) is to come next to it.
 

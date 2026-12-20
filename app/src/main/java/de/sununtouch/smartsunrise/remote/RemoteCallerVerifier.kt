@@ -14,8 +14,8 @@ import java.util.Locale
  * The permission alone is not enough: should F-Droid ship this app with a signature of its own, the bridge no longer
  * shares the signature, and `signature` then either locks the bridge out or, if both came from the same builder, lets
  * every app signed by it in. This check therefore compares the SHA-256 fingerprint of the signing certificate of the
- * calling package with a fixed list, the string array resource `remote_allowed_cert_sha256`. The list of a release is
- * empty at first, so that every call is refused (fail-safe), until the real fingerprint of the bridge is entered. From
+ * calling package with a fixed list, the string array resource `remote_allowed_cert_sha256`. The list of a release
+ * holds only the release key of the app and the bridge; an empty list refuses every call (fail-safe). From
  * Android 12 on, `android:knownCerts` of the permission (protection level `knownSigner`) is to come next to it.
  *
  * @param packageManager Reads the certificates of the calling package.
