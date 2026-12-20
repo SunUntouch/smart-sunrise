@@ -29,5 +29,16 @@ jobs:
         with:
           python-version: "3.11"
 
+      # The manifest merger adds the manifests of all libraries, so check the finished release APKs (unsigned in the
+      # CI) against config/allowed-permissions/: a permission nobody listed, or INTERNET in the app, fails here.
+      - name: Check the permissions of the release APKs
+        run: |
+          ./gradlew assembleRelease
+          python3 scripts/check_permissions.py app/build/outputs/apk/release/*.apk config/allowed-permissions/app.txt
+          python3 scripts/check_permissions.py bridge/build/outputs/apk/release/*.apk config/allowed-permissions/bridge.txt
+
       - name: Test the MCP server
         run: python3 -m unittest discover -s server -t server
+
+      - name: Test the scripts
+        run: python3 -m unittest discover -s scripts -t scripts

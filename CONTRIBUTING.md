@@ -34,6 +34,27 @@ Before opening a pull request, run the same tasks as the CI:
 - A change of the database needs a new version and an `AutoMigration`, see
   [Changing the database](docs/development.md#changing-the-database). Alarms must survive every update.
 
+## Permissions
+
+The CI also builds the unsigned release APKs and checks their permissions against an allowlist, one per APK:
+`config/allowed-permissions/app.txt` for the app and `config/allowed-permissions/bridge.txt` for the bridge app of the
+remote control. The check reads the finished APK, so it also catches a permission that a library brings in through
+the manifest merger. To run it locally (it needs Python 3 and finds `aapt2` in the Android SDK):
+
+```
+./gradlew assembleRelease
+python3 scripts/check_permissions.py app/build/outputs/apk/release/*.apk config/allowed-permissions/app.txt
+python3 scripts/check_permissions.py bridge/build/outputs/apk/release/*.apk config/allowed-permissions/bridge.txt
+python3 -m unittest discover -s scripts -t scripts
+```
+
+- A permission in the APK that is not on its list fails the build. If you need a new permission, add it to the right
+  list with a comment why; if a dependency brought it, remove it there instead
+  (`tools:node="remove"` in the manifest).
+- A listed permission that is no longer in the APK only gives a hint; remove it from the list.
+- The app never gets INTERNET. Everything that talks to the network belongs to the bridge app, the only APK with
+  INTERNET on its list.
+
 ## How pull requests are merged
 
 The main copy of this repository lives on the maintainer's own server, and GitHub mirrors its `main` branch. An
