@@ -91,7 +91,7 @@ The logs go to the journal: `journalctl -u sunrise-mcp`. They name method, path 
 ## Clients and tools
 
 Each client has a token and fixed groups (`auth.CLIENT_GROUPS`): `claude` groups 1 to 4, `zhun` group 1 only. Tools of
-other groups are not listed in `tools/list` for that client, and calling them fails.
+other groups are not listed in `tools/list` for that client, and calling them fails. A client without any write group (2 to 4) also gets a read-only sentence in the `instructions` of `initialize` and at the end of every tool description (some MCP clients ignore `instructions`); a client with some write groups gets the missing ones named in `instructions`.
 
 | Group | Tools |
 |---|---|

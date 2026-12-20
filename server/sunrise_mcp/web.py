@@ -47,11 +47,11 @@ def handle_rpc(service, client, msg):
         version = asked if asked in PROTOCOL_VERSIONS else PROTOCOL_VERSIONS[0]
         result = {"protocolVersion": version, "capabilities": {"tools": {"listChanged": False}},
                   "serverInfo": {"name": "sunrise-mcp", "version": __version__},
-                  "instructions": "Fernsteuerung des Smart-Sunrise-Weckers. Nur Status done heißt ausgeführt."}
+                  "instructions": service.instructions_for(client)}
     elif method == "ping":
         result = {}
     elif method == "tools/list":
-        result = {"tools": [t.listing() for t in service.tools_for(client)]}
+        result = {"tools": service.listing_for(client)}
     elif method == "tools/call":
         if not isinstance(params, dict) or not isinstance(params.get("name"), str):
             return _rpc_error(rpc_id, -32602, "params.name missing")
