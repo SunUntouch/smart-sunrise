@@ -92,15 +92,16 @@ What the app checks, on the phone:
 
 - **Four groups**, each switched on by itself under Settings > Remote control: read; switch on and off and skip;
   create, change and delete; control the running alarm (stop, snooze, light off).
-- **Guard window:** a command that would switch off, skip, delete or move later an alarm that rings within the next 2
-  to 24 hours (12 by default; it can be switched off) waits for a tap in a notification on the phone, and is dropped after 10 minutes without
-  one. Switching on, creating and an earlier time never wait.
+- **Guard window:** a command that would switch off, skip, delete or move later an alarm that rings within the guard
+  window (2 to 24 hours, 12 by default, or off) waits for a tap in a notification on the phone, and is dropped after
+  10 minutes without one. Switching on, creating and an earlier time never wait.
 - **Undo:** every change of an alarm from outside shows a notification with Undo, which puts the alarm back exactly,
   until its next run and for at most 24 hours.
 - **Limits:** at most 20 changes per hour, commands expire after 90 seconds and count only once, a locked alarm can
   only be read, and a running alarm with a task to stop it still asks for the task.
-- **Pairing:** the server prints a one-time link with a new token. The bridge accepts only https, names the server and
-  pairs only after a tap; a new link makes the old token useless. The token is encrypted in the Android keystore and
+- **Pairing:** the server prints a pairing link with a new token, valid until you pair again, so open it only on the
+  phone. The bridge accepts only https, names the server and pairs only after a tap; a new link makes the old token
+  useless. The token is encrypted in the Android keystore and
   never logged.
 - **On the server:** each assistant has a token of its own and a fixed set of groups, so one can be limited to
   reading. Deleting takes a preview and a one-time code. The server speaks plain HTTP on the local host by default

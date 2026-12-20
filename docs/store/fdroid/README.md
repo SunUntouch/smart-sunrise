@@ -13,7 +13,9 @@ sent as a merge request. Field reference: <https://f-droid.org/en/docs/Build_Met
 
 Store texts and pictures do not live in these files but in the fastlane folders of the repository, which F-Droid reads
 at the release tag: `app/fastlane/metadata/android/` for the app, `bridge/fastlane/metadata/android/` for the bridge
-(<https://f-droid.org/en/docs/All_About_Descriptions_Graphics_and_Screenshots/>).
+(<https://f-droid.org/en/docs/All_About_Descriptions_Graphics_and_Screenshots/>). There is no root `fastlane/` on purpose:
+fdroidserver would read it for every app of the repository. A `<subdir>/fastlane/` folder is read only for its own
+app, by fdroidserver master since July 2025 (the 2.4 releases do not read it at all).
 
 ## What the drafts rely on
 
@@ -32,19 +34,13 @@ at the release tag: `app/fastlane/metadata/android/` for the app, `bridge/fastla
 
 ## Open before the submission
 
-1. **The app's fastlane folder must move to `app/fastlane/metadata/android/`.** fdroidserver reads the root
-   `fastlane/` for every app built from the repository, whatever its `subdir`, and reads it after
-   `bridge/fastlane/`, so the bridge would get the texts, icon and screenshots of the app. In `<subdir>/fastlane/`
-   each folder is read only for its own app (fdroidserver master since July 2025; the 2.4 releases do not read
-   `<subdir>/fastlane/` at all). The move touches the README pictures, `tools/store_screenshots.py`,
-   `tools/store_frames.py` and a few docs; it has to be in the release that is submitted.
-2. **Version and commit in the `Builds` blocks:** the app block holds 1.0.0, the bridge block placeholders. Both get
+1. **Version and commit in the `Builds` blocks:** the app block holds 1.0.0, the bridge block placeholders. Both get
    the tag of the release that is submitted (full commit hash).
-3. **Bridge listing:** screenshots (`bridge/fastlane/metadata/android/<locale>/images/phoneScreenshots/`) once the
+2. **Bridge listing:** screenshots (`bridge/fastlane/metadata/android/<locale>/images/phoneScreenshots/`) once the
    bridge has its real screen, and a changelog `changelogs/<versionCode>.txt` per release in both locales.
-4. **Bridge reproducibility:** not yet checked with `fdroid build`. If the bridge pulls in kotlinx.coroutines (for
+3. **Bridge reproducibility:** not yet checked with `fdroid build`. If the bridge pulls in kotlinx.coroutines (for
    example through Compose), it needs the `emitAbort` keep rule of `app/proguard-rules.pro` as well.
-5. **Checks:** `fdroid lint` and `fdroid rewritemeta` on both files, `fdroid build` of both apps, and
+4. **Checks:** `fdroid lint` and `fdroid rewritemeta` on both files, `fdroid build` of both apps, and
    `fdroid checkupdates` against the public repository.
-6. **Policies:** re-read the inclusion policy (six months of public development, counted from 18 December 2026, when
+5. **Policies:** re-read the inclusion policy (six months of public development, counted from 18 December 2026, when
    the repository became public) and say openly in the request that the code is written with Claude.

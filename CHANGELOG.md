@@ -16,14 +16,14 @@ version scheme existed.
   ([README](README.md#remote-control-and-the-bridge)). The app gets a settings page with four groups of commands
   (read; switch on and off; create, change, delete; control the running alarm), a guard window that asks on the phone
   before an alarm about to ring is switched off, skipped, deleted or moved later, a notification with Undo for every
-  change from outside, and a log. The next run it reports and guards is the run as it is planned, so a run stopped
+  change of an alarm from outside, and a log. The next run it reports and guards is the run as it is planned, so a run stopped
   during its light no longer counts. The app itself still has no internet access and only answers a bridge app signed
   with the same key
 - Smart Sunrise Bridge, the companion app of the remote control and the only part with internet access. It fetches
   the commands from your server when Home Assistant pokes it and hands them to the app. Its screen shows the pairing,
   the state of the last contact with what to do about it, a "Fetch now" button, a check list of what the remote control
   needs (the app, the remote control switched on, the local network on Android 17, no battery restrictions, autostart
-  on Xiaomi phones) and the last ten commands. It pairs through a one-time https link from the server, only after a tap
+  on Xiaomi phones) and the last ten commands. It pairs through an https link with a new token from the server, only after a tap
 - sunrise-mcp, the server of the remote control, in Python without dependencies, with a systemd unit and install
   scripts ([server/README.md](server/README.md)). Each assistant gets a token of its own and a fixed set of command
   groups

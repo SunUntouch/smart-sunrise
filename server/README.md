@@ -72,6 +72,11 @@ specific to one installation (URL, Home Assistant, tokens) stays in `/etc/sunris
    }
    ```
 
+   The `private_ranges` guard only works when Caddy sees the real address of the client. A Caddy in Docker with a
+   published port may see the Docker gateway instead, itself a private address, and would let everyone in: run it with
+   host networking, or set `trusted_proxies` / `client_ip` to match your setup. A containerised Caddy must also proxy to
+   the address of the host, not to `127.0.0.1`, and the router must not forward this port from the internet.
+
 5. Pair the bridge: `sudo bash /opt/sunrise-mcp/deploy/pair.sh` prints the pairing link once. It holds the device
    token: open it only on the phone (or show it as a QR code there) and confirm the host in the bridge. A new run
    locks the old token out.
