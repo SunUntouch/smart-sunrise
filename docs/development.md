@@ -134,3 +134,13 @@ bytes. That holds as long as these rules are kept:
 Checked on 17.12.2026 with 1.0.0 plus these rules: ten Windows builds (JDK 23) and a Linux build in F-Droid's build
 server image (JDK 21) gave the same APK, and a Gradle-signed APK passed F-Droid's signature copy check against the
 Linux build. `fdroid build` itself gave the same APK as the plain Linux build.
+
+The bridge (`bridge/`) is released with the same tag and must be reproducible in the same way, because the remote
+control relies on both apps having the same signer. With a reproducible build F-Droid ships both APKs with our
+signature (`Binaries` and `AllowedAPKSigningKeys` in `docs/store/fdroid/`; a version whose build does not match is not
+published), so the permission `REMOTE_CONTROL` with protection level `signature` holds, the release list
+`remote_allowed_cert_sha256` of the app needs only our fingerprint, and `knownSigner` is not needed. If F-Droid ever
+signed the apps with keys of its own (one per app), the bridge would be locked out: Android would no longer grant it
+`REMOTE_CONTROL`, and the app would refuse it. The fingerprint of F-Droid's key for the bridge would then have to go
+into `remote_allowed_cert_sha256`, and the permission would need `knownSigner` with that certificate, which works only
+from Android 12 on. A bridge and an app from different sources never work together.
