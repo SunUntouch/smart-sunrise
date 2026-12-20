@@ -16,7 +16,9 @@ Requires the Android SDK and JDK 17 or newer. The JDK bundled with Android Studi
 
 The GitHub CI (`.github/workflows/ci.yml`) runs `./gradlew assembleDebug lintDebug testDebugUnitTest`. The project
 goal is zero lint warnings. Several unit tests use Robolectric, which downloads an Android runtime jar from Maven
-Central on its first run.
+Central on its first run. It then builds the unsigned release APKs and checks their permissions against
+`config/allowed-permissions/` with `scripts/check_permissions.py` (see [Permissions](../CONTRIBUTING.md#permissions)),
+and runs the Python tests of `server/` and `scripts/`.
 
 `.nachtlauf-pruefung` runs the same tasks for unattended night runs in a sandbox VM: it is read from `main` before a
 run, so a run cannot weaken its own check. No emulator or UI tests run there; screen changes are checked by hand.

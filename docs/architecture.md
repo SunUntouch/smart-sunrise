@@ -12,6 +12,8 @@ The code has five parts in the package `de.sununtouch.smartsunrise`:
 | `alarm` | Running alarms and timers: system alarms, the foreground services, sound, vibration, LED, notifications |
 | `ui` | The screens in Compose. They show state and send actions, but make no alarm decisions |
 
+The app never gets the INTERNET permission; only the bridge app in `bridge/` talks to the network, for the remote control. The CI enforces this on the finished release APKs, after the manifest merger has added the manifests of all libraries: every permission must be on `config/allowed-permissions/app.txt` or `bridge.txt`, and whoever needs a new one adds it to the right list with a comment why.
+
 ## How an alarm runs
 
 1. `AlarmController` stores the next wake-up time, and `SystemAlarmScheduler` sets a system alarm clock for it, plus an exact alarm allowed while idle for the start of the light phase. Only the wake-up time shows as the next alarm of the system.

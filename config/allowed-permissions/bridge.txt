@@ -1,0 +1,16 @@
+# Permissions allowed in the release APK of the bridge app (bridge/), checked by scripts/check_permissions.py in the CI.
+#
+# The list is taken from the BUILT release APK (aapt2 dump permissions), not from bridge/src/main/AndroidManifest.xml:
+# the manifest merger adds the manifests of all libraries, so a dependency update can bring a permission nobody wrote.
+# A permission in the APK that is not listed here fails the build. Whoever needs a new one adds it here with the reason.
+# Names appear as in the release APK: ${targetAppId} is already resolved to de.sununtouch.smartsunrise.
+
+# The bridge is the only part of Smart Sunrise that talks to the network: it fetches remote commands from the user's
+# own server and reports results back (smart-sunrise#4). The app itself never gets this permission.
+android.permission.INTERNET
+# Android 17 (targetSdk 37) drops every packet into the home network until this runtime permission is granted
+# (smart-sunrise#83); the server usually sits in the home network.
+android.permission.ACCESS_LOCAL_NETWORK
+# Signature permission of the app: calling its provider and receiving its broadcasts need it. Granted only because the
+# bridge is signed with the same key as the app.
+de.sununtouch.smartsunrise.permission.REMOTE_CONTROL
