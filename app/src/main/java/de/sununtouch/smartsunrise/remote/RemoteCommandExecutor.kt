@@ -300,7 +300,8 @@ class RemoteCommandExecutor(
     suspend fun snapshot(): RemoteSnapshot {
         val current = now()
         val alarms = repository.alarms.first().map { alarm ->
-            val next = if (alarm.enabled) NextAlarmCalculator.next(alarm, current) else null
+            // The planned run, like the alarm list shows it, so that a run stopped during its light is not named again.
+            val next = NextAlarmCalculator.nextPlanned(alarm, current)
             SnapshotAlarm(
                 id = alarm.id,
                 name = alarm.name,

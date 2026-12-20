@@ -165,6 +165,33 @@ class RemoteCommandExecutorTest {
         assertNull(snapshot.run)
     }
 
+    /** Stops the run of the 07:00 alarm [id] at 06:50, during its light, and goes on to 06:55. */
+    private suspend fun stopDuringTheLight(id: Long) {
+        harness.now = harness.now.withHour(6).withMinute(50)
+        harness.controller.onRunDismissed(id, harness.now.withHour(7).withMinute(0).toInstant())
+        harness.now = harness.now.withMinute(55)
+    }
+
+    @Test
+    fun snapshotNamesThePlannedRunAfterARunStoppedDuringItsLight() = runTest {
+        val id = addAlarm()
+        stopDuringTheLight(id)
+
+        val alarm = run("state.snapshot").snapshot!!.alarms.single()
+
+        val tuesday = harness.now.plusDays(1).withHour(7).withMinute(0)
+        assertEquals(repository.get(id)!!.plannedWakeAt, tuesday.toInstant())
+        assertEquals(tuesday.toInstant().toEpochMilli(), alarm.nextRun!!.alarmTime)
+        assertEquals(tuesday.withHour(6).withMinute(40).toInstant().toEpochMilli(), alarm.nextRun.lightStart)
+    }
+
+    @Test
+    fun snapshotHasNoRunForAnAlarmThatIsOff() = runTest {
+        addAlarm(enabled = false)
+
+        assertNull(run("state.snapshot").snapshot!!.alarms.single().nextRun)
+    }
+
     // ---- Group 4 ----
 
     @Test
@@ -439,6 +466,19 @@ class RemoteCommandExecutorTest {
         assertFalse(repository.get(id)!!.enabled)
         assertTrue(executor.pendingApprovals.value.isEmpty())
         assertNull(executor.approve("close"))
+    }
+
+    @Test
+    fun theGuardJudgesThePlannedRunAfterARunStoppedDuringItsLight() = runTest {
+        val id = addAlarm()
+        stopDuringTheLight(id)
+        harness.settings = harness.settings.copy(remoteGuardHours = 12)
+
+        // The next run is on Tuesday at 07:00, a day away, as 07:00 of today was stopped already.
+        val result = run("alarm.disable", mapOf("alarmId" to id))
+
+        assertEquals(RemoteStatus.DONE, result.status)
+        assertFalse(repository.get(id)!!.enabled)
     }
 
     @Test

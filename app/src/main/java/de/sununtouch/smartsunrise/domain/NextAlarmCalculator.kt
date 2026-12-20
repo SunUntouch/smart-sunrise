@@ -60,6 +60,24 @@ object NextAlarmCalculator {
         )
     }
 
+    /**
+     * Returns the next run of [alarm] as it is planned, or null when the alarm is off.
+     *
+     * A stored run that is still ahead ([Alarm.plannedWakeAt]) is the one that comes, so the calculation starts just
+     * before it, like [de.sununtouch.smartsunrise.alarm.AlarmController.rescheduleAll] does. Calculating from [now]
+     * would bring back a run that ended during its light: stopped at 06:50 for 07:00, a repeating alarm is planned for
+     * the next day, but 07:00 of today still lies ahead. A snooze, and a stored run that has passed or is missing,
+     * plan from [now]. A light whose start has passed starts at [now], as in [next].
+     */
+    fun nextPlanned(alarm: Alarm, now: ZonedDateTime): ScheduledWake? {
+        if (!alarm.enabled) return null
+        val planned = alarm.plannedWakeAt
+        val keeps = alarm.snoozedUntil == null && planned != null && planned.isAfter(now.toInstant())
+        // Just before the stored moment, so that the same run comes out of the calculation again.
+        val from = if (keeps) planned.minusMillis(1).atZone(now.zone) else now
+        return next(alarm, from, startsNotBefore = now.toInstant())
+    }
+
     /** Returns the wake-up time of a snooze started at [now]. */
     fun snoozeUntil(alarm: Alarm, now: Instant): Instant {
         require(alarm.snoozeMinutes > 0) { "Alarm ${alarm.id} does not allow snoozing" }

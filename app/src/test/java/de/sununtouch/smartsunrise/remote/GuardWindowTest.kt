@@ -88,6 +88,32 @@ class GuardWindowTest {
             2,
             false,
         ),
+        Case(
+            "planned run within the window, switched off",
+            alarm().copy(plannedWakeAt = june(7).toInstant()),
+            alarm(enabled = false).copy(plannedWakeAt = june(7).toInstant()),
+            june(6),
+            12,
+            true,
+        ),
+        // Stopped at 06:50 for 07:00: the next run is planned for Tuesday 07:00, a day away, not for 07:00 of today.
+        Case(
+            "stopped during the light, switched off",
+            alarm().copy(plannedWakeAt = june(7, day = 2).toInstant()),
+            alarm(enabled = false).copy(plannedWakeAt = june(7, day = 2).toInstant()),
+            june(6, 55),
+            12,
+            false,
+        ),
+        // The change is planned from now, so the stored run of the alarm before it does not count for the alarm after it.
+        Case(
+            "earlier time, stored run of the change ignored",
+            alarm().copy(plannedWakeAt = june(7).toInstant()),
+            alarm(hour = 6, minute = 30).copy(plannedWakeAt = june(7).toInstant()),
+            june(6),
+            12,
+            false,
+        ),
         Case("exactly at the edge", alarm(hour = 18), alarm(hour = 18, enabled = false), june(6), 12, true),
         Case("one minute past the edge", alarm(hour = 18, minute = 1), alarm(hour = 18, minute = 1, enabled = false), june(6), 12, false),
         Case("no next run", alarm(days = emptySet(), enabled = false), null, june(6), 12, false),

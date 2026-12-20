@@ -5,6 +5,7 @@ import org.junit.Assert.assertNull
 import org.junit.Test
 import java.time.DayOfWeek
 import java.time.Duration
+import java.time.LocalDate
 import java.time.LocalTime
 import java.time.ZoneId
 import java.time.ZonedDateTime
@@ -227,5 +228,68 @@ class NextAlarmCalculatorTest {
 
         // 03:15 summer time minus 30 real minutes is 01:45 winter time.
         assertEquals(ZonedDateTime.of(2026, 3, 29, 1, 45, 0, 0, berlin).toInstant(), wake.screenStartAt)
+    }
+
+    // ---- The next run as it is planned ----
+
+    /** A daily alarm at 07:00 with 20 minutes of light, planned for [plannedAt]. */
+    private fun planned(plannedAt: ZonedDateTime?) =
+        alarm(7, repeatDays = DayOfWeek.entries.toSet(), screenLead = 20)
+            .copy(enabled = true, plannedWakeAt = plannedAt?.toInstant())
+
+    @Test
+    fun `planned run stays tomorrow after a run stopped during its light`() {
+        // Stopped at 06:50 for 07:00: the controller planned the next day, while 07:00 of today still lies ahead.
+        val wake = NextAlarmCalculator.nextPlanned(planned(at(6, 2, 7)), at(6, 1, 6, 50))!!
+
+        assertEquals(at(6, 2, 7).toInstant(), wake.wakeAt)
+        assertEquals(at(6, 2, 6, 40).toInstant(), wake.screenStartAt)
+    }
+
+    @Test
+    fun `planned run ahead gives the same run as the calculation from now`() {
+        val alarm = planned(at(6, 1, 7))
+
+        assertEquals(NextAlarmCalculator.next(alarm, at(6, 1, 6)), NextAlarmCalculator.nextPlanned(alarm, at(6, 1, 6)))
+    }
+
+    @Test
+    fun `planned run keeps a skipped day`() {
+        // Today's run was stopped during its light, and tomorrow's run is skipped.
+        val alarm = planned(at(6, 3, 7)).copy(skippedDate = LocalDate.of(2026, 6, 2))
+
+        val wake = NextAlarmCalculator.nextPlanned(alarm, at(6, 1, 6, 50))!!
+
+        assertEquals(at(6, 3, 7).toInstant(), wake.wakeAt)
+    }
+
+    @Test
+    fun `planned run of a snoozed alarm is the snooze`() {
+        val alarm = planned(at(6, 1, 7, 10)).copy(snoozedUntil = at(6, 1, 7, 10).toInstant())
+
+        val wake = NextAlarmCalculator.nextPlanned(alarm, at(6, 1, 7, 2))!!
+
+        assertEquals(at(6, 1, 7, 10).toInstant(), wake.wakeAt)
+        assertNull(wake.screenStartAt)
+    }
+
+    @Test
+    fun `alarm that is off has no planned run`() {
+        assertNull(NextAlarmCalculator.nextPlanned(planned(at(6, 2, 7)).copy(enabled = false), at(6, 1, 6)))
+    }
+
+    @Test
+    fun `planned run that has passed plans from now`() {
+        // A run missed while the phone was off, not yet resolved by the controller.
+        val wake = NextAlarmCalculator.nextPlanned(planned(at(5, 31, 7)), at(6, 1, 6))!!
+
+        assertEquals(at(6, 1, 7).toInstant(), wake.wakeAt)
+    }
+
+    @Test
+    fun `planned run without a stored moment plans from now`() {
+        val wake = NextAlarmCalculator.nextPlanned(planned(null), at(6, 1, 6))!!
+
+        assertEquals(at(6, 1, 7).toInstant(), wake.wakeAt)
     }
 }
