@@ -44,7 +44,7 @@ enum class RemoteOp(val wire: String, val group: Int) {
     /** Ends the light before the alarm rings, which still rings. */
     RUN_END_LIGHT("run.end_light", 4),
 
-    /** Stops the alarm that runs. With a dismiss task, the task opens on the phone instead. */
+    /** Stops the alarm that runs. With a dismiss task, the task is requested on the phone instead. */
     RUN_STOP("run.stop", 4),
     ;
 
@@ -114,7 +114,7 @@ enum class RemoteStatus(val wire: String) {
     /** The command waits for a tap on the phone, see [GuardWindow][de.sununtouch.smartsunrise.domain.GuardWindow]. */
     WAITING_FOR_PHONE("waiting_for_phone"),
 
-    /** The alarm has a dismiss task, which opened on the phone. The alarm rings until it is solved. */
+    /** The alarm has a dismiss task, which is requested on the phone. The alarm rings until it is solved. */
     TASK_ON_PHONE("task_on_phone"),
 
     /** The command failed inside the app. The alarm stays as it was. */

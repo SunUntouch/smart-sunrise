@@ -28,7 +28,7 @@ STATUS_TEXT = {
     "done": "ausgeführt",
     "refused": "abgelehnt, am Handy hat sich nichts geändert",
     "waiting_for_phone": "wartet bis zu 10 min auf ein Tippen am Handy (Schutzfenster), noch nichts geändert",
-    "task_on_phone": "Aufgabe am Handy geöffnet, der Wecker klingelt, bis sie gelöst ist",
+    "task_on_phone": "Aufgabe am Handy angefordert, der Wecker klingelt, bis sie gelöst ist",
     "failed": "Fehler in der App, der Wecker bleibt, wie er war",
     "not_reached": "Handy nicht erreicht, am Handy hat sich nichts geändert",
     "expired": "abgelaufen, bevor das Handy ihn abgeholt hat, am Handy hat sich nichts geändert",
@@ -98,15 +98,27 @@ def fmt_alarm(alarm):
     return ", ".join(parts)
 
 
+INSTRUCTIONS = "Fernsteuerung des Smart-Sunrise-Weckers. Nur Status done heißt ausgeführt."
+
+#: Groups that change something (2 switch/skip, 3 create/change/delete, 4 control the running alarm).
+WRITE_GROUPS = frozenset({2, 3, 4})
+WRITE_GROUP_NAMES = {2: "Wecker ein- oder ausschalten und Läufe aussetzen",
+                     3: "Wecker anlegen, ändern oder löschen",
+                     4: "den laufenden Wecker steuern (schlummern, Licht beenden, stoppen)"}
+READ_ONLY_TEXT = ("Dieser Zugang kann nur lesen. Wecker ändern, aussetzen, löschen oder den laufenden Wecker "
+                  "steuern geht nur am Handy oder über einen dafür freigegebenen Zugang; biete nichts anderes an.")
+READ_ONLY_NOTE = " Dieser Zugang kann nur lesen: ändern, aussetzen, löschen oder steuern kannst du nicht, biete es nicht an."
+
+
 class Tool:
     """One MCP tool: name, group, description, input schema and the handler ``fn(service, client, args)``."""
 
     def __init__(self, name, group, description, schema, fn):
         self.name, self.group, self.description, self.schema, self.fn = name, group, description, schema, fn
 
-    def listing(self):
-        """The entry for ``tools/list``."""
-        return {"name": self.name, "description": self.description, "inputSchema": self.schema}
+    def listing(self, note=""):
+        """The entry for ``tools/list``; ``note`` is appended to the description (the read-only note)."""
+        return {"name": self.name, "description": self.description + note, "inputSchema": self.schema}
 
 
 class ToolError(Exception):
@@ -129,6 +141,25 @@ class SunriseService:
         """The tools ``client`` may see and call."""
         groups = auth.CLIENT_GROUPS.get(client, frozenset())
         return [t for t in TOOLS if t.group in groups]
+
+    def listing_for(self, client):
+        """``tools/list`` entries for ``client``. A client without any write group gets the read-only note on each
+        description, as some MCP clients ignore the ``instructions`` of ``initialize``."""
+        groups = auth.CLIENT_GROUPS.get(client, frozenset())
+        note = READ_ONLY_NOTE if groups and not groups & WRITE_GROUPS else ""
+        return [t.listing(note) for t in self.tools_for(client)]
+
+    def instructions_for(self, client):
+        """The ``instructions`` text of ``initialize`` for ``client``, naming what it may not do."""
+        groups = auth.CLIENT_GROUPS.get(client, frozenset())
+        text = INSTRUCTIONS
+        if not groups & WRITE_GROUPS:
+            return text + " " + READ_ONLY_TEXT
+        missing = [WRITE_GROUP_NAMES[g] for g in sorted(WRITE_GROUPS - groups)]
+        if missing:
+            text += (" Dieser Zugang darf nicht: " + "; ".join(missing) + ". Das geht nur am Handy oder über einen "
+                     "dafür freigegebenen Zugang; biete nichts davon an.")
+        return text
 
     def call(self, client, name, arguments):
         """Run tool ``name`` for ``client``; return the text answer or raise :class:`ToolError`."""
@@ -349,7 +380,7 @@ TOOLS = [
          _schema({"id": _ALARM_ID}, ["id"]), _alarm_cmd("run.snooze")),
     Tool("licht_aus", 4, "Beendet das Licht des laufenden Weckers (id = laufender Wecker)." + GUARDRAILS,
          _schema({"id": _ALARM_ID}, ["id"]), _alarm_cmd("run.end_light")),
-    Tool("stoppen", 4, "Stoppt den laufenden Wecker. Hat er eine Aufgabe, öffnet sie sich am Handy "
+    Tool("stoppen", 4, "Stoppt den laufenden Wecker. Hat er eine Aufgabe, wird sie am Handy angefordert "
          "(task_on_phone) und er klingelt weiter, bis sie gelöst ist." + GUARDRAILS,
          _schema({"id": _ALARM_ID}, ["id"]), _alarm_cmd("run.stop")),
 ]

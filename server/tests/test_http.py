@@ -143,6 +143,35 @@ class McpTest(ServerTestCase):
                 self.assertIn("rückgängig", tool["description"])
                 self.assertIn("nichts geändert", tool["description"])
 
+    def test_read_only_client_is_told_what_it_cannot_do(self):
+        init = {"protocolVersion": "2025-06-18", "capabilities": {}, "clientInfo": {"name": "t", "version": "1"}}
+        _, body = self.rpc(ZHUN_TOKEN, "initialize", init)
+        text = body["result"]["instructions"]
+        self.assertIn("kann nur lesen", text)
+        self.assertIn("biete nichts anderes an", text)
+        _, body = self.rpc(ZHUN_TOKEN, "tools/list")
+        for tool in body["result"]["tools"]:
+            with self.subTest(tool=tool["name"]):
+                self.assertIn("kann nur lesen", tool["description"])
+
+    def test_full_client_listing_and_instructions_unchanged(self):
+        init = {"protocolVersion": "2025-06-18", "capabilities": {}, "clientInfo": {"name": "t", "version": "1"}}
+        _, body = self.rpc(CLAUDE_TOKEN, "initialize", init)
+        self.assertNotIn("nur lesen", body["result"]["instructions"])
+        self.assertNotIn("darf nicht", body["result"]["instructions"])
+        _, body = self.rpc(CLAUDE_TOKEN, "tools/list")
+        for tool in body["result"]["tools"]:
+            with self.subTest(tool=tool["name"]):
+                self.assertNotIn("nur lesen", tool["description"])
+
+    def test_client_with_some_write_groups_gets_the_missing_ones_named(self):
+        with mock.patch.dict(auth.CLIENT_GROUPS, {"zhun": frozenset({1, 2})}):
+            text = self.service.instructions_for("zhun")
+            self.assertIn("anlegen, ändern oder löschen", text)
+            self.assertIn("laufenden Wecker steuern", text)
+            self.assertNotIn("ein- oder ausschalten", text)
+            self.assertNotIn("nur lesen", self.service.listing_for("zhun")[0]["description"])
+
 
 class BridgeTest(ServerTestCase):
     def test_bridge_needs_device_token(self):
