@@ -14,7 +14,8 @@ AutoName: Smart Sunrise
 
 RepoType: git
 Repo: https://github.com/SunUntouch/smart-sunrise.git
-Binaries: https://github.com/SunUntouch/smart-sunrise/releases/download/v%v/smart-sunrise-%v.apk
+Binaries: 
+  https://github.com/SunUntouch/smart-sunrise/releases/download/v%v/smart-sunrise-%v.apk
 
 Builds:
   - versionName: 1.0.0

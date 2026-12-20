@@ -123,17 +123,20 @@ F-Droid builds the app itself and ships the release APK with our signature only 
 bytes. That holds as long as these rules are kept:
 
 - Build the release APK from a fresh clone at the release tag, with no local changes: the APK contains the commit hash
-  (`META-INF/version-control-info.textproto`).
+  (`META-INF/version-control-info.textproto`). A `git worktree` does not count as a clone: the Android Gradle plugin
+  finds no git there and writes `generate_error_reason: NO_VALID_GIT_FOUND` into that file instead.
 - The text files in `app/src/main/res/raw` are checked out with LF on every system (`.gitattributes`). A checkout made
   before that rule still has CRLF on Windows: delete those files and run `git checkout -- app/src/main/res/raw`.
-- `app/proguard-rules.pro` keeps the signature of `emitAbort` in kotlinx.coroutines, because R8 9.5 otherwise picks one
-  of two variants by thread timing.
+- `app/proguard-rules.pro` and `bridge/proguard-rules.pro` keep the signature of `emitAbort` in kotlinx.coroutines,
+  because R8 9.5 otherwise picks one of two variants by thread timing.
 - Sign with the signing config of Gradle, as described above, or with `apksigner` from build-tools 34. F-Droid cannot
   copy a signature made with `apksigner` 35 or newer onto its own build.
 
 Checked on 17.12.2026 with 1.0.0 plus these rules: ten Windows builds (JDK 23) and a Linux build in F-Droid's build
 server image (JDK 21) gave the same APK, and a Gradle-signed APK passed F-Droid's signature copy check against the
-Linux build. `fdroid build` itself gave the same APK as the plain Linux build.
+Linux build. `fdroid build` itself gave the same APK as the plain Linux build. Checked again on 20.12.2026 for both
+apps with the bridge screen of smart-sunrise#88 (Compose): `fdroid build`, two plain Linux builds and a build from a
+fresh Windows clone gave the same APK for each app (details in `docs/store/fdroid/README.md`, "Checked").
 
 The bridge (`bridge/`) is released with the same tag and must be reproducible in the same way, because the remote
 control relies on both apps having the same signer. With a reproducible build F-Droid ships both APKs with our

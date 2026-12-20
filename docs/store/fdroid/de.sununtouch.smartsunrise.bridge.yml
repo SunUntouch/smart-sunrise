@@ -1,6 +1,6 @@
 Categories:
-  - Remote Controller
   - Alarm Clock
+  - Remote Controller
 License: GPL-3.0-or-later
 AuthorName: SunUntouch
 SourceCode: https://github.com/SunUntouch/smart-sunrise
@@ -12,12 +12,13 @@ AutoName: Smart Sunrise Bridge
 
 RepoType: git
 Repo: https://github.com/SunUntouch/smart-sunrise.git
-Binaries: https://github.com/SunUntouch/smart-sunrise/releases/download/v%v/smart-sunrise-bridge-%v.apk
+Binaries: 
+  https://github.com/SunUntouch/smart-sunrise/releases/download/v%v/smart-sunrise-bridge-%v.apk
 
 Builds:
   - versionName: 1.1.0
     versionCode: 10100
-    commit: 0000000000000000000000000000000000000000
+    commit: v1.1.0
     subdir: bridge
     gradle:
       - yes
