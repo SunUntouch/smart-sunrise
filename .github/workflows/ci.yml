@@ -38,9 +38,11 @@ jobs:
       - name: Build, lint and test
         run: ./gradlew assembleDebug lintDebug testDebugUnitTest
 
+      # The Python of the home server (Debian 13), where the MCP server runs with /usr/bin/python3. Renovate leaves it
+      # alone (renovate.json); raise it by hand together with the server's Debian release.
       - uses: actions/setup-python@v5
         with:
-          python-version: "3.11"
+          python-version: "3.13"
 
       # The manifest merger adds the manifests of all libraries, so check the finished release APKs (unsigned in the
       # CI) against config/allowed-permissions/: a permission nobody listed, or INTERNET in the app, fails here.
