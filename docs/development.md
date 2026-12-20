@@ -49,7 +49,8 @@ does not offer two alarm clocks; turn them on in its settings to test them. Its 
 build talks only to the debug bridge of the remote control (`de.sununtouch.smartsunrise.bridge.debug`).
 
 Debug builds contain `TestAlarmReceiver`, which plans a real run within seconds. All times are seconds from now,
-and its source lists the other extras. `TestTimerReceiver` does the same for a timer. With a volume of 0, both can be
+moved together so that the alarm wakes on a whole minute (up to 59 seconds later than asked), and its source lists
+the other extras. `TestTimerReceiver` does the same for a timer. With a volume of 0, both can be
 tested without anyone hearing them:
 
 ```
