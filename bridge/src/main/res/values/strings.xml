@@ -1,11 +1,108 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="bridge_name">Smart Sunrise Bridge</string>
-    <string name="main_placeholder">The bridge of the Smart Sunrise remote control works in the background. Its settings follow in a later version.</string>
+
+    <!-- Pairing link (PairActivity) -->
     <string name="pair_title">Pair the bridge?</string>
     <string name="pair_message">The server %1$s will be able to send commands to your alarms in Smart Sunrise. An existing pairing is replaced. Only pair if you started this yourself.</string>
+    <string name="pair_message_local_network">Then Android asks whether the bridge may use the local network: it needs that to reach a server in your home network.</string>
     <string name="pair_confirm">Pair</string>
     <string name="pair_cancel">Cancel</string>
     <string name="pair_done">Paired with %1$s</string>
     <string name="pair_invalid">This pairing link is not valid.</string>
+
+    <!-- State of the last contact -->
+    <string name="status_ok_title">Ready</string>
+    <string name="status_ok_text">The bridge reached the server on its last call and handed every command to Smart Sunrise.</string>
+    <string name="status_waiting_title">Paired, no contact yet</string>
+    <string name="status_waiting_text">The bridge gets in touch as soon as the server pokes it. Tap “Fetch now” to test the connection right away.</string>
+    <string name="status_not_paired_title">Not paired</string>
+    <string name="status_not_paired_text">Pair the bridge with your server first, see “Pairing” below.</string>
+    <string name="status_local_network_title">Home network blocked</string>
+    <string name="status_local_network_text">Android keeps the bridge out of the local network, so it cannot reach a server in your home. Allow the access under “Ready to use” below.</string>
+    <string name="status_unauthorized_title">Pairing no longer valid</string>
+    <string name="status_unauthorized_text">The server refused the key of this bridge, for example because a new pairing link was made since. Make a new link on the server and open it on this phone.</string>
+    <string name="status_server_title">Server not reachable</string>
+    <string name="status_server_text">Check the internet or Wi-Fi connection of this phone, and whether the server is running. The bridge tries again on the next poke.</string>
+    <string name="status_app_title">Smart Sunrise not reached</string>
+    <string name="status_app_text">A command arrived, but Smart Sunrise did not answer. Check below that it is installed and lets the bridge in. Your alarms were not changed.</string>
+    <string name="status_checked_at">Checked: %1$s</string>
+    <string name="last_contact">Last contact with the server: %1$s</string>
+    <string name="last_contact_never">No contact with the server yet</string>
+    <string name="fetch_now">Fetch now</string>
+    <string name="time_today">today, %1$s</string>
+
+    <!-- Pairing card -->
+    <string name="pairing_title">Pairing</string>
+    <string name="pairing_paired">Paired with %1$s</string>
+    <string name="pairing_not_paired">Not paired</string>
+    <string name="pairing_how">To pair, make a pairing link on the server (sunrise_mcp pair) and open it on this phone, for example from a message to yourself. The bridge asks before it pairs.</string>
+    <string name="pairing_replace">A new pairing link replaces this pairing.</string>
+    <string name="unpair">Unpair</string>
+    <string name="unpair_title">Unpair the bridge?</string>
+    <string name="unpair_message">The bridge forgets the server %1$s and its key. Commands only arrive again after a new pairing. Your alarms stay as they are.</string>
+    <string name="dialog_cancel">Cancel</string>
+
+    <!-- Readiness card -->
+    <string name="readiness_title">Ready to use</string>
+    <string name="readiness_all_done">Everything is set up.</string>
+    <string name="readiness_open">Open: %1$d of %2$d</string>
+    <string name="check_app">Smart Sunrise installed</string>
+    <string name="check_app_open">Install Smart Sunrise on this phone: the bridge only passes commands on to it.</string>
+    <string name="check_remote">Remote control on in Smart Sunrise</string>
+    <string name="check_remote_open">In Smart Sunrise, open Settings → Remote control and switch on “Read”.</string>
+    <string name="check_remote_unknown">Smart Sunrise could not be asked. Open it once and come back.</string>
+    <string name="check_accepts">Smart Sunrise lets the bridge in</string>
+    <string name="check_accepts_open">Smart Sunrise refuses this bridge. Both apps have to come from the same source, with the same signing key.</string>
+    <string name="check_network">Access to the local network</string>
+    <string name="check_network_open">Android 17 blocks the home network for apps until you allow it. The bridge needs the access to reach your server at home, and it only talks to the paired server.</string>
+    <string name="check_battery">Battery: no restrictions</string>
+    <string name="check_battery_open">Otherwise Android may hold the bridge back at night. In the app info, set the battery use to “Unrestricted” (on Xiaomi: battery saver “No restrictions”).</string>
+    <string name="check_autostart">Autostart allowed</string>
+    <string name="check_autostart_open">Xiaomi phones do not start apps in the background without autostart.</string>
+    <string name="check_autostart_unknown">On Xiaomi phones, also allow autostart for the bridge. The bridge cannot read this switch.</string>
+    <string name="fix_allow">Allow</string>
+    <string name="fix_open">Open</string>
+    <string name="check_done">Done</string>
+    <string name="check_open">Open point</string>
+
+    <!-- Last commands -->
+    <string name="commands_title">Last commands</string>
+    <string name="commands_empty">No commands yet.</string>
+    <string name="command_not_delivered">Result not reported to the server</string>
+    <string name="client_unknown">Someone</string>
+    <string name="op_state_snapshot">Read alarms</string>
+    <string name="op_command_status">Query status</string>
+    <string name="op_alarm_enable">Switch alarm on</string>
+    <string name="op_alarm_disable">Switch alarm off</string>
+    <string name="op_alarm_skip_next">Skip next run</string>
+    <string name="op_alarm_cancel_skip">Take back the skip</string>
+    <string name="op_alarm_create">Create alarm</string>
+    <string name="op_alarm_update">Change alarm</string>
+    <string name="op_alarm_delete">Delete alarm</string>
+    <string name="op_run_snooze">Snooze alarm</string>
+    <string name="op_run_end_light">End light</string>
+    <string name="op_run_stop">Stop alarm</string>
+    <string name="op_unknown">Unreadable command</string>
+    <string name="result_done">Done</string>
+    <string name="result_refused">Refused</string>
+    <string name="result_waiting">Waiting for a tap on the phone</string>
+    <string name="result_task_on_phone">Task opened on the phone</string>
+    <string name="result_failed">Failed, nothing changed</string>
+    <string name="result_not_reached">Did not reach the phone</string>
+    <string name="result_expired">Expired</string>
+    <string name="result_unknown">Unknown result</string>
+    <string name="reason_group_disabled">Refused: switched off in the settings</string>
+    <string name="reason_locked">Refused: the alarm is locked</string>
+    <string name="reason_expired">Refused: expired</string>
+    <string name="reason_replay">Refused: sent twice</string>
+    <string name="reason_rate_limited">Refused: too many changes in the last hour</string>
+    <string name="reason_invalid">Refused: not readable</string>
+    <string name="reason_unknown_alarm">Refused: no such alarm</string>
+    <string name="reason_not_running">Refused: the alarm is not running</string>
+    <string name="reason_clock_skew">Refused: the clock of the sender is ahead</string>
+    <string name="reason_cannot_snooze">Refused: the alarm cannot snooze</string>
+    <string name="reason_rejected">Rejected on the phone</string>
+    <string name="reason_approval_timeout">No answer on the phone</string>
+    <string name="reason_unknown_command">Refused: unknown command</string>
 </resources>

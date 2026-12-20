@@ -131,6 +131,7 @@ fun engineFor(
     server: FakeServer?,
     app: AppGateway,
     status: StatusStore = InMemoryStatusStore(),
+    commandLog: CommandLog = InMemoryCommandLog(),
     localNetworkAllowed: Boolean = true,
     clock: () -> Long = { NOW },
     paired: Boolean = true,
@@ -139,6 +140,7 @@ fun engineFor(
     localNetworkAllowed = { localNetworkAllowed },
     app = app,
     status = status,
+    commandLog = commandLog,
     clock = clock,
     newQuestionId = { "b-question" },
 )

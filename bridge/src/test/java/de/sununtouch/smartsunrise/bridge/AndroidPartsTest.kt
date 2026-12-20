@@ -117,6 +117,50 @@ class AndroidPartsTest {
     }
 
     @Test
+    fun `a new pairing forgets the state of the old server`() {
+        val status = InMemoryStatusStore().apply {
+            record(BridgeState.UNAUTHORIZED, NOW)
+            recordContact(NOW)
+        }
+        val controller = Robolectric.buildActivity(PairActivity::class.java, pairIntent("https://sunrise.example.org"))
+        controller.get().tokenStore = { InMemoryTokenStore() }
+        controller.get().statusStore = { status }
+        val activity = controller.create().get()
+
+        (ShadowDialog.getLatestDialog() as AlertDialog).getButton(DialogInterface.BUTTON_POSITIVE).performClick()
+        shadowOf(Looper.getMainLooper()).idle()
+
+        assertNull(status.last())
+        assertNull(status.lastContact())
+        // Below Android 17 nothing more to ask: the activity is done.
+        assertTrue(activity.isFinishing)
+    }
+
+    @Test
+    fun `from Android 17 on the pairing asks for the local network, explained in the dialog`() {
+        val store = InMemoryTokenStore()
+        val controller = Robolectric.buildActivity(PairActivity::class.java, pairIntent("https://sunrise.example.org"))
+        controller.get().tokenStore = { store }
+        controller.get().statusStore = { InMemoryStatusStore() }
+        controller.get().sdkInt = LocalNetwork.FIRST_API
+        val activity = controller.create().get()
+
+        val dialog = ShadowDialog.getLatestDialog() as AlertDialog
+        assertTrue(shadowOf(dialog).message.contains(context.getString(R.string.pair_message_local_network)))
+        dialog.getButton(DialogInterface.BUTTON_POSITIVE).performClick()
+        shadowOf(Looper.getMainLooper()).idle()
+
+        assertTrue(store.load() != null)
+        val request = shadowOf(activity).lastRequestedPermission
+        assertEquals(listOf(LocalNetwork.PERMISSION), request.requestedPermissions.toList())
+        assertTrue(LocalNetwork.wasAsked(context))
+        assertFalse(activity.isFinishing)
+
+        activity.onRequestPermissionsResult(request.requestCode, request.requestedPermissions, intArrayOf(-1))
+        assertTrue(activity.isFinishing)
+    }
+
+    @Test
     fun `cancelling keeps the old pairing`() {
         val old = Pairing("https://old.example.org", "o".repeat(43))
         val store = InMemoryTokenStore(old)

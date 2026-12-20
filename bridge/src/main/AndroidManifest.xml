@@ -31,10 +31,12 @@
         tools:ignore="DataExtractionRules"
         android:icon="@mipmap/ic_launcher"
         android:label="@string/bridge_name"
+        android:localeConfig="@xml/locales_config"
         android:supportsRtl="true"
-        android:theme="@android:style/Theme.DeviceDefault">
+        android:theme="@style/Theme.Bridge"
+        tools:targetApi="33">
 
-        <!-- Placeholder until D2 brings the real screen. -->
+        <!-- The screen of the bridge (smart-sunrise#88): pairing, readiness, last contact and commands. -->
         <activity
             android:name=".MainActivity"
             android:exported="true">
@@ -53,7 +55,7 @@
             android:excludeFromRecents="true"
             android:exported="true"
             android:launchMode="singleTask"
-            android:theme="@android:style/Theme.Translucent.NoTitleBar">
+            android:theme="@style/Theme.Bridge.Translucent">
             <intent-filter>
                 <action android:name="android.intent.action.VIEW" />
                 <category android:name="android.intent.category.DEFAULT" />

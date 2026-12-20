@@ -6,6 +6,8 @@ import android.content.ComponentName
 import android.content.Context
 import android.content.pm.PackageManager
 import android.os.Build
+import androidx.core.content.edit
+import java.io.File
 
 /**
  * The process-wide parts of the bridge and the way from a broadcast to the work: a receiver asks a [Coalescer]; when no
@@ -45,9 +47,14 @@ object BridgeRuntime {
                 localNetworkAllowed = { LocalNetwork.isAllowed(app) },
                 app = ContentResolverAppGateway(app.contentResolver),
                 status = PrefsStatusStore(app),
+                commandLog = commandLog(app),
             )
         }.also { engine = it }
     }
+
+    /** The log of the last commands, in `filesDir`. */
+    fun commandLog(context: Context): CommandLog =
+        FileCommandLog(File(context.filesDir, FileCommandLog.FILE_NAME))
 
     /** Asks for a fetch (a poke arrived). */
     fun requestPoll(context: Context) {
@@ -98,4 +105,19 @@ object LocalNetwork {
     /** Whether the bridge may reach the home network: always below Android 17, else only with the permission. */
     fun isAllowed(context: Context, sdkInt: Int = Build.VERSION.SDK_INT): Boolean =
         sdkInt < FIRST_API || context.checkSelfPermission(PERMISSION) == PackageManager.PERMISSION_GRANTED
+
+    /**
+     * Whether the bridge has asked for the permission before. After a refusal Android shows its dialog again only while
+     * `shouldShowRequestPermissionRationale` is true, so once asked and no longer explainable, the screen opens the app
+     * settings instead of a request that would end at once.
+     */
+    fun wasAsked(context: Context): Boolean = prefs(context).getBoolean(KEY_ASKED, false)
+
+    /** Notes that the bridge asked for the permission. */
+    fun markAsked(context: Context) = prefs(context).edit { putBoolean(KEY_ASKED, true) }
+
+    private fun prefs(context: Context) = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+
+    private const val PREFS = "local_network"
+    private const val KEY_ASKED = "asked"
 }
