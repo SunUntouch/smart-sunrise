@@ -45,9 +45,12 @@ class AlarmController(
      * Switches an alarm on with a newly planned run, or off without one.
      *
      * An alarm that was off plans afresh from now. Switching on an alarm that is on already keeps a run that ended
-     * during its light ended, see [NextAlarmCalculator.replanFrom].
+     * during its light ended, see [NextAlarmCalculator.replanFrom], unless [afresh] asks for planning from now.
+     *
+     * @param afresh Whether the run plans from now in any case, for an explicit request for this alarm time, such as
+     *   "set an alarm for 07:00" from another app, which should ring today even after a run stopped during its light.
      */
-    suspend fun setEnabled(id: Long, enabled: Boolean) {
+    suspend fun setEnabled(id: Long, enabled: Boolean, afresh: Boolean = false) {
         val alarm = repository.get(id) ?: return
         AppLog.i(TAG, "Alarm $id switched ${if (enabled) "on" else "off"}")
         // Switching rolls new dice for the random looks, which the sunrise ignores in all other modes.
@@ -60,7 +63,7 @@ class AlarmController(
             screenLight = light,
             skippedDate = null,
         )
-        storeAndPlan(switched, NextAlarmCalculator.replanFrom(alarm, switched, now()))
+        storeAndPlan(switched, if (afresh) now() else NextAlarmCalculator.replanFrom(alarm, switched, now()))
         // After storing, so that the end of the run sees the alarm as switched off.
         if (!enabled) stopIfRunning(id) else runControl.abandonSnooze(id)
     }

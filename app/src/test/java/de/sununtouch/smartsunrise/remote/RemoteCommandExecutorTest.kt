@@ -206,6 +206,16 @@ class RemoteCommandExecutorTest {
     }
 
     @Test
+    fun enableOfAnAlarmThatIsOnKeepsTheRunAfterOneStoppedDuringItsLight() = runTest {
+        val id = stopDuringTheLight(addAlarm())
+        harness.settings = harness.settings.copy(remoteGuardHours = 12)
+
+        assertEquals(RemoteStatus.DONE, run("alarm.enable", mapOf("alarmId" to id)).status)
+
+        assertEquals(harness.now.plusDays(1).withHour(7).withMinute(0).toInstant(), repository.get(id)!!.plannedWakeAt)
+    }
+
+    @Test
     fun snapshotHasNoRunForAnAlarmThatIsOff() = runTest {
         addAlarm(enabled = false)
 

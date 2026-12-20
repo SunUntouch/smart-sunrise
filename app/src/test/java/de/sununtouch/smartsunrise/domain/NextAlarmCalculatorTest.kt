@@ -320,6 +320,48 @@ class NextAlarmCalculatorTest {
     }
 
     @Test
+    fun `run without anything before its wake-up time has not ended`() {
+        val alarm = alarm(7, repeatDays = DayOfWeek.entries.toSet()).copy(enabled = true, plannedWakeAt = at(6, 2, 7).toInstant())
+
+        assertNull(NextAlarmCalculator.endedRun(alarm, at(6, 1, 6, 55)))
+    }
+
+    @Test
+    fun `run whose light has not started has not ended`() {
+        assertNull(NextAlarmCalculator.endedRun(planned(at(6, 2, 7)), at(6, 1, 6, 30)))
+    }
+
+    @Test
+    fun `stored run that does not follow the run of today is not trusted`() {
+        val alarm = planned(at(6, 3, 7))
+
+        assertNull(NextAlarmCalculator.endedRun(alarm, at(6, 1, 6, 55)))
+        assertEquals(at(6, 1, 7).toInstant(), NextAlarmCalculator.nextPlanned(alarm, at(6, 1, 6, 55))!!.wakeAt)
+    }
+
+    @Test
+    fun `stored run from before a change of the time zone is not trusted`() {
+        // Planned for 07:00 in Berlin, the phone in Tokyo since, and the light of 07:00 there running.
+        val tokyo = ZoneId.of("Asia/Tokyo")
+        val now = ZonedDateTime.of(2026, 6, 1, 6, 50, 0, 0, tokyo)
+
+        assertNull(NextAlarmCalculator.endedRun(planned(at(6, 1, 7)), now))
+        assertEquals(now.withHour(7).withMinute(0).toInstant(), NextAlarmCalculator.nextPlanned(planned(at(6, 1, 7)), now)!!.wakeAt)
+    }
+
+    @Test
+    fun `run stopped during its light on the day the clocks go forward is the ended run`() {
+        // 02:30 does not exist on 29 March 2026 and rings at 03:30, so its light starts at 03:10.
+        val alarm = alarm(2, 30, repeatDays = DayOfWeek.entries.toSet(), screenLead = 20)
+            .copy(enabled = true, plannedWakeAt = at(3, 30, 2, 30).toInstant())
+        val now = at(3, 29, 3, 20)
+        val ringing = ZonedDateTime.of(2026, 3, 29, 3, 30, 0, 0, berlin)
+
+        assertEquals(ringing.toInstant(), NextAlarmCalculator.endedRun(alarm, now))
+        assertEquals(at(3, 30, 2, 30).toInstant(), NextAlarmCalculator.nextPlanned(alarm, now)!!.wakeAt)
+    }
+
+    @Test
     fun `a change that keeps time and days plans after the ended run`() {
         val stopped = planned(at(6, 2, 7))
 

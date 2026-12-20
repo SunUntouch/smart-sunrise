@@ -399,6 +399,69 @@ class AlarmControllerTest {
     }
 
     @Test
+    fun `switching on afresh after a run stopped during its light plans from now`() = runTest {
+        // As for "set an alarm for 07:00" from another app.
+        val id = stoppedDuringTheLight()
+
+        controller.setEnabled(id, true, afresh = true)
+
+        assertEquals(at(7).toInstant(), plannedWake(id))
+    }
+
+    @Test
+    fun `renaming during the light before the run is stopped keeps the run of today`() = runTest {
+        val id = controller.create(alarm(repeatDays = DayOfWeek.entries.toSet()).copy(screenLight = ScreenLight(enabled = true, leadMinutes = 20)))
+        now = at(6, 50)
+
+        controller.update(repository.get(id)!!.copy(name = "Renamed"))
+
+        assertEquals(at(7).toInstant(), plannedWake(id))
+        assertEquals(at(6, 50).toInstant(), scheduler.planned[id]?.wake?.screenStartAt)
+    }
+
+    @Test
+    fun `renaming a one-shot alarm stopped during its light leaves it off`() = runTest {
+        val id = controller.create(alarm().copy(screenLight = ScreenLight(enabled = true, leadMinutes = 20)))
+        now = at(6, 50)
+        controller.onRunDismissed(id, at(7).toInstant())
+        now = at(6, 55)
+
+        controller.update(repository.get(id)!!.copy(name = "Renamed"))
+
+        assertFalse(repository.get(id)!!.enabled)
+        assertNull(plannedWake(id))
+    }
+
+    @Test
+    fun `taking back a skip from before a run stopped during its light brings back only the skipped day`() = runTest {
+        val id = controller.create(alarm(repeatDays = DayOfWeek.entries.toSet()).copy(screenLight = ScreenLight(enabled = true, leadMinutes = 20)))
+        controller.update(repository.get(id)!!.copy(skippedDate = java.time.LocalDate.of(2026, 6, 2)))
+        assertEquals(at(7).toInstant(), plannedWake(id))
+        now = at(6, 50)
+        controller.onRunDismissed(id, at(7).toInstant())
+        assertEquals(at(7, day = 3).toInstant(), plannedWake(id))
+        now = at(6, 55)
+
+        controller.cancelSkip(id)
+
+        assertEquals(at(7, day = 2).toInstant(), plannedWake(id))
+    }
+
+    @Test
+    fun `a stored run from before a change of the time zone is not trusted`() = runTest {
+        // Planned for 07:00 in Berlin, then the phone moved to Tokyo without replanning: 05:00 there is 20:00 UTC.
+        val tokyo = ZoneId.of("Asia/Tokyo")
+        now = ZonedDateTime.of(2026, 5, 31, 21, 0, 0, 0, berlin)
+        val id = controller.create(alarm(repeatDays = DayOfWeek.entries.toSet()).copy(screenLight = ScreenLight(enabled = true, leadMinutes = 20)))
+        assertEquals(at(7).toInstant(), plannedWake(id))
+        now = ZonedDateTime.of(2026, 6, 1, 5, 0, 0, 0, tokyo)
+
+        controller.update(repository.get(id)!!.copy(name = "Renamed"))
+
+        assertEquals(ZonedDateTime.of(2026, 6, 1, 7, 0, 0, 0, tokyo).toInstant(), plannedWake(id))
+    }
+
+    @Test
     fun `renaming a snoozed alarm still plans from now`() = runTest {
         val id = controller.create(alarm(repeatDays = DayOfWeek.entries.toSet()))
         now = at(7, 1)

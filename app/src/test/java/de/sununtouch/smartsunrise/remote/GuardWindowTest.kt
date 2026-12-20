@@ -43,6 +43,9 @@ class GuardWindowTest {
         screenLight = ScreenLight(enabled = false),
     )
 
+    /** The weekday alarm with 20 minutes of light, its run of Monday 07:00 stopped during the light. */
+    private fun stopped() = alarm().copy(screenLight = ScreenLight(leadMinutes = 20), plannedWakeAt = june(7, day = 2).toInstant())
+
     private val cases = listOf(
         Case("off, run in 1 h", alarm(), alarm().copy(enabled = false), june(6), 12, true),
         Case("off, guard off", alarm(), alarm().copy(enabled = false), june(6), 0, false),
@@ -99,8 +102,8 @@ class GuardWindowTest {
         // Stopped at 06:50 for 07:00: the next run is planned for Tuesday 07:00, a day away, not for 07:00 of today.
         Case(
             "stopped during the light, switched off",
-            alarm().copy(plannedWakeAt = june(7, day = 2).toInstant()),
-            alarm(enabled = false).copy(plannedWakeAt = june(7, day = 2).toInstant()),
+            stopped(),
+            stopped().copy(enabled = false),
             june(6, 55),
             12,
             false,
@@ -156,11 +159,24 @@ class GuardWindowTest {
     @Test
     fun skippingAfterARunStoppedDuringItsLightIsWeakening() {
         // Stopped at 06:50 for 07:00 and planned for Tuesday: skipping moves the next run from Tuesday to Wednesday.
-        val stopped = alarm().copy(plannedWakeAt = june(7, day = 2).toInstant())
+        val stopped = stopped()
         val skipped = stopped.copy(skippedDate = LocalDate.of(2026, 6, 2))
 
         assertEquals(true, GuardWindow.isWeakening(stopped, skipped, june(6, 55)))
         assertEquals(false, GuardWindow.isWeakening(stopped, stopped.copy(name = "Renamed"), june(6, 55)))
+        // alarm.enable on an alarm that is on keeps the planned run.
+        assertEquals(false, GuardWindow.isWeakening(stopped, stopped.copy(enabled = true, skippedDate = null), june(6, 55)))
+    }
+
+    @Test
+    fun aStoredRunFromBeforeAChangeOfTheTimeZoneCountsFromNow() {
+        // Planned for 07:00 in Berlin, the phone in Tokyo since, not replanned: 07:00 there is 2 hours away.
+        val tokyo = ZoneId.of("Asia/Tokyo")
+        val stale = alarm().copy(screenLight = ScreenLight(leadMinutes = 20), plannedWakeAt = june(7).toInstant())
+        val now = ZonedDateTime.of(2026, 6, 1, 5, 0, 0, 0, tokyo)
+
+        assertEquals(ZonedDateTime.of(2026, 6, 1, 7, 0, 0, 0, tokyo).toInstant(), GuardWindow.nextRun(stale, now))
+        assertEquals(true, GuardWindow.needsApproval(stale, stale.copy(enabled = false), now, 12))
     }
 
     @Test

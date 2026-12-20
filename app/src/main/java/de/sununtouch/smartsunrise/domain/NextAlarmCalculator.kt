@@ -64,32 +64,38 @@ object NextAlarmCalculator {
     /**
      * Returns the next run of [alarm] as it is planned, or null when the alarm is off.
      *
-     * A stored run that is still ahead ([Alarm.plannedWakeAt]) is the one that comes, so the calculation starts just
-     * before it, like [de.sununtouch.smartsunrise.alarm.AlarmController.rescheduleAll] does. Calculating from [now]
-     * would bring back a run that ended during its light: stopped at 06:50 for 07:00, a repeating alarm is planned for
-     * the next day, but 07:00 of today still lies ahead. A snooze, and a stored run that has passed or is missing,
-     * plan from [now]. A light whose start has passed starts at [now], as in [next].
+     * Calculating from [now] would bring back a run that ended during its light: stopped at 06:50 for 07:00, a
+     * repeating alarm is planned for the next day, but 07:00 of today still lies ahead. So the calculation starts after
+     * such a run ([endedRun]), which gives the stored run ([Alarm.plannedWakeAt]) again, and otherwise at [now]. A light
+     * whose start has passed starts at [now], as in [next].
      */
     fun nextPlanned(alarm: Alarm, now: ZonedDateTime): ScheduledWake? {
         if (!alarm.enabled) return null
-        val planned = alarm.plannedWakeAt
-        val keeps = alarm.snoozedUntil == null && planned != null && planned.isAfter(now.toInstant())
-        // Just before the stored moment, so that the same run comes out of the calculation again.
-        val from = if (keeps) planned.minusMillis(1).atZone(now.zone) else now
-        return next(alarm, from, startsNotBefore = now.toInstant())
+        return next(alarm, endedRun(alarm, now)?.atZone(now.zone) ?: now, startsNotBefore = now.toInstant())
     }
 
     /**
      * Returns the wake-up time of a run of [alarm] that ended during its light, or null when there is none.
      *
      * Stopped at 06:50 for 07:00, a repeating alarm is planned for its next day, while 07:00 still lies ahead. That run
-     * is the next one from [now] of the stored [alarm], when it lies before [Alarm.plannedWakeAt]. An alarm that is
-     * off or snoozed, and a planned run that has passed, have none.
+     * is the next one from [now] of the stored [alarm], when all of this holds:
+     * - it lies before [Alarm.plannedWakeAt];
+     * - it has started: its light, LED or sound before the alarm began at [now] or earlier, as a run without any of
+     *   them cannot end before its wake-up time;
+     * - the stored run is exactly the one after it.
+     *
+     * Anything else, such as a stored run from before a change of the time zone, is not trusted, and the caller plans
+     * from [now]: that may ring once more, but never leaves a run out. An alarm that is off or snoozed, and a planned
+     * run that has passed, have none.
      */
     fun endedRun(alarm: Alarm, now: ZonedDateTime): Instant? {
         val planned = alarm.plannedWakeAt
         if (!alarm.enabled || alarm.snoozedUntil != null || planned == null || !planned.isAfter(now.toInstant())) return null
-        return next(alarm, now).wakeAt.takeIf { it.isBefore(planned) }
+        // Without the shortening to now, so that the start of the run is its real one.
+        val run = next(alarm, now, startsNotBefore = Instant.MIN)
+        val hasStarted = run.triggerAt.isBefore(run.wakeAt) && !run.triggerAt.isAfter(now.toInstant())
+        val isFollowedByPlanned = next(alarm, run.wakeAt.atZone(now.zone)).wakeAt == planned
+        return run.wakeAt.takeIf { it.isBefore(planned) && hasStarted && isFollowedByPlanned }
     }
 
     /**
