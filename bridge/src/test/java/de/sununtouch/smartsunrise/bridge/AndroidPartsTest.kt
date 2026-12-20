@@ -9,6 +9,7 @@ import android.content.Intent
 import android.net.Uri
 import android.os.Looper
 import androidx.test.core.app.ApplicationProvider
+import de.sununtouch.smartsunrise.bridge.ui.AndroidBridgeFacts
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -209,5 +210,25 @@ class AndroidPartsTest {
         assertNull(store.load())
         assertTrue(activity.isFinishing)
         assertTrue(log.lines.any { it.contains("BAD_URL") })
+    }
+
+    @Test
+    fun `the autostart screen is asked of the Xiaomi security center only`() {
+        val intent = AndroidBridgeFacts.xiaomiAutostartIntent()
+        assertEquals("miui.intent.action.OP_AUTO_START", intent.action)
+        // Bound to one package: on other phones no app that declares the action can catch it.
+        assertEquals("com.miui.securitycenter", intent.`package`)
+        assertNull(intent.component)
+    }
+
+    @Test
+    fun `the open button of the remote control lands on its settings page, also in an app that is already open`() {
+        val launch = Intent(Intent.ACTION_MAIN).setClassName("de.sununtouch.smartsunrise", "de.sununtouch.smartsunrise.MainActivity")
+        val intent = AndroidBridgeFacts.remoteSettingsIntent(launch)
+        // Route and extra name are fixed in the app: SettingsPage.REMOTE_CONTROL.key and MainActivity.EXTRA_OPEN_ROUTE.
+        assertEquals("settings?page=remote", intent.getStringExtra("open_route"))
+        assertTrue(intent.flags and Intent.FLAG_ACTIVITY_CLEAR_TOP != 0)
+        assertTrue(intent.flags and Intent.FLAG_ACTIVITY_NEW_TASK != 0)
+        assertEquals("de.sununtouch.smartsunrise.MainActivity", intent.component?.className)
     }
 }

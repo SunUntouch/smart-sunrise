@@ -14,6 +14,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -27,6 +28,7 @@ import de.sununtouch.smartsunrise.R
 import de.sununtouch.smartsunrise.data.AppLog
 import de.sununtouch.smartsunrise.domain.AppSettings
 import de.sununtouch.smartsunrise.domain.GuardWindow
+import de.sununtouch.smartsunrise.remote.RemoteBridgeNotifier
 import de.sununtouch.smartsunrise.remote.RemoteLogEntry
 import de.sununtouch.smartsunrise.remote.RemoteStatus
 import de.sununtouch.smartsunrise.remote.RemoteTexts
@@ -81,10 +83,11 @@ private val GROUP_TITLES = listOf(
 
 /**
  * The page "Remote control": what it is, the four groups (all off by default), the guard window with a warning at
- * "Off", whether the bridge is paired, and the log of the commands, newest first.
+ * "Off", whether the bridge is installed and when the last command came, and the log of the commands, newest first.
  *
- * @param readLog Reads the log of the executor, oldest first; it runs off the main thread.
+ * @param readLog Reads the log of the executor, oldest first; it runs off the main thread, once per visit of the page.
  * @param initiallyShowsLog Whether the log is open from the start, for the screenshot tests.
+ * @param bridgeInstalled Whether the bridge app is installed; asked of Android unless a test sets it.
  */
 @Composable
 internal fun RemoteControlPage(
@@ -92,6 +95,7 @@ internal fun RemoteControlPage(
     save: SettingsChange,
     readLog: () -> List<RemoteLogEntry>,
     initiallyShowsLog: Boolean = false,
+    bridgeInstalled: Boolean = rememberBridgeInstalled(),
 ) {
     val model = RemoteControlSettingsModel(save)
     SettingsHint(stringResource(R.string.remote_intro))
@@ -121,13 +125,23 @@ internal fun RemoteControlPage(
     )
     SettingsHint(stringResource(R.string.remote_guard_hint))
     if (GuardSteps.showsWarning(hours)) GuardWarning()
+    val log = rememberRemoteLog(readLog)
     SettingsGroup {
         SettingsRow(
-            title = stringResource(R.string.remote_bridge_paired),
-            summary = stringResource(if (settings.remoteBridgePaired) R.string.remote_bridge_yes else R.string.remote_bridge_no),
+            title = stringResource(R.string.remote_bridge_installed),
+            summary = stringResource(if (bridgeInstalled) R.string.remote_bridge_yes else R.string.remote_bridge_no),
             onClick = {},
             trailingIcon = null,
-            isEnabled = settings.remoteBridgePaired,
+            isEnabled = bridgeInstalled,
+        )
+        // Only the bridge knows whether it is paired; the time of the last command shows that commands come through.
+        val newest = log?.firstOrNull()
+        SettingsRow(
+            title = stringResource(R.string.remote_last_command),
+            summary = if (newest == null) stringResource(R.string.remote_last_command_none) else formatLogTime(newest.at),
+            onClick = {},
+            trailingIcon = null,
+            isEnabled = newest != null,
         )
     }
     var showsLog by rememberSaveable { mutableStateOf(initiallyShowsLog) }
@@ -139,8 +153,35 @@ internal fun RemoteControlPage(
             onClick = { showsLog = !showsLog },
         )
     }
-    if (showsLog) RemoteLog(readLog)
+    if (showsLog) log?.let { RemoteLog(it) }
 }
+
+/** Whether the bridge app is installed, asked once per visit of the page. */
+@Composable
+private fun rememberBridgeInstalled(): Boolean {
+    val context = LocalContext.current
+    return remember(context) { RemoteBridgeNotifier.isBridgeInstalled(context) }
+}
+
+/** The log, newest first, read off the main thread; null while it is read. A log that cannot be read counts as empty. */
+@Composable
+private fun rememberRemoteLog(readLog: () -> List<RemoteLogEntry>): List<RemoteLogEntry>? {
+    val entries by produceState<List<RemoteLogEntry>?>(initialValue = null, readLog) {
+        value = try {
+            withContext(Dispatchers.IO) { readLog() }.asReversed()
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            AppLog.w("RemoteControlPage", "Could not read the log of the remote control", e)
+            emptyList()
+        }
+    }
+    return entries
+}
+
+/** Date and time of a log entry in the short form of the locale. */
+private fun formatLogTime(at: Long): String =
+    DateFormat.getDateTimeInstance(DateFormat.SHORT, DateFormat.SHORT).format(Date(at))
 
 /** The warning at "Off", in the error color so that it cannot be missed. */
 @Composable
@@ -162,24 +203,12 @@ private fun GuardWarning() {
 
 /** The log, newest first: time and sender, then the command and its outcome in plain words. */
 @Composable
-private fun RemoteLog(readLog: () -> List<RemoteLogEntry>) {
-    val entries by produceState<List<RemoteLogEntry>?>(initialValue = null, readLog) {
-        value = try {
-            withContext(Dispatchers.IO) { readLog() }.asReversed()
-        } catch (e: CancellationException) {
-            throw e
-        } catch (e: Exception) {
-            AppLog.w("RemoteControlPage", "Could not read the log of the remote control", e)
-            emptyList()
-        }
-    }
-    val shown = entries ?: return
+private fun RemoteLog(shown: List<RemoteLogEntry>) {
     if (shown.isEmpty()) {
         SettingsHint(stringResource(R.string.remote_log_empty))
         return
     }
     val context = LocalContext.current
-    val format = DateFormat.getDateTimeInstance(DateFormat.SHORT, DateFormat.SHORT)
     SettingsGroup {
         shown.forEach { entry ->
             Column(
@@ -190,7 +219,7 @@ private fun RemoteLog(readLog: () -> List<RemoteLogEntry>) {
                     .semantics(mergeDescendants = true) {},
             ) {
                 Text(
-                    text = "${format.format(Date(entry.at))} · ${RemoteTexts.client(context, entry.client)}",
+                    text = "${formatLogTime(entry.at)} · ${RemoteTexts.client(context, entry.client)}",
                     style = AppTheme.type.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )

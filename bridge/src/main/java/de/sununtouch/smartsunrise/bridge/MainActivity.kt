@@ -71,7 +71,8 @@ class MainActivity : ComponentActivity() {
     private fun fix(item: ReadinessItem) {
         val intent = when (item) {
             ReadinessItem.REMOTE_CONTROL -> packageManager.getLaunchIntentForPackage(BridgeNames.targetAppId)
-            ReadinessItem.AUTOSTART -> Intent(AndroidBridgeFacts.ACTION_XIAOMI_AUTOSTART)
+                ?.let(AndroidBridgeFacts::remoteSettingsIntent)
+            ReadinessItem.AUTOSTART -> AndroidBridgeFacts.xiaomiAutostartIntent()
             // The app info leads to the battery setting on every phone and needs no permission, unlike the direct
             // request ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS. Also the way back after the permission was refused.
             ReadinessItem.BATTERY, ReadinessItem.LOCAL_NETWORK -> appDetails()

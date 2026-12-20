@@ -22,6 +22,8 @@ import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
+import java.text.DateFormat
+import java.util.Date
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 
@@ -35,11 +37,16 @@ class RemoteControlPageTest {
 
     private val saved = mutableListOf<suspend SettingsRepository.() -> Unit>()
 
-    private fun show(settings: AppSettings, log: List<RemoteLogEntry> = emptyList(), showsLog: Boolean = false) {
+    private fun show(
+        settings: AppSettings,
+        log: List<RemoteLogEntry> = emptyList(),
+        showsLog: Boolean = false,
+        bridgeInstalled: Boolean = false,
+    ) {
         compose.setContent {
             SmartSunriseTheme(darkTheme = true) {
                 Column(Modifier.verticalScroll(rememberScrollState())) {
-                    RemoteControlPage(settings, { saved += it }, { log }, initiallyShowsLog = showsLog)
+                    RemoteControlPage(settings, { saved += it }, { log }, initiallyShowsLog = showsLog, bridgeInstalled = bridgeInstalled)
                 }
             }
         }
@@ -89,7 +96,29 @@ class RemoteControlPageTest {
         compose.waitUntil(WAIT_MILLIS) { compose.onAllNodesWithText("No commands yet.").fetchSemanticsNodes().isNotEmpty() }
     }
 
+    @Test
+    fun `the page tells whether the bridge is installed and when the last command came`() {
+        val log = listOf(
+            RemoteLogEntry(1_000, "a", "claude", "alarm.disable", RemoteStatus.DONE, null),
+            RemoteLogEntry(LAST_AT, "b", "claude", "state.snapshot", RemoteStatus.DONE, null),
+        )
+        show(AppSettings(), log, bridgeInstalled = true)
+        compose.onNodeWithText("Bridge installed").performScrollTo()
+        compose.onNodeWithText("Yes").assertExists()
+        val newest = DateFormat.getDateTimeInstance(DateFormat.SHORT, DateFormat.SHORT).format(Date(LAST_AT))
+        compose.waitUntil(WAIT_MILLIS) { compose.onAllNodesWithText(newest).fetchSemanticsNodes().isNotEmpty() }
+    }
+
+    @Test
+    fun `without bridge and commands the page says so`() {
+        show(AppSettings())
+        compose.onNodeWithText("Bridge installed").performScrollTo()
+        compose.onNodeWithText("No").assertExists()
+        compose.waitUntil(WAIT_MILLIS) { compose.onAllNodesWithText("None yet").fetchSemanticsNodes().isNotEmpty() }
+    }
+
     private companion object {
+        const val LAST_AT = 1_797_780_000_000L
         const val WARNING = "Without a guard window"
         const val WAIT_MILLIS = 5_000L
     }

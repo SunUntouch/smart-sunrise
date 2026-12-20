@@ -889,7 +889,9 @@
     <string name="remote_guard_hours">%1$d h</string>
     <string name="remote_guard_hint">Weakening commands (switch off, skip, delete, move later) for an alarm that rings within this time need a tap on the phone.</string>
     <string name="remote_guard_warning">Without a guard window, a command from outside can switch off an alarm that is about to ring, without asking you.</string>
-    <string name="remote_bridge_paired">Bridge paired</string>
+    <string name="remote_bridge_installed">Bridge installed</string>
+    <string name="remote_last_command">Last command</string>
+    <string name="remote_last_command_none">None yet</string>
     <string name="remote_bridge_yes">Yes</string>
     <string name="remote_bridge_no">No</string>
     <string name="remote_log_open">View log</string>

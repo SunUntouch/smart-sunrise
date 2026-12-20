@@ -3,6 +3,7 @@ package de.sununtouch.smartsunrise.bridge.ui
 import android.annotation.SuppressLint
 import android.app.AppOpsManager
 import android.content.Context
+import android.content.Intent
 import android.content.SharedPreferences
 import android.content.pm.PackageManager
 import android.os.Build
@@ -194,6 +195,34 @@ class AndroidBridgeFacts(
 
         /** The settings screen of the Xiaomi autostart switch. */
         const val ACTION_XIAOMI_AUTOSTART = "miui.intent.action.OP_AUTO_START"
+
+        /**
+         * The Xiaomi security center, the only app that answers [ACTION_XIAOMI_AUTOSTART] on HyperOS (checked on a
+         * Xiaomi 25102PCBEG with Android 16 on 20.12.2026: `com.miui.permcenter.autostart.AutoStartManagementActivity`).
+         */
+        const val XIAOMI_SECURITY_CENTER = "com.miui.securitycenter"
+
+        /**
+         * The intent that opens the autostart screen. It is bound to [XIAOMI_SECURITY_CENTER], so that on another
+         * phone no app that happens to declare the action can catch it; there it fails with an
+         * `ActivityNotFoundException`, and the caller falls back to the app info.
+         */
+        fun xiaomiAutostartIntent(): Intent = Intent(ACTION_XIAOMI_AUTOSTART).setPackage(XIAOMI_SECURITY_CENTER)
+
+        /** The extra of the app's `MainActivity` that opens a screen of the app right away. */
+        const val EXTRA_OPEN_ROUTE = "open_route"
+
+        /** The route of the app's settings page "Remote control" (`settings?page=<SettingsPage.key>`). */
+        const val ROUTE_REMOTE_SETTINGS = "settings?page=remote"
+
+        /**
+         * Turns the [launch] intent of the app into one that opens its page "Remote control" (smart-sunrise#102).
+         * `CLEAR_TOP` makes the app read the route also when it is already open on another screen, the way its own
+         * notifications open a screen.
+         */
+        fun remoteSettingsIntent(launch: Intent): Intent = launch
+            .putExtra(EXTRA_OPEN_ROUTE, ROUTE_REMOTE_SETTINGS)
+            .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP)
 
         /**
          * Asks the app over [app] for its snapshot: the answer tells whether reading is on. Never throws: a refused

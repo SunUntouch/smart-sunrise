@@ -156,7 +156,6 @@ class SettingsRepository(
             remoteGroup3Enabled = preferences[REMOTE_GROUP_3] ?: false,
             remoteGroup4Enabled = preferences[REMOTE_GROUP_4] ?: false,
             remoteGuardHours = GuardWindow.sanitize(preferences[REMOTE_GUARD_HOURS] ?: GuardWindow.DEFAULT_HOURS),
-            remoteBridgePaired = preferences[REMOTE_BRIDGE_PAIRED] ?: false,
         )
     }
 
@@ -767,7 +766,10 @@ class SettingsRepository(
         val REMOTE_GROUP_4 = booleanPreferencesKey("remote_group_4")
         val REMOTE_GUARD_HOURS = intPreferencesKey("remote_guard_hours")
 
-        /** Written by the pairing with the bridge (smart-sunrise#4, C/D1); until then only read, see [AppSettings]. */
+        /**
+         * No longer read or written: a placeholder for "the bridge is paired", which only the bridge can know
+         * (smart-sunrise#102). Kept so that a value stored by an older version never lands in a backup.
+         */
         val REMOTE_BRIDGE_PAIRED = booleanPreferencesKey("remote_bridge_paired")
 
         /** Cannot be part of an address, unlike the comma. */

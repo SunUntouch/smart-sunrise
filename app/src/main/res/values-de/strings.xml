@@ -885,7 +885,9 @@
     <string name="remote_guard_hours">%1$d h</string>
     <string name="remote_guard_hint">Abschwächende Befehle (ausschalten, aussetzen, löschen, später legen) für einen Wecker, der innerhalb dieser Zeit klingelt, brauchen einen Tipp am Handy.</string>
     <string name="remote_guard_warning">Ohne Schutzfenster kann ein fremder Befehl einen nahen Wecker ohne Rückfrage abschalten.</string>
-    <string name="remote_bridge_paired">Brücke gekoppelt</string>
+    <string name="remote_bridge_installed">Brücke installiert</string>
+    <string name="remote_last_command">Letzter Befehl</string>
+    <string name="remote_last_command_none">Noch keiner</string>
     <string name="remote_bridge_yes">Ja</string>
     <string name="remote_bridge_no">Nein</string>
     <string name="remote_log_open">Protokoll ansehen</string>

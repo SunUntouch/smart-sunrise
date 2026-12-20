@@ -31,7 +31,7 @@ class RemoteBridgeNotifier(
 
     private suspend fun notify(intent: Intent) {
         try {
-            if (!settings().remoteGroup1Enabled || !isBridgeInstalled()) return
+            if (!settings().remoteGroup1Enabled || !isBridgeInstalled(context)) return
             send(intent.setPackage(bridgePackage(context.packageName)), remoteControlPermission(context.packageName))
         } catch (e: CancellationException) {
             throw e
@@ -40,16 +40,20 @@ class RemoteBridgeNotifier(
         }
     }
 
-    private fun isBridgeInstalled(): Boolean = try {
-        context.packageManager.getPackageInfo(bridgePackage(context.packageName), 0)
-        true
-    } catch (e: PackageManager.NameNotFoundException) {
-        false
-    }
-
     /** Names shared with the bridge app. */
     companion object {
         private const val TAG = "RemoteBridgeNotifier"
+
+        /**
+         * Whether the bridge app that belongs to this build is installed. The manifest lists it under `<queries>`, so
+         * Android shows it to this app. Whether it is also paired only the bridge knows: it alone holds the token.
+         */
+        fun isBridgeInstalled(context: Context): Boolean = try {
+            context.packageManager.getPackageInfo(bridgePackage(context.packageName), 0)
+            true
+        } catch (e: PackageManager.NameNotFoundException) {
+            false
+        }
 
         /** The namespace of the app and the package of a release build. A debug build adds `.debug` to the package. */
         const val APP_NAMESPACE = "de.sununtouch.smartsunrise"

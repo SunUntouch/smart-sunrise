@@ -61,7 +61,6 @@ class RemoteControlSettingsModelTest {
         val settings = settings()
         (1..4).forEach { assertFalse("group $it", settings.isRemoteGroupEnabled(it)) }
         assertEquals(12, settings.remoteGuardHours)
-        assertFalse(settings.remoteBridgePaired)
         assertFalse(GuardSteps.showsWarning(settings.remoteGuardHours))
     }
 
@@ -104,5 +103,12 @@ class RemoteControlSettingsModelTest {
         model.setGuardStep(0)
         assertTrue(GuardSteps.showsWarning(settings().remoteGuardHours))
         GuardSteps.hours.drop(1).forEach { assertFalse("$it h", GuardSteps.showsWarning(it)) }
+    }
+
+    @Test
+    fun `the bridge can open this page with names that never change`() {
+        // The bridge app sends exactly these to MainActivity (smart-sunrise#102); a rename here would break it silently.
+        assertEquals("open_route", de.sununtouch.smartsunrise.MainActivity.EXTRA_OPEN_ROUTE)
+        assertEquals("remote", de.sununtouch.smartsunrise.domain.SettingsPage.REMOTE_CONTROL.key)
     }
 }

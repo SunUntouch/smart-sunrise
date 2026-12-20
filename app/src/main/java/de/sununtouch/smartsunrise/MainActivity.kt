@@ -61,7 +61,10 @@ class MainActivity : ComponentActivity() {
     }
 
     companion object {
-        /** Set by the notifications of stopwatch and timer, to open the app right at their screen. */
+        /**
+         * Set by the notifications of stopwatch and timer, to open the app right at their screen, and by the bridge app
+         * to open the page "Remote control" (`settings?page=remote`, smart-sunrise#102): the name must stay.
+         */
         const val EXTRA_OPEN_ROUTE = "open_route"
     }
 }

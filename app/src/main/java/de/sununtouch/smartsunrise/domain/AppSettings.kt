@@ -90,8 +90,6 @@ enum class EffectColorMode { THEME, CUSTOM, RAINBOW }
  * @property remoteGroup4Enabled Whether it may snooze and stop the alarm that runs.
  * @property remoteGuardHours How many hours before a run a weakening remote change needs a tap on the phone: 0 for
  *   never, or 2 to 24, see [GuardWindow].
- * @property remoteBridgePaired Whether the companion app "Smart Sunrise Bridge" is paired. A placeholder that nothing
- *   sets yet: the pairing follows with the bridge itself (smart-sunrise#4, parts C and D1).
  */
 data class AppSettings(
     val themeMode: ThemeMode = ThemeMode.SYSTEM,
@@ -149,7 +147,6 @@ data class AppSettings(
     val remoteGroup3Enabled: Boolean = false,
     val remoteGroup4Enabled: Boolean = false,
     val remoteGuardHours: Int = GuardWindow.DEFAULT_HOURS,
-    val remoteBridgePaired: Boolean = false,
 ) {
     /** Whether the notification of a run shows in plain sight, which suits those who want to see alarms there anyway. */
     val showsRunStatus: Boolean get() = reminderNotification || lockScreenAlarms || alarmLiveUpdate
