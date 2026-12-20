@@ -1,6 +1,6 @@
 # Development
 
-How to report bugs, propose changes and what a pull request needs is described in [CONTRIBUTING.md](../CONTRIBUTING.md),
+How to report bugs and ideas (pull requests are not accepted) is described in [CONTRIBUTING.md](../CONTRIBUTING.md),
 security problems are reported as described in [SECURITY.md](../SECURITY.md), and user-facing changes are listed in
 [CHANGELOG.md](../CHANGELOG.md).
 

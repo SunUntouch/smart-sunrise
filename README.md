@@ -130,7 +130,7 @@ Checks, version numbers, database changes, testing on a device and release signi
 
 ## Contributing
 
-How to report bugs, propose changes and what a pull request needs is in [CONTRIBUTING.md](CONTRIBUTING.md). Security problems are reported as described in [SECURITY.md](SECURITY.md). User-facing changes are listed in the [Changelog](CHANGELOG.md).
+Bugs and ideas are welcome as issues; pull requests are not accepted, see [CONTRIBUTING.md](CONTRIBUTING.md) (English and German). Security problems are reported as described in [SECURITY.md](SECURITY.md). User-facing changes are listed in the [Changelog](CHANGELOG.md).
 
 ## The story behind it
 

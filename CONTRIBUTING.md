@@ -1,12 +1,42 @@
 # Contributing
 
-Thanks for your interest in Smart Sunrise. Bug reports, ideas and pull requests are welcome.
+**English** · [Deutsch](#beitragen)
 
-## Reporting bugs and ideas
+Thanks for your interest in Smart Sunrise. Bug reports and ideas are very welcome; **pull requests are not accepted**.
+Smart Sunrise is maintained by one person in their spare time, every line is reviewed by hand, and an alarm clock
+has to be reliable. Reviewing outside code, more and more of it machine-generated, would take more time than the
+project has. So:
 
-Open an issue with the [bug report](.github/ISSUE_TEMPLATE/bug_report.yml) or the
-[feature request](.github/ISSUE_TEMPLATE/feature_request.yml) form. Security problems are reported privately, as
-described in the [security policy](SECURITY.md).
+- **Bugs and ideas:** open an issue with the [bug report](.github/ISSUE_TEMPLATE/bug_report.yml) or the
+  [feature request](.github/ISSUE_TEMPLATE/feature_request.yml) form. A clear description, the app version and the
+  Android version help most; a proposed fix in words is welcome too.
+- **Security problems:** report them privately, as described in the [security policy](SECURITY.md).
+- **Your own changes:** the license allows forks. The notes below explain how to build, test and release.
+
+Pull requests on GitHub are limited to collaborators.
+
+## Beitragen
+
+[English](#contributing) · **Deutsch**
+
+Danke für dein Interesse an Smart Sunrise. Fehlermeldungen und Ideen sind sehr willkommen, **Pull Requests werden
+nicht angenommen**. Smart Sunrise wird von einer Person in der Freizeit gepflegt, jede Zeile wird von Hand geprüft,
+und ein Wecker muss sich verlassen lassen. Fremden Code zu prüfen, zunehmend maschinell erzeugten, würde mehr Zeit
+kosten, als das Projekt hat. Deshalb:
+
+- **Fehler und Ideen:** ein Issue mit dem Formular [Fehlerbericht](.github/ISSUE_TEMPLATE/bug_report.yml) oder
+  [Funktionswunsch](.github/ISSUE_TEMPLATE/feature_request.yml) öffnen. Am meisten helfen eine klare Beschreibung,
+  die App-Version und die Android-Version; ein Lösungsvorschlag in Worten ist auch willkommen.
+- **Sicherheitsprobleme:** bitte nicht öffentlich, sondern wie in der [Sicherheitsrichtlinie](SECURITY.md)
+  beschrieben melden.
+- **Eigene Änderungen:** Die Lizenz erlaubt Forks. Die Hinweise unten (auf Englisch) erklären Bauen, Testen und
+  Veröffentlichen.
+
+Pull Requests sind auf GitHub auf Mitwirkende (Collaborators) beschränkt.
+
+---
+
+The rest of this file is for building and changing the app, in a fork or by the maintainer.
 
 ## Building
 
@@ -20,7 +50,7 @@ Release builds are unsigned unless you set up your own signing, see [Release sig
 
 ## Tests and checks
 
-Before opening a pull request, run the same tasks as the CI:
+Before committing, run the same tasks as the CI:
 
 ```
 ./gradlew assembleDebug lintDebug testDebugUnitTest
@@ -55,14 +85,11 @@ python3 -m unittest discover -s scripts -t scripts
 - The app never gets INTERNET. Everything that talks to the network belongs to the bridge app, the only APK with
   INTERNET on its list.
 
-## How pull requests are merged
+## Where the code lives
 
-The main copy of this repository lives on the maintainer's own server, and GitHub mirrors its `main` branch. An
-accepted pull request is therefore merged there by hand and then closed on GitHub, so it shows as "closed" instead of
-"merged". Your commits keep your name.
-
-Commit messages may end with a `Refs: inbox/...` line; it points to the maintainer's private issue tracker. You
-do not need it in your own commits.
+The main copy of this repository lives on the maintainer's own server, and GitHub mirrors its `main` branch, so
+changes made directly on GitHub would be overwritten. Commit messages may end with a `Refs: inbox/...` line; it points
+to the maintainer's private issue tracker.
 
 ## Code style
 
@@ -123,5 +150,5 @@ A release goes through these steps, in this order:
 
 ## License
 
-Smart Sunrise is licensed under the GNU General Public License v3.0 or later (`GPL-3.0-or-later`). By contributing,
-you agree that your contribution is licensed under the same terms.
+Smart Sunrise is licensed under the GNU General Public License v3.0 or later (`GPL-3.0-or-later`); forks and changed
+versions stay under the same terms.
