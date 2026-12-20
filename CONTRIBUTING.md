@@ -108,7 +108,7 @@ A release goes through these steps, in this order:
 1. **Version:** raise the name (see above), set the code, and update the version at the top of the README.
 2. **Changes:** turn the `[Unreleased]` section of [CHANGELOG.md](CHANGELOG.md) into `[X.Y.Z] - date` and start a new,
    empty `[Unreleased]` above it. Write a short summary for the app stores into
-   `fastlane/metadata/android/en-US/changelogs/<code>.txt` and `.../de-DE/changelogs/<code>.txt` (at most 500
+   `app/fastlane/metadata/android/en-US/changelogs/<code>.txt` and `.../de-DE/changelogs/<code>.txt` (at most 500
    characters each, `<code>` is the version code, for example `10001.txt`). F-Droid shows these files.
 3. **Build:** build the signed release APK from a fresh clone of that commit, with no local changes, as described in
    [Reproducible release builds](docs/development.md#reproducible-release-builds). Keep the R8 mapping file

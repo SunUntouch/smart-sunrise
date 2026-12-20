@@ -5,7 +5,7 @@
   <p><strong>Version 1.0.0</strong> · Android 8.0 and newer · Works without internet access</p>
 </div>
 
-<p align="center"><img src="fastlane/metadata/android/en-US/images/phoneScreenshots/1_alarm.png" alt="The alarm screen at 6:45 with an orange sun rising, waking at 7:00" width="280"></p>
+<p align="center"><img src="app/fastlane/metadata/android/en-US/images/phoneScreenshots/1_alarm.png" alt="The alarm screen at 6:45 with an orange sun rising, waking at 7:00" width="280"></p>
 
 **Smart Sunrise** wakes you the way a sunrise would: the screen slowly turns from a deep red orange to a bright cool white, the camera LED can join in, and the sound fades in softly. On top of that it is a full clock with world clock, stopwatch, timer and widgets.
 
@@ -23,10 +23,10 @@
 - **Light, dark or system theme** with your own color, in English and German
 
 <p align="center">
-  <img src="fastlane/metadata/android/en-US/images/phoneScreenshots/2_list.png" alt="The alarm list with the next alarm in a band of sunrise colors" width="200">
-  <img src="fastlane/metadata/android/en-US/images/phoneScreenshots/3_editor.png" alt="The alarm editor with the settings for the sunrise" width="200">
-  <img src="fastlane/metadata/android/en-US/images/phoneScreenshots/4_world.png" alt="The world clock with a map of day and night" width="200">
-  <img src="fastlane/metadata/android/en-US/images/phoneScreenshots/6_widgets.png" alt="The widgets for the next alarm and the clock on the home screen" width="200">
+  <img src="app/fastlane/metadata/android/en-US/images/phoneScreenshots/2_list.png" alt="The alarm list with the next alarm in a band of sunrise colors" width="200">
+  <img src="app/fastlane/metadata/android/en-US/images/phoneScreenshots/3_editor.png" alt="The alarm editor with the settings for the sunrise" width="200">
+  <img src="app/fastlane/metadata/android/en-US/images/phoneScreenshots/4_world.png" alt="The world clock with a map of day and night" width="200">
+  <img src="app/fastlane/metadata/android/en-US/images/phoneScreenshots/6_widgets.png" alt="The widgets for the next alarm and the clock on the home screen" width="200">
 </p>
 
 The complete list is in [docs/features.md](docs/features.md).

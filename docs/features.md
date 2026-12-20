@@ -1,6 +1,6 @@
 # Features
 
-The complete feature list of Smart Sunrise. For a short overview see the [README](../README.md); the German and English store texts live in `fastlane/metadata`.
+The complete feature list of Smart Sunrise. For a short overview see the [README](../README.md); the German and English store texts live in `app/fastlane/metadata` (the bridge has its own in `bridge/fastlane/metadata`).
 
 ## ⏰ Alarms
 

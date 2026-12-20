@@ -12,7 +12,7 @@ They are not used by any build here. At submission time they are copied to `meta
 sent as a merge request. Field reference: <https://f-droid.org/en/docs/Build_Metadata_Reference/>.
 
 Store texts and pictures do not live in these files but in the fastlane folders of the repository, which F-Droid reads
-at the release tag: `fastlane/metadata/android/` for the app, `bridge/fastlane/metadata/android/` for the bridge
+at the release tag: `app/fastlane/metadata/android/` for the app, `bridge/fastlane/metadata/android/` for the bridge
 (<https://f-droid.org/en/docs/All_About_Descriptions_Graphics_and_Screenshots/>).
 
 ## What the drafts rely on
