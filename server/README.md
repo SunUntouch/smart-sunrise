@@ -4,8 +4,8 @@ MCP server that lets an agent read and change the alarms of Smart Sunrise from o
 commands; the bridge app on the phone fetches them, hands them to the app and posts the results back. The wire format
 is the contract in [`../docs/remote-protocol.md`](../docs/remote-protocol.md).
 
-Python 3.11 or newer, standard library only, no dependencies. Deployment (systemd, Caddy, Home Assistant user) is a
-separate step and not part of this folder.
+Python 3.11 or newer, standard library only, no dependencies. How to run it as a
+service behind a reverse proxy is described under [Deploy](#deploy).
 
 ```
 agent --MCP--> /mcp --queue--> GET /bridge/next <-- bridge (phone) --> Smart Sunrise app
@@ -38,6 +38,50 @@ Tokens never appear in the log: request lines name method, path and status only,
 
 **The server clock must run on NTP.** `issuedAt` comes from the server clock, and the app refuses a command that lies
 more than 120 s ahead of the phone (`clock_skew`).
+
+## Deploy
+
+[`deploy/`](deploy/) holds a systemd unit and two scripts for a Debian-like host with Python 3.11 or newer. Everything
+specific to one installation (URL, Home Assistant, tokens) stays in `/etc/sunrise-mcp/`, never in this folder.
+
+1. Copy the `server/` folder to the host and run `sudo bash deploy/install.sh` in it. The first run creates the
+   system user `sunrisemcp`, copies the code to `/opt/sunrise-mcp`, writes the template `/etc/sunrise-mcp/env` (root
+   600) and stops.
+2. Fill in `/etc/sunrise-mcp/env`: at least `SUNRISE_MCP_PUBLIC_URL`, and the three `SUNRISE_MCP_HA_*` values for the
+   poke. Use a Home Assistant user of its own without admin rights for the long-lived token.
+3. Run `sudo bash deploy/install.sh` again. It creates a token per client in `/etc/sunrise-mcp/clients.json` (never
+   printed; existing tokens are kept), installs the unit `sunrise-mcp.service` (hardened, `ProtectSystem=strict`, no
+   capabilities) and starts it. Run the script again after every update of the code.
+4. Put a reverse proxy with a certificate that Android trusts in front of it: the bridge only talks https and trusts
+   only the system certificates. Pass on only the four paths the server answers, and only from the home network or a
+   VPN. An example for Caddy:
+
+   ```
+   sunrise.example.org {
+       @outside not remote_ip private_ranges
+       handle @outside {
+           respond 403
+       }
+       @api path /mcp /bridge/next /bridge/result /bridge/snapshot
+       handle @api {
+           reverse_proxy 127.0.0.1:8765
+       }
+       handle {
+           respond 404
+       }
+   }
+   ```
+
+5. Pair the bridge: `sudo bash /opt/sunrise-mcp/deploy/pair.sh` prints the pairing link once. It holds the device
+   token: open it only on the phone (or show it as a QR code there) and confirm the host in the bridge. A new run
+   locks the old token out.
+6. Give each agent its token from `clients.json` and the URL `https://<host>/mcp` (MCP over Streamable HTTP, header
+   `Authorization: Bearer <token>`).
+7. The poke needs the Home Assistant companion app on the phone, registered as `mobile_app_<phone>`. Without the
+   three `SUNRISE_MCP_HA_*` values the bridge only fetches when "Fetch now" is tapped on its screen. See also the
+   [remote control section of the README](../README.md#remote-control-and-the-bridge).
+
+The logs go to the journal: `journalctl -u sunrise-mcp`. They name method, path and status, never a token.
 
 ## Clients and tools
 
