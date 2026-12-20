@@ -80,7 +80,7 @@ All five keys are always present. `id` is the ID of the command, or `""` when it
 | `done` | app | The command ran. |
 | `refused` | app | Refused, `reason` tells why. Nothing changed. |
 | `waiting_for_phone` | app | The command is weakening and the next run is close, see guard window. It waits up to 10 minutes for a tap on the phone. |
-| `task_on_phone` | app | `run.stop` of an alarm with a dismiss task: the task opened on the phone, the alarm rings until it is solved. |
+| `task_on_phone` | app | `run.stop` of an alarm with a dismiss task: the task was requested on the phone (a heads-up notification asks for it while the screen is on), the alarm rings until it is solved. |
 | `failed` | app | An error inside the app, for example a database write. The alarm stays as it was. |
 | `not_reached` | server only | The phone did not fetch the command. |
 | `expired` | server only | The command expired before the phone fetched it. |
@@ -142,7 +142,8 @@ it is checked like any other (group 1 must be on) but does not count for the rat
 
 - `skippedDate`: `"YYYY-MM-DD"` of a skipped run, or `null`.
 - `lock`: `NONE`, `DELETE` or `FULL`.
-- `nextRun`: `null` when the alarm is off. `lightStart` is `null` without a screen light. Epoch milliseconds.
+- `nextRun`: the run as it is planned on the phone, so a run stopped during its light no longer shows. `null` when the
+  alarm is off. `lightStart` is `null` without a screen light. Epoch milliseconds.
 - `run`: the run in progress or `null`. `phase` is `LIGHT`, `RINGING` or `SNOOZED`; `snoozeUntil` epoch milliseconds or
   `null`.
 - `takenAt`: epoch milliseconds.
@@ -165,10 +166,11 @@ Two checks guard the provider, and a caller that fails either gets a `SecurityEx
    `<application ID>.permission.REMOTE_CONTROL`, in a debug build `de.sununtouch.smartsunrise.debug.permission.REMOTE_CONTROL`)
    in. A call from the shell (`adb shell content call`) fails here.
 2. `RemoteCallerVerifier` compares the SHA-256 fingerprint of the signing certificate of the calling package with the
-   string array `remote_allowed_cert_sha256`. The release list is empty until the fingerprint of the bridge is entered,
-   so a release refuses every call; debug builds have their own list under `app/src/debug/res`. This second layer is
-   there because `signature` no longer holds when F-Droid signs the app with a key of its own; `knownSigner`
-   (Android 12 and later) is to come next to it.
+   string array `remote_allowed_cert_sha256`. The release list holds the fingerprint of the release key that signs the
+   app and the bridge (an empty list refuses every call); debug builds have their own list under `app/src/debug/res`.
+   This second layer still holds should the first one ever be widened. F-Droid is to ship both apps as reproducible
+   builds with the release signature, so `signature` holds and `knownSigner` is not needed; what a store key of its
+   own would break is described in [development.md](development.md#reproducible-release-builds).
 
 The way back is an explicit broadcast to the package `de.sununtouch.smartsunrise.bridge` (from a debug build to
 `de.sununtouch.smartsunrise.bridge.debug`, so a debug app and a debug bridge only talk to each other) with the receiver
@@ -201,10 +203,11 @@ A command is weakening when the next run of its alarm lies later afterwards or i
 deleting, a later time, fewer days. Switching on, creating and an earlier time are never weakening. Group 4 is never
 held back, as it only acts on a run in progress.
 
-A weakening command waits for a tap on the phone when the next run before the change lies within `guardHours` from
-now, the edge included (a run exactly `guardHours` ahead is inside). `guardHours` is set on the phone: 0 (off, nothing
-waits) or 2 to 24, default 12. A command that waits is approved or rejected on the phone within 10 minutes, and
-otherwise dropped (`approval_timeout`). The app never retries anything on its own.
+A weakening command waits for a tap on the phone when the next run before the change, as it is planned (like `nextRun`
+of the snapshot), lies within `guardHours` from now, the edge included (a run exactly `guardHours` ahead is inside).
+`guardHours` is set on the phone: 0 (off, nothing waits) or 2 to 24, default 12. A command that waits is approved or
+rejected on the phone within 10 minutes, and otherwise dropped (`approval_timeout`). The app never
+retries anything on its own.
 
 ## Undo and log (in the app)
 
@@ -248,4 +251,27 @@ the receivers of the bridge let only senders with it in.
   only after a tap; a new pairing replaces the old one. The token is encrypted with a key in the Android Keystore and
   never written to the log, and the bridge keeps no backup.
 - **State:** the result of the last contact (`ok`, `not_paired`, `local_network_denied`, `unauthorized`,
-  `server_unreachable`, `app_unreachable`) is kept for the screen of the bridge.
+  `server_unreachable`, `app_unreachable`), the time of the last answer of the server and the last 10 commands (op,
+  client, status) are kept for the screen of the bridge. A new pairing or removing it clears them.
+
+## Server endpoints for the bridge
+
+The server (sunrise-mcp, [`server/`](../server/README.md)) offers the bridge three endpoints. Each one needs
+`Authorization: Bearer <device token>`, the token of the pairing; the server keeps only its SHA-256, and a new pairing
+locks the old token out at once. The server listens on plain HTTP on the local host and expects a reverse proxy in
+front of it for TLS; the bridge itself only talks https.
+
+| Request | Body | Answers |
+|---|---|---|
+| `GET /bridge/next` | none | 200 with the oldest pending command (the command JSON above), 204 when none waits |
+| `POST /bridge/result` | a result (five keys) | 204 taken; 400 broken; 404 unknown `id`; 409 no result expected for this `id` |
+| `POST /bridge/snapshot` | a snapshot | 204 taken (one older than the cached snapshot is ignored); 400 broken |
+
+Every endpoint answers 401 without a valid device token, any other path 404. A body must come with `Content-Length`,
+at most 256 KiB; `Transfer-Encoding` (a chunked body) is refused with 400. An answer sent before the body of its request
+was read, such as a 401, a 404 or a refused length, carries `Connection: close` and the server closes the connection.
+Otherwise the unread body would stay on a connection that a reverse proxy reuses for other clients, and the next
+request on it would start with those bytes (request desync). The bridge sends each body with a fixed length, follows
+no redirect, and sends every request once with a 10 s timeout.
+
+The agents talk to the same server on `POST /mcp` with tokens of their own; see [`server/README.md`](../server/README.md).

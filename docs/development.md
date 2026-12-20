@@ -16,7 +16,9 @@ Requires the Android SDK and JDK 17 or newer. The JDK bundled with Android Studi
 
 The GitHub CI (`.github/workflows/ci.yml`) runs `./gradlew assembleDebug lintDebug testDebugUnitTest`. The project
 goal is zero lint warnings. Several unit tests use Robolectric, which downloads an Android runtime jar from Maven
-Central on its first run.
+Central on its first run. It then builds the unsigned release APKs and checks their permissions against
+`config/allowed-permissions/` with `scripts/check_permissions.py` (see [Permissions](../CONTRIBUTING.md#permissions)),
+and runs the Python tests of `server/` and `scripts/`.
 
 `.nachtlauf-pruefung` runs the same tasks for unattended night runs in a sandbox VM: it is read from `main` before a
 run, so a run cannot weaken its own check. No emulator or UI tests run there; screen changes are checked by hand.
@@ -47,7 +49,8 @@ does not offer two alarm clocks; turn them on in its settings to test them. Its 
 build talks only to the debug bridge of the remote control (`de.sununtouch.smartsunrise.bridge.debug`).
 
 Debug builds contain `TestAlarmReceiver`, which plans a real run within seconds. All times are seconds from now,
-and its source lists the other extras. `TestTimerReceiver` does the same for a timer. With a volume of 0, both can be
+moved together so that the alarm wakes on a whole minute (up to 59 seconds later than asked), and its source lists
+the other extras. `TestTimerReceiver` does the same for a timer. With a volume of 0, both can be
 tested without anyone hearing them:
 
 ```
@@ -92,7 +95,7 @@ python tools/store_screenshots.py emulator-5554
 python tools/store_frames.py Roboto-Regular.ttf
 ```
 
-The first one fills the debug build on an emulator (Android 13 or newer, without Google Play) with example alarms and takes six screenshots in English and German, which F-Droid reads from `fastlane/`. **It replaces all alarms and settings of the app**, so it refuses to run on anything but an emulator. The second one draws the framed versions for Google Play (`docs/store/play/`), the link picture of the repository (`docs/store/social-preview.png`, uploaded by hand in the GitHub settings), the icon and the feature graphic. Both need Python with Pillow.
+The first one fills the debug build on an emulator (Android 13 or newer, without Google Play) with example alarms and takes six screenshots in English and German, which F-Droid reads from `app/fastlane/`. **It replaces all alarms and settings of the app**, so it refuses to run on anything but an emulator. The second one draws the framed versions for Google Play (`docs/store/play/`), the link picture of the repository (`docs/store/social-preview.png`, uploaded by hand in the GitHub settings), the icon and the feature graphic. Both need Python with Pillow.
 
 ## Manual pictures
 
@@ -121,14 +124,27 @@ F-Droid builds the app itself and ships the release APK with our signature only 
 bytes. That holds as long as these rules are kept:
 
 - Build the release APK from a fresh clone at the release tag, with no local changes: the APK contains the commit hash
-  (`META-INF/version-control-info.textproto`).
+  (`META-INF/version-control-info.textproto`). A `git worktree` does not count as a clone: the Android Gradle plugin
+  finds no git there and writes `generate_error_reason: NO_VALID_GIT_FOUND` into that file instead.
 - The text files in `app/src/main/res/raw` are checked out with LF on every system (`.gitattributes`). A checkout made
   before that rule still has CRLF on Windows: delete those files and run `git checkout -- app/src/main/res/raw`.
-- `app/proguard-rules.pro` keeps the signature of `emitAbort` in kotlinx.coroutines, because R8 9.5 otherwise picks one
-  of two variants by thread timing.
+- `app/proguard-rules.pro` and `bridge/proguard-rules.pro` keep the signature of `emitAbort` in kotlinx.coroutines,
+  because R8 9.5 otherwise picks one of two variants by thread timing.
 - Sign with the signing config of Gradle, as described above, or with `apksigner` from build-tools 34. F-Droid cannot
   copy a signature made with `apksigner` 35 or newer onto its own build.
 
 Checked on 17.12.2026 with 1.0.0 plus these rules: ten Windows builds (JDK 23) and a Linux build in F-Droid's build
 server image (JDK 21) gave the same APK, and a Gradle-signed APK passed F-Droid's signature copy check against the
-Linux build. `fdroid build` itself gave the same APK as the plain Linux build.
+Linux build. `fdroid build` itself gave the same APK as the plain Linux build. Checked again on 20.12.2026 for both
+apps with the bridge screen of smart-sunrise#88 (Compose): `fdroid build`, two plain Linux builds and a build from a
+fresh Windows clone gave the same APK for each app (details in `docs/store/fdroid/README.md`, "Checked").
+
+The bridge (`bridge/`) is released with the same tag and must be reproducible in the same way, because the remote
+control relies on both apps having the same signer. With a reproducible build F-Droid ships both APKs with our
+signature (`Binaries` and `AllowedAPKSigningKeys` in `docs/store/fdroid/`; a version whose build does not match is not
+published), so the permission `REMOTE_CONTROL` with protection level `signature` holds, the release list
+`remote_allowed_cert_sha256` of the app needs only our fingerprint, and `knownSigner` is not needed. If F-Droid ever
+signed the apps with keys of its own (one per app), the bridge would be locked out: Android would no longer grant it
+`REMOTE_CONTROL`, and the app would refuse it. The fingerprint of F-Droid's key for the bridge would then have to go
+into `remote_allowed_cert_sha256`, and the permission would need `knownSigner` with that certificate, which works only
+from Android 12 on. A bridge and an app from different sources never work together.

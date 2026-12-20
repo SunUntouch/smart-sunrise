@@ -83,7 +83,8 @@ class AlarmClockIntentActivity : ComponentActivity() {
         val existing = container.alarmRepository.alarms.first().firstOrNull(alarmRequest::matches)
         val time = alarmRequest.time.format(DateTimeFormatter.ofLocalizedTime(FormatStyle.SHORT))
         if (existing != null) {
-            container.alarmController.setEnabled(existing.id, true)
+            // Asked for this time explicitly, so it rings at the next such time, even after a run stopped during its light.
+            container.alarmController.setEnabled(existing.id, true, afresh = true)
             say(getString(R.string.external_alarm_on, time))
         } else {
             container.alarmController.create(alarmRequest.toAlarm())

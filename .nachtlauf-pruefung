@@ -3,4 +3,10 @@
 # wrapper is not executable in Windows-made repositories.
 set -e
 sh ./gradlew --console=plain assembleDebug lintDebug testDebugUnitTest
+# Permissions of the finished release APKs against config/allowed-permissions/ (smart-sunrise#97); aapt2 is found
+# through ANDROID_HOME, which the VM's environment script sets.
+sh ./gradlew --console=plain assembleRelease
+python3 scripts/check_permissions.py app/build/outputs/apk/release/*.apk config/allowed-permissions/app.txt
+python3 scripts/check_permissions.py bridge/build/outputs/apk/release/*.apk config/allowed-permissions/bridge.txt
 python3 -m unittest discover -s server -t server
+python3 -m unittest discover -s scripts -t scripts

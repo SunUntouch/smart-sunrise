@@ -4,7 +4,7 @@ Usage: python tools/store_screenshots.py <serial> [--locale en-US|de-DE] [--only
 
 Needs an emulator with Android 13 or newer whose adb shell may use `su 0` (an image without Google Play), the debug
 build installed, and Python with Pillow. Never run it on a real phone: it replaces all alarms and settings of the app
-and changes the clock. The pictures go to fastlane/metadata/android/<locale>/images/phoneScreenshots.
+and changes the clock. The pictures go to app/fastlane/metadata/android/<locale>/images/phoneScreenshots.
 """
 import argparse
 import io
@@ -267,7 +267,7 @@ def main():
     device = Device(arguments.serial)
     only = [name for name in arguments.only.split(",") if name]
     for locale in [arguments.locale] if arguments.locale else list(ALARMS):
-        folder = ROOT / "fastlane/metadata/android" / locale / "images/phoneScreenshots"
+        folder = ROOT / "app/fastlane/metadata/android" / locale / "images/phoneScreenshots"
         folder.mkdir(parents=True, exist_ok=True)
         set_system_language(device, locale)
         for number, (name, take) in enumerate(SHOTS, 1):

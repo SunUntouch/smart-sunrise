@@ -1,11 +1,111 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="bridge_name">Smart Sunrise Brücke</string>
-    <string name="main_placeholder">Die Brücke der Smart-Sunrise-Fernsteuerung arbeitet im Hintergrund. Ihre Einstellungen folgen in einer späteren Version.</string>
+
+    <!-- Pairing link (PairActivity) -->
     <string name="pair_title">Brücke koppeln?</string>
     <string name="pair_message">Der Server %1$s kann dann Befehle an deine Wecker in Smart Sunrise schicken. Eine bestehende Kopplung wird ersetzt. Kopple nur, wenn du das selbst angestoßen hast.</string>
+    <string name="pair_message_local_network">Danach fragt Android, ob die Brücke das lokale Netzwerk nutzen darf: Das braucht sie, um einen Server in deinem Heimnetz zu erreichen.</string>
     <string name="pair_confirm">Koppeln</string>
     <string name="pair_cancel">Abbrechen</string>
     <string name="pair_done">Gekoppelt mit %1$s</string>
     <string name="pair_invalid">Dieser Kopplungslink ist ungültig.</string>
+
+    <!-- State of the last contact -->
+    <string name="status_ok_title">Bereit</string>
+    <string name="status_ok_text">Die Brücke hat den Server beim letzten Mal erreicht und jeden Befehl an Smart Sunrise weitergegeben.</string>
+    <string name="status_stale_title">Kein Kontakt seit %1$s</string>
+    <string name="status_stale_text">Der letzte Abruf ging gut, aber der Server hat sich seit über einem Tag nicht gemeldet. Das ist normal, solange keine Befehle kamen. Mit „Jetzt abrufen“ prüfst du die Verbindung.</string>
+    <string name="status_waiting_title">Gekoppelt, noch kein Kontakt</string>
+    <string name="status_waiting_text">Die Brücke meldet sich, sobald der Server sie anstößt. Mit „Jetzt abrufen“ prüfst du die Verbindung sofort.</string>
+    <string name="status_not_paired_title">Nicht gekoppelt</string>
+    <string name="status_not_paired_text">Kopple die Brücke zuerst mit deinem Server, siehe „Kopplung“ unten.</string>
+    <string name="status_local_network_title">Heimnetz gesperrt</string>
+    <string name="status_local_network_text">Android lässt die Brücke nicht ins lokale Netzwerk, also erreicht sie keinen Server bei dir zu Hause. Erlaube den Zugriff unten unter „Bereitschaft“.</string>
+    <string name="status_unauthorized_title">Kopplung nicht mehr gültig</string>
+    <string name="status_unauthorized_text">Der Server hat den Schlüssel der Brücke abgelehnt, zum Beispiel weil inzwischen ein neuer Kopplungslink erzeugt wurde. Erzeuge auf dem Server einen neuen Link und öffne ihn auf diesem Handy.</string>
+    <string name="status_server_title">Server nicht erreichbar</string>
+    <string name="status_server_text">Prüfe die Internet- oder WLAN-Verbindung des Handys und ob der Server läuft. Die Brücke versucht es beim nächsten Anstoß wieder.</string>
+    <string name="status_app_title">Smart Sunrise nicht erreicht</string>
+    <string name="status_app_text">Ein Befehl kam an, aber Smart Sunrise hat nicht geantwortet. Prüfe unten, ob die App installiert ist und die Brücke zulässt. Deine Wecker wurden nicht geändert.</string>
+    <string name="status_checked_at">Geprüft: %1$s</string>
+    <string name="last_contact">Letzter Kontakt mit dem Server: %1$s</string>
+    <string name="last_contact_never">Noch kein Kontakt mit dem Server</string>
+    <string name="fetch_now">Jetzt abrufen</string>
+    <string name="fetch_running">Abruf läuft …</string>
+    <string name="time_today">heute, %1$s</string>
+
+    <!-- Pairing card -->
+    <string name="pairing_title">Kopplung</string>
+    <string name="pairing_paired">Gekoppelt mit %1$s</string>
+    <string name="pairing_not_paired">Nicht gekoppelt</string>
+    <string name="pairing_how">Zum Koppeln erzeugst du auf dem Server einen Kopplungslink (sunrise_mcp pair) und öffnest ihn auf diesem Handy, zum Beispiel aus einer Nachricht an dich selbst. Die Brücke fragt vor dem Koppeln nach.</string>
+    <string name="pairing_replace">Ein neuer Kopplungslink ersetzt diese Kopplung.</string>
+    <string name="unpair">Entkoppeln</string>
+    <string name="unpair_title">Brücke entkoppeln?</string>
+    <string name="unpair_message">Die Brücke vergisst den Server %1$s und ihren Schlüssel. Befehle kommen erst nach einem neuen Koppeln wieder an. Deine Wecker bleiben, wie sie sind.</string>
+    <string name="dialog_cancel">Abbrechen</string>
+
+    <!-- Readiness card -->
+    <string name="readiness_title">Bereitschaft</string>
+    <string name="readiness_all_done">Alles eingerichtet.</string>
+    <string name="readiness_open">Offen: %1$d von %2$d</string>
+    <string name="check_app">Smart Sunrise installiert</string>
+    <string name="check_app_open">Installiere Smart Sunrise auf diesem Handy: Die Brücke reicht Befehle nur an die App weiter.</string>
+    <string name="check_remote">Fernsteuerung in Smart Sunrise an</string>
+    <string name="check_remote_open">Öffne in Smart Sunrise Einstellungen → Fernsteuerung und schalte „Lesen“ ein.</string>
+    <string name="check_remote_unknown">Smart Sunrise ließ sich nicht fragen. Öffne die App einmal und komm dann zurück.</string>
+    <string name="check_accepts">Smart Sunrise lässt die Brücke zu</string>
+    <string name="check_accepts_open">Smart Sunrise weist diese Brücke ab. Beide Apps müssen aus derselben Quelle stammen, mit demselben Signaturschlüssel.</string>
+    <string name="check_network">Zugriff aufs lokale Netzwerk</string>
+    <string name="check_network_open">Android 17 sperrt das Heimnetz für Apps, bis du es erlaubst. Die Brücke braucht den Zugriff, um deinen Server zu Hause zu erreichen, und spricht nur mit dem gekoppelten Server.</string>
+    <string name="check_battery">Akku: keine Einschränkungen</string>
+    <string name="check_battery_open">Sonst kann Android die Brücke nachts zurückhalten. Stelle in den App-Infos die Akkunutzung auf „Nicht eingeschränkt“ (bei Xiaomi: Energiesparmodus „Keine Einschränkungen“).</string>
+    <string name="check_autostart">Autostart erlaubt</string>
+    <string name="check_autostart_open">Xiaomi-Handys starten Apps ohne Autostart nicht im Hintergrund.</string>
+    <string name="check_autostart_unknown">Erlaube auf Xiaomi-Handys auch den Autostart der Brücke. Diesen Schalter kann die Brücke nicht auslesen.</string>
+    <string name="fix_allow">Erlauben</string>
+    <string name="fix_open">Öffnen</string>
+    <string name="check_done">Erledigt</string>
+    <string name="check_open">Offener Punkt</string>
+
+    <!-- Last commands -->
+    <string name="commands_title">Letzte Befehle</string>
+    <string name="commands_empty">Noch keine Befehle.</string>
+    <string name="command_not_delivered">Ergebnis nicht an den Server gemeldet</string>
+    <string name="client_unknown">Jemand</string>
+    <string name="op_state_snapshot">Wecker abfragen</string>
+    <string name="op_command_status">Status abfragen</string>
+    <string name="op_alarm_enable">Wecker einschalten</string>
+    <string name="op_alarm_disable">Wecker ausschalten</string>
+    <string name="op_alarm_skip_next">Nächsten Lauf aussetzen</string>
+    <string name="op_alarm_cancel_skip">Aussetzen aufheben</string>
+    <string name="op_alarm_create">Wecker anlegen</string>
+    <string name="op_alarm_update">Wecker ändern</string>
+    <string name="op_alarm_delete">Wecker löschen</string>
+    <string name="op_run_snooze">Wecker schlummern lassen</string>
+    <string name="op_run_end_light">Licht beenden</string>
+    <string name="op_run_stop">Wecker stoppen</string>
+    <string name="op_unknown">Unlesbarer Befehl</string>
+    <string name="result_done">Erledigt</string>
+    <string name="result_refused">Abgelehnt</string>
+    <string name="result_waiting">Wartet auf Tipp am Handy</string>
+    <string name="result_task_on_phone">Aufgabe am Handy angefordert</string>
+    <string name="result_failed">Fehlgeschlagen, nichts geändert</string>
+    <string name="result_not_reached">Handy nicht erreicht</string>
+    <string name="result_expired">Abgelaufen</string>
+    <string name="result_unknown">Unbekanntes Ergebnis</string>
+    <string name="reason_group_disabled">Abgelehnt: in den Einstellungen aus</string>
+    <string name="reason_locked">Abgelehnt: Wecker ist gesperrt</string>
+    <string name="reason_expired">Abgelehnt: abgelaufen</string>
+    <string name="reason_replay">Abgelehnt: doppelt gesendet</string>
+    <string name="reason_rate_limited">Abgelehnt: zu viele Änderungen in der letzten Stunde</string>
+    <string name="reason_invalid">Abgelehnt: nicht lesbar</string>
+    <string name="reason_unknown_alarm">Abgelehnt: Wecker gibt es nicht</string>
+    <string name="reason_not_running">Abgelehnt: Wecker läuft nicht</string>
+    <string name="reason_clock_skew">Abgelehnt: Uhr des Absenders geht vor</string>
+    <string name="reason_cannot_snooze">Abgelehnt: Wecker kann nicht schlummern</string>
+    <string name="reason_rejected">Am Handy abgelehnt</string>
+    <string name="reason_approval_timeout">Keine Antwort am Handy</string>
+    <string name="reason_unknown_command">Abgelehnt: Befehl unbekannt</string>
 </resources>

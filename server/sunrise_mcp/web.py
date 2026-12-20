@@ -47,11 +47,11 @@ def handle_rpc(service, client, msg):
         version = asked if asked in PROTOCOL_VERSIONS else PROTOCOL_VERSIONS[0]
         result = {"protocolVersion": version, "capabilities": {"tools": {"listChanged": False}},
                   "serverInfo": {"name": "sunrise-mcp", "version": __version__},
-                  "instructions": "Fernsteuerung des Smart-Sunrise-Weckers. Nur Status done heißt ausgeführt."}
+                  "instructions": service.instructions_for(client)}
     elif method == "ping":
         result = {}
     elif method == "tools/list":
-        result = {"tools": [t.listing() for t in service.tools_for(client)]}
+        result = {"tools": service.listing_for(client)}
     elif method == "tools/call":
         if not isinstance(params, dict) or not isinstance(params.get("name"), str):
             return _rpc_error(rpc_id, -32602, "params.name missing")
@@ -75,20 +75,39 @@ class Handler(BaseHTTPRequestHandler):
         """Log without headers: only method, path and status reach the log."""
         log.info("%s %s", self.address_string(), fmt % args)
 
+    def _body_left_unread(self):
+        """True if the request carries a body that this handler has not read (yet)."""
+        if self.headers.get("Transfer-Encoding"):
+            return getattr(self, "_body_read_for", None) is not self.headers
+        try:
+            length = int(self.headers.get("Content-Length") or 0)
+        except ValueError:
+            return True
+        return length != 0 and getattr(self, "_body_read_for", None) is not self.headers
+
     def _send(self, status, body=None):
         data = b"" if body is None else json.dumps(body, ensure_ascii=False).encode()
         self.send_response(status)
         if body is not None:
             self.send_header("Content-Type", "application/json; charset=utf-8")
         self.send_header("Content-Length", str(len(data)))
+        # An answer sent before the body was read (refused token, unknown path, bad length) would leave that body on
+        # the connection, and the next request on it would start with those bytes. A reverse proxy reuses connections
+        # for requests of different clients, so a client without a token could prefix another client's request
+        # (request desync). Such a connection is closed instead.
+        if self._body_left_unread():
+            self.send_header("Connection", "close")
+            self.close_connection = True
         self.end_headers()
         self.wfile.write(data)
 
     def _read_json(self):
         length = int(self.headers.get("Content-Length") or 0)
-        if length <= 0 or length > MAX_BODY:
+        if self.headers.get("Transfer-Encoding") or length <= 0 or length > MAX_BODY:
             raise ValueError("bad body length")
-        return json.loads(self.rfile.read(length))
+        data = self.rfile.read(length)
+        self._body_read_for = self.headers
+        return json.loads(data)
 
     def _device_ok(self):
         token = auth.bearer_token(self.headers.get("Authorization"))

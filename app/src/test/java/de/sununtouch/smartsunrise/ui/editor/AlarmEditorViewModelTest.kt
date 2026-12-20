@@ -32,6 +32,7 @@ import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.LooperMode
 import org.robolectric.shadows.ShadowLooper
+import java.time.DayOfWeek
 import java.time.LocalTime
 import java.time.ZoneId
 import java.time.ZonedDateTime
@@ -206,6 +207,22 @@ class AlarmEditorViewModelTest {
 
         assertEquals(LocalTime.of(8, 0), onMain { repository.get(id) }?.time)
         assertEquals(now.withHour(8).toInstant(), scheduler.planned[id]?.wake?.wakeAt)
+    }
+
+    @Test
+    fun `saving a renamed alarm keeps a run stopped during its light ended`() {
+        // The run of 06:10 was stopped at 06:00 during its light, so the alarm waits for the next day (smart-sunrise#99).
+        val alarm = Alarm(time = LocalTime.of(6, 10), repeatDays = DayOfWeek.entries.toSet(), enabled = true)
+        val id = onMain { controller.create(alarm) }
+        onMain { controller.onRunDismissed(id, now.withMinute(10).toInstant()) }
+        val viewModel = editor(id, repository, controller)
+        viewModel.awaitDraft()
+
+        viewModel.edit { it.copy(name = "Renamed") }
+        viewModel.saveAndWait()
+
+        assertEquals("Renamed", onMain { repository.get(id) }?.name)
+        assertEquals(now.plusDays(1).withMinute(10).toInstant(), scheduler.planned[id]?.wake?.wakeAt)
     }
 
     @Test

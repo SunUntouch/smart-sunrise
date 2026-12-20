@@ -1,0 +1,43 @@
+# Permissions allowed in the release APK of the app (app/), checked by scripts/check_permissions.py in the CI.
+#
+# The list is taken from the BUILT release APK (aapt2 dump permissions), not from app/src/main/AndroidManifest.xml:
+# the manifest merger adds the manifests of all libraries, so a dependency update can bring a permission nobody wrote.
+# A permission in the APK that is not listed here fails the build. Whoever needs a new one adds it here with the reason.
+# Names appear as in the release APK: ${applicationId} is already resolved to de.sununtouch.smartsunrise.
+#
+# The app NEVER gets INTERNET. Do not add it here, not even for a test: everything that talks to the network lives in
+# the bridge app (bridge/, config/allowed-permissions/bridge.txt). The line below makes it a hard error with its own
+# message, and a unit test fails if this list ever allows it.
+!android.permission.INTERNET
+
+# Alarms ring at the exact minute; USE_EXACT_ALARM is the right one for an alarm clock app (Android 13+).
+android.permission.USE_EXACT_ALARM
+# The same for Android 12 and older (maxSdkVersion 32 in the manifest).
+android.permission.SCHEDULE_EXACT_ALARM
+# Alarms are scheduled again after a restart of the phone.
+android.permission.RECEIVE_BOOT_COMPLETED
+# The sunrise and a ringing timer run as foreground services, so the system does not stop them mid-alarm.
+android.permission.FOREGROUND_SERVICE
+# The type of those services (alarm clock apps are exempt from the usual foreground service limits).
+android.permission.FOREGROUND_SERVICE_SYSTEM_EXEMPTED
+# Upcoming alarm, timer and stopwatch notifications (Android 13+ asks for it).
+android.permission.POST_NOTIFICATIONS
+# Lets timer and stopwatch sit in the status bar with their time, from Android 16 on.
+android.permission.POST_PROMOTED_NOTIFICATIONS
+# Only for the optional fallback of the automatic light: reads the last known place for sunrise times, asked for
+# only when that fallback is chosen. Coarse on purpose, never the exact location.
+android.permission.ACCESS_COARSE_LOCATION
+# Shows the alarm screen over the lock screen when an alarm rings.
+android.permission.USE_FULL_SCREEN_INTENT
+# Keeps the CPU awake while the sunrise runs and the alarm rings.
+android.permission.WAKE_LOCK
+# Vibration of the alarm, the timer and the game feedback.
+android.permission.VIBRATE
+# Asks to leave the app out of battery optimisation, so a phone maker's power saver does not kill the alarm.
+android.permission.REQUEST_IGNORE_BATTERY_OPTIMIZATIONS
+# The app's own signature permission for the remote control (smart-sunrise#4): the app defines it and also holds it,
+# because the bridge only accepts broadcasts from senders with it. Only apps signed with the same key get it.
+de.sununtouch.smartsunrise.permission.REMOTE_CONTROL
+# Added by androidx.core (manifest merger): protects receivers the app registers at runtime as not exported, so other
+# apps cannot send to them. Defined and held by the app itself, it grants nothing to anyone else.
+de.sununtouch.smartsunrise.DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION

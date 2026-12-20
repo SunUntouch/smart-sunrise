@@ -52,6 +52,8 @@ class AndroidPartsTest {
             .getPackageInfo(context.packageName, android.content.pm.PackageManager.GET_PERMISSIONS)
             .requestedPermissions.orEmpty().toList()
         assertTrue(Manifest.permission.INTERNET in requested)
+        // The jobs have a network constraint: without it, schedule() throws from targetSdk 34 (Robolectric does not).
+        assertTrue(Manifest.permission.ACCESS_NETWORK_STATE in requested)
         assertTrue(LocalNetwork.PERMISSION in requested)
         assertTrue(BridgeNames.remoteControlPermission() in requested)
     }
@@ -114,6 +116,77 @@ class AndroidPartsTest {
         dialog.getButton(DialogInterface.BUTTON_POSITIVE).performClick()
         shadowOf(Looper.getMainLooper()).idle()
         assertEquals(Pairing("https://sunrise.example.org", TEST_TOKEN), store.load())
+    }
+
+    @Test
+    fun `a new pairing forgets state, command log and approvals of the old server`() {
+        val status = PrefsStatusStore(context).apply {
+            record(BridgeState.UNAUTHORIZED, NOW)
+            recordContact(NOW)
+        }
+        val commandLog = BridgeRuntime.commandLog(context)
+        commandLog.record(CommandLogEntry(NOW, "old", "alarm.disable", "claude", "done", null, delivered = true))
+        val controller = Robolectric.buildActivity(PairActivity::class.java, pairIntent("https://sunrise.example.org"))
+        controller.get().tokenStore = { InMemoryTokenStore() }
+        val activity = controller.create().get()
+
+        (ShadowDialog.getLatestDialog() as AlertDialog).getButton(DialogInterface.BUTTON_POSITIVE).performClick()
+        shadowOf(Looper.getMainLooper()).idle()
+
+        assertNull(status.last())
+        assertNull(status.lastContact())
+        assertTrue(commandLog.entries().isEmpty())
+        // Below Android 17 nothing more to ask: the activity is done.
+        assertTrue(activity.isFinishing)
+    }
+
+    @Test
+    fun `from Android 17 on the pairing asks for the local network, explained in the dialog`() {
+        val store = InMemoryTokenStore()
+        val controller = Robolectric.buildActivity(PairActivity::class.java, pairIntent("https://sunrise.example.org"))
+        controller.get().tokenStore = { store }
+        controller.get().forgetOldPairing = {}
+        controller.get().sdkInt = LocalNetwork.FIRST_API
+        val activity = controller.create().get()
+
+        val dialog = ShadowDialog.getLatestDialog() as AlertDialog
+        assertTrue(shadowOf(dialog).message.contains(context.getString(R.string.pair_message_local_network)))
+        dialog.getButton(DialogInterface.BUTTON_POSITIVE).performClick()
+        shadowOf(Looper.getMainLooper()).idle()
+
+        assertTrue(store.load() != null)
+        val request = shadowOf(activity).lastRequestedPermission
+        assertEquals(listOf(LocalNetwork.PERMISSION), request.requestedPermissions.toList())
+        assertTrue(LocalNetwork.wasAsked(context))
+        assertFalse(activity.isFinishing)
+
+        activity.onRequestPermissionsResult(request.requestCode, request.requestedPermissions, intArrayOf(-1))
+        assertTrue(activity.isFinishing)
+    }
+
+    @Test
+    fun `a rotation while Android asks for the network does not ask to pair again`() {
+        val store = InMemoryTokenStore()
+        val first = Robolectric.buildActivity(PairActivity::class.java, pairIntent("https://sunrise.example.org"))
+        first.get().tokenStore = { store }
+        first.get().forgetOldPairing = {}
+        first.get().sdkInt = LocalNetwork.FIRST_API
+        first.create()
+        (ShadowDialog.getLatestDialog() as AlertDialog).getButton(DialogInterface.BUTTON_POSITIVE).performClick()
+        shadowOf(Looper.getMainLooper()).idle()
+        val saved = android.os.Bundle()
+        first.saveInstanceState(saved)
+        val dialogsBefore = ShadowDialog.getShownDialogs().size
+
+        val second = Robolectric.buildActivity(PairActivity::class.java, pairIntent("https://sunrise.example.org"))
+        second.get().tokenStore = { store }
+        second.get().sdkInt = LocalNetwork.FIRST_API
+        val activity = second.create(saved).get()
+
+        assertEquals(dialogsBefore, ShadowDialog.getShownDialogs().size)
+        assertFalse(activity.isFinishing)
+        activity.onRequestPermissionsResult(1, arrayOf(LocalNetwork.PERMISSION), intArrayOf(0))
+        assertTrue(activity.isFinishing)
     }
 
     @Test

@@ -9,6 +9,12 @@
 
     <uses-permission android:name="android.permission.INTERNET" />
     <!--
+        The fetch and report jobs wait for a network (JobInfo.setRequiredNetworkType). From targetSdk 34 the job scheduler
+        refuses such a job with a SecurityException unless the app holds this normal permission; it was missing until the
+        first run on a device (smart-sunrise#87, emulator acceptance 20.12.2026).
+    -->
+    <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
+    <!--
         Android 17 (targetSdk 37) drops every packet into the home network until this runtime permission is granted
         (smart-sunrise#83). The bridge checks it before each request; D2 asks for it.
     -->
@@ -31,10 +37,12 @@
         tools:ignore="DataExtractionRules"
         android:icon="@mipmap/ic_launcher"
         android:label="@string/bridge_name"
+        android:localeConfig="@xml/locales_config"
         android:supportsRtl="true"
-        android:theme="@android:style/Theme.DeviceDefault">
+        android:theme="@style/Theme.Bridge"
+        tools:targetApi="33">
 
-        <!-- Placeholder until D2 brings the real screen. -->
+        <!-- The screen of the bridge (smart-sunrise#88): pairing, readiness, last contact and commands. -->
         <activity
             android:name=".MainActivity"
             android:exported="true">
@@ -53,7 +61,7 @@
             android:excludeFromRecents="true"
             android:exported="true"
             android:launchMode="singleTask"
-            android:theme="@android:style/Theme.Translucent.NoTitleBar">
+            android:theme="@style/Theme.Bridge.Translucent">
             <intent-filter>
                 <action android:name="android.intent.action.VIEW" />
                 <category android:name="android.intent.category.DEFAULT" />

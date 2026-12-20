@@ -1,7 +1,7 @@
 package de.sununtouch.smartsunrise.bridge
 
 import android.content.ContentResolver
-import android.net.Uri
+import androidx.core.net.toUri
 
 /** The way into the Smart Sunrise app: its provider `RemoteControlProvider` (see `docs/remote-protocol.md`). */
 interface AppGateway {
@@ -25,7 +25,7 @@ class ContentResolverAppGateway(
     private val resolver: ContentResolver,
     appId: String = BridgeNames.targetAppId,
 ) : AppGateway {
-    private val uri = Uri.parse("content://${BridgeNames.authority(appId)}")
+    private val uri = "content://${BridgeNames.authority(appId)}".toUri()
 
     override fun execute(command: String): String? = call(BridgeNames.METHOD_EXECUTE, command)
 

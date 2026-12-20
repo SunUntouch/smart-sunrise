@@ -41,22 +41,29 @@ class AlarmController(
         return id
     }
 
-    /** Switches an alarm on with a newly planned run, or off without one. */
-    suspend fun setEnabled(id: Long, enabled: Boolean) {
+    /**
+     * Switches an alarm on with a newly planned run, or off without one.
+     *
+     * An alarm that was off plans afresh from now. Switching on an alarm that is on already keeps a run that ended
+     * during its light ended, see [NextAlarmCalculator.replanFrom], unless [afresh] asks for planning from now.
+     *
+     * @param afresh Whether the run plans from now in any case, for an explicit request for this alarm time, such as
+     *   "set an alarm for 07:00" from another app, which should ring today even after a run stopped during its light.
+     */
+    suspend fun setEnabled(id: Long, enabled: Boolean, afresh: Boolean = false) {
         val alarm = repository.get(id) ?: return
         AppLog.i(TAG, "Alarm $id switched ${if (enabled) "on" else "off"}")
         // Switching rolls new dice for the random looks, which the sunrise ignores in all other modes.
         val light = alarm.screenLight.copy(randomSeed = Random.nextInt())
-        storeAndPlan(
-            alarm.copy(
-                enabled = enabled,
-                snoozedUntil = null,
-                unansweredRuns = 0,
-                snoozeCount = 0,
-                screenLight = light,
-                skippedDate = null,
-            ),
+        val switched = alarm.copy(
+            enabled = enabled,
+            snoozedUntil = null,
+            unansweredRuns = 0,
+            snoozeCount = 0,
+            screenLight = light,
+            skippedDate = null,
         )
+        storeAndPlan(switched, if (afresh) now() else NextAlarmCalculator.replanFrom(alarm, switched, now()))
         // After storing, so that the end of the run sees the alarm as switched off.
         if (!enabled) stopIfRunning(id) else runControl.abandonSnooze(id)
     }
@@ -66,7 +73,8 @@ class AlarmController(
      * as well, as it belongs to the run that the user just decided against.
      *
      * While the alarm is running, this means the run in progress. It is only stopped, as planning from now on
-     * would skip the run of the next day instead, and stopping already moves a repeating alarm on.
+     * would skip the run of the next day instead, and stopping already moves a repeating alarm on. After a run that
+     * ended during its light, the next run is the one after it.
      */
     suspend fun skipNextRun(id: Long) {
         val alarm = repository.get(id) ?: return
@@ -75,11 +83,10 @@ class AlarmController(
             runControl.stop(id)
             return
         }
-        val regular = alarm.copy(snoozedUntil = null, skippedDate = null)
-        val zone = now().zone
-        val date = NextAlarmCalculator.next(regular, now()).wakeAt.atZone(zone).toLocalDate()
+        val date = NextAlarmCalculator.nextRunDate(alarm, now())
         AppLog.i(TAG, "Alarm $id skips its run on $date")
-        storeAndPlan(regular.copy(skippedDate = date, unansweredRuns = 0, snoozeCount = 0))
+        val skipping = alarm.copy(snoozedUntil = null, skippedDate = date, unansweredRuns = 0, snoozeCount = 0)
+        storeAndPlan(skipping, NextAlarmCalculator.replanFrom(alarm, skipping, now()))
         // A snooze in the dark that waits in the service belongs to the run just called off.
         runControl.abandonSnooze(id)
     }
@@ -104,29 +111,36 @@ class AlarmController(
         repository.update(alarm.copy(lock = lock))
     }
 
-    /** Takes back a skipped run, so that the alarm rings on that day after all. */
+    /** Takes back a skipped run, so that the alarm rings on that day after all, but not a run that ended during its light. */
     suspend fun cancelSkip(id: Long) {
         val alarm = repository.get(id) ?: return
         AppLog.i(TAG, "Alarm $id rings on ${alarm.skippedDate} after all")
-        storeAndPlan(alarm.copy(skippedDate = null))
+        val unskipped = alarm.copy(skippedDate = null)
+        storeAndPlan(unskipped, NextAlarmCalculator.replanFrom(alarm, unskipped, now()))
     }
 
     /**
      * Puts [alarm] back exactly as it was, also one that was deleted, which comes back under its own ID. For undoing a
-     * change of the remote control. Only the planned run is worked out again, from now.
+     * change of the remote control. Only the planned run is worked out again, from now, or after a run of [alarm] that
+     * ended during its light.
      */
     suspend fun restore(alarm: Alarm) {
         AppLog.i(TAG, "Alarm ${alarm.id} restored")
-        val wake = if (alarm.enabled) nextWake(alarm, now()) else null
+        val wake = if (alarm.enabled) nextWake(alarm, NextAlarmCalculator.replanFrom(alarm, alarm, now())) else null
         val restored = alarm.copy(plannedWakeAt = wake?.wakeAt)
         if (repository.get(alarm.id) == null) repository.restore(restored) else repository.update(restored)
         if (wake != null) scheduler.schedule(ScheduledRun(alarm.id, wake)) else scheduler.cancel(alarm.id)
     }
 
-    /** Stores the changed [alarm] and replans it. */
+    /**
+     * Stores the changed [alarm] and replans it. A new time or new days plan from now, any other change keeps a run that
+     * ended during its light ended, see [NextAlarmCalculator.replanFrom].
+     */
     suspend fun update(alarm: Alarm) {
         AppLog.i(TAG, "Alarm ${alarm.id} changed: ${alarm.time}, days ${alarm.repeatDays.size}, ${if (alarm.enabled) "on" else "off"}")
-        storeAndPlan(alarm.copy(snoozedUntil = null, unansweredRuns = 0, snoozeCount = 0))
+        val changed = alarm.copy(snoozedUntil = null, unansweredRuns = 0, snoozeCount = 0)
+        val from = repository.get(alarm.id)?.let { stored -> NextAlarmCalculator.replanFrom(stored, changed, now()) } ?: now()
+        storeAndPlan(changed, from)
         // A snooze waiting in the service belongs to the old state, and stopping it would settle the new one.
         runControl.abandonSnooze(alarm.id)
     }

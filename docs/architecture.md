@@ -2,7 +2,7 @@
 
 How the code is built and why. The fallbacks under [Reliability](#reliability) exist on purpose, so keep them when changing code. Build, test and release notes are in [development.md](development.md).
 
-The code has five parts in the package `de.sununtouch.smartsunrise`:
+The code has six parts in the package `de.sununtouch.smartsunrise`:
 
 | Package | Responsibility |
 | --- | --- |
@@ -10,7 +10,10 @@ The code has five parts in the package `de.sununtouch.smartsunrise`:
 | `data` | Storage: alarms in Room, settings in DataStore, and the log |
 | `backup` | Writing and reading backup files. `BackupTransfer` runs them in a scope of the app, so that an import never stops halfway when its screen closes. `AutoExporter` writes the daily backup, started by `AutoExportJob` through the `JobScheduler` of Android |
 | `alarm` | Running alarms and timers: system alarms, the foreground services, sound, vibration, LED, notifications |
+| `remote` | The remote control: `RemoteControlProvider` lets the bridge app in, `RemoteCommandExecutor` checks and runs its commands with the guard window of `domain/GuardWindow.kt`, keeps what is needed to undo them, and `RemoteBridgeNotifier` tells the bridge about changes. The contract is [remote-protocol.md](remote-protocol.md) |
 | `ui` | The screens in Compose. They show state and send actions, but make no alarm decisions |
+
+The app never gets the INTERNET permission; only the bridge app in `bridge/` talks to the network, for the remote control. The CI enforces this on the finished release APKs, after the manifest merger has added the manifests of all libraries: every permission must be on `config/allowed-permissions/app.txt` or `bridge.txt`, and whoever needs a new one adds it to the right list with a comment why.
 
 ## How an alarm runs
 

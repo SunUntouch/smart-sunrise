@@ -1,0 +1,28 @@
+<p>Smart Sunrise Bridge is the optional companion of the alarm clock <b>Smart Sunrise</b>. With it, an assistant or any other MCP client can read and change your alarms from another device, by way of a server you run yourself.</p>
+
+<p><b>Nothing works without your own server</b></p>
+<p>The bridge talks only to <b>sunrise-mcp</b>, a small free server from the Smart Sunrise repository (Python, no dependencies) that you host yourself, for example at home next to Home Assistant. There is no public service. Commands arrive when Home Assistant wakes the bridge through its companion app on the phone. You pair the bridge once with a link the server prints: only https is accepted, and the bridge names the server and asks before it pairs.</p>
+
+<p><b>How it works</b></p>
+<ul>
+<li>The server queues the commands and wakes the bridge, which fetches them and hands each one to Smart Sunrise on the phone</li>
+<li>Smart Sunrise checks every command and decides; the bridge sends the result and the changed alarms back to the server</li>
+<li>In Smart Sunrise everything stays off until you switch it on, and you choose what is allowed: read; switch on and off, skip; create, change and delete; control the running alarm (stop, snooze, light off)</li>
+<li>A guard window in Smart Sunrise asks for a tap on the phone before a command weakens an alarm that rings soon</li>
+</ul>
+
+<p><b>Why a separate app</b></p>
+<p>Smart Sunrise itself has no internet permission and keeps it that way. Only this bridge talks to the network, so you install it only if you want the remote control. Both apps must come from the same source, as they have to carry the same signature: otherwise the bridge cannot reach the alarm clock.</p>
+
+<p><b>Privacy</b></p>
+<p>No ads, no trackers, no other servers: the bridge connects only to the server you paired it with. Its access token is encrypted with a key in the Android keystore and never written to a log, and the bridge makes no backup.</p>
+
+<p><b>Free software</b></p>
+<p>Smart Sunrise Bridge is open source under the GNU GPL, version 3 or later.</p>
+
+<p><b>Permissions and why</b></p>
+<ul>
+<li>Internet: to reach your server</li>
+<li>Local network (Android 17 and later): to reach a server in your home network</li>
+<li>Remote control of Smart Sunrise: to hand commands to the app; Android grants it only to apps with the same signature</li>
+</ul>

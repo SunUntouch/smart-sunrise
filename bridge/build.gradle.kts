@@ -2,6 +2,7 @@ import java.util.Properties
 
 plugins {
     alias(libs.plugins.android.application)
+    alias(libs.plugins.kotlin.compose)
 }
 
 /**
@@ -23,6 +24,33 @@ fun loadSigningProperties(): Properties? {
 /** The package of the Smart Sunrise app this bridge talks to; a debug bridge talks to the debug app only. */
 val appPackage = "de.sununtouch.smartsunrise"
 
+/**
+ * The version name, the same as the app's from `gradle.properties`: one tag releases both apps, and F-Droid reads the
+ * version of both from that file.
+ */
+val appVersionName: String = providers.gradleProperty("appVersionName").orNull
+    ?: throw GradleException("gradle.properties needs appVersionName, e.g. appVersionName=1.0.0")
+
+/**
+ * The version code, checked as in `app/build.gradle.kts`: major * 10000 + minor * 100 + patch, and `appVersionCode` in
+ * `gradle.properties` must match it.
+ */
+val appVersionCode: Int = run {
+    val parts = Regex("""(\d+)\.(\d+)\.(\d+)""").matchEntire(appVersionName)?.destructured?.toList()
+        ?.map { it.toInt() }
+        ?: throw GradleException("appVersionName \"$appVersionName\" must have the form X.Y.Z, e.g. 1.0.0")
+    val (major, minor, patch) = parts
+    if (minor > 99 || patch > 99) {
+        throw GradleException("appVersionName \"$appVersionName\": minor and patch must each be at most 99")
+    }
+    val expected = major * 10000 + minor * 100 + patch
+    val written = providers.gradleProperty("appVersionCode").orNull
+    if (written != expected.toString()) {
+        throw GradleException("gradle.properties needs appVersionCode=$expected for version $appVersionName, but has $written")
+    }
+    expected
+}
+
 android {
     namespace = "de.sununtouch.smartsunrise.bridge"
     compileSdk {
@@ -35,8 +63,8 @@ android {
         applicationId = "de.sununtouch.smartsunrise.bridge"
         minSdk = 26
         targetSdk = 37
-        versionCode = 1
-        versionName = "0.1.0"
+        versionCode = appVersionCode
+        versionName = appVersionName
         buildConfigField("String", "TARGET_APP_ID", "\"$appPackage\"")
         manifestPlaceholders["targetAppId"] = appPackage
     }
@@ -67,7 +95,10 @@ android {
         release {
             isMinifyEnabled = true
             isShrinkResources = true
-            proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"))
+            proguardFiles(
+                getDefaultProguardFile("proguard-android-optimize.txt"),
+                "proguard-rules.pro",
+            )
             signingConfig = signingConfigs.findByName("release")
         }
     }
@@ -78,6 +109,7 @@ android {
     }
 
     buildFeatures {
+        compose = true
         buildConfig = true
     }
 
@@ -90,12 +122,33 @@ android {
             it.inputs.dir(rootProject.layout.projectDirectory.dir("docs/remote-protocol/examples"))
                 .withPropertyName("protocolExamples")
                 .withPathSensitivity(PathSensitivity.RELATIVE)
+            // The screenshots (see ui/BridgeScreenshotTest.kt) only run with -Pscreenshots, as in the app.
+            if (project.hasProperty("screenshots")) {
+                val screenshotDir = layout.buildDirectory.dir("screenshots").get().asFile
+                it.systemProperty("screenshots", "true")
+                it.systemProperty("screenshotDir", screenshotDir.path)
+                it.outputs.dir(screenshotDir)
+                it.outputs.upToDateWhen { false }
+            } else {
+                it.exclude("**/*ScreenshotTest*")
+            }
         }
     }
 }
 
 dependencies {
+    // The screen of D2 (smart-sunrise#88): the same Compose and AndroidX artifacts and versions as the app.
+    implementation(libs.androidx.core.ktx)
+    implementation(libs.androidx.activity.compose)
+    implementation(libs.androidx.lifecycle.runtime.compose)
+    implementation(libs.androidx.lifecycle.viewmodel.compose)
+    implementation(platform(libs.compose.bom))
+    implementation(libs.compose.material3)
+    debugImplementation(libs.compose.ui.test.manifest)
+
     testImplementation(libs.junit)
     testImplementation(libs.robolectric)
     testImplementation(libs.androidx.test.core)
+    testImplementation(platform(libs.compose.bom))
+    testImplementation(libs.compose.ui.test.junit4)
 }

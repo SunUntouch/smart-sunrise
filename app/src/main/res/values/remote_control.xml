@@ -2,10 +2,13 @@
 <resources xmlns:tools="http://schemas.android.com/tools">
     <!--
         SHA-256 fingerprints of the signing certificates that may call the remote control (RemoteCallerVerifier), as hex
-        with or without colons. Empty in a release on purpose: every call is refused until the real fingerprint of the
-        bridge app is entered here (smart-sunrise#4, part F). Debug builds use their own list in src/debug, so the
-        lengths differ on purpose.
+        with or without colons. A release allows only the release key that signs both the app and the bridge
+        (smart-sunrise#4, part F; read from the signed 1.0.0 APK with apksigner). If F-Droid ever signs with a key of
+        its own, its fingerprint goes here as well. Debug builds use their own list in src/debug, so the lengths differ
+        on purpose.
     -->
     <string-array name="remote_allowed_cert_sha256" translatable="false"
-        tools:ignore="InconsistentArrays" />
+        tools:ignore="InconsistentArrays">
+        <item>5A:4D:14:AF:26:D4:DD:C0:83:7F:92:62:B4:B2:EE:FC:98:50:56:2C:DE:85:65:7F:F8:73:5C:00:2E:57:61:5E</item>
+    </string-array>
 </resources>

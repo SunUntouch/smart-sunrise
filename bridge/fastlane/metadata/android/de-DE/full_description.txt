@@ -1,0 +1,28 @@
+<p>Smart Sunrise Brücke ist die freiwillige Begleit-App des Weckers <b>Smart Sunrise</b>. Mit ihr kann ein Assistent oder ein anderer MCP-Client deine Wecker von einem anderen Gerät aus lesen und ändern, und zwar über einen Server, den du selbst betreibst.</p>
+
+<p><b>Ohne eigenen Server geht nichts</b></p>
+<p>Die Brücke spricht nur mit <b>sunrise-mcp</b>, einem kleinen freien Server aus dem Smart-Sunrise-Repository (Python, ohne Abhängigkeiten), den du selbst betreibst, zum Beispiel zu Hause neben Home Assistant. Einen öffentlichen Dienst gibt es nicht. Befehle kommen an, wenn Home Assistant die Brücke über seine Begleit-App auf dem Handy weckt. Gekoppelt wird einmal mit einem Link, den der Server ausgibt: Die Brücke nimmt nur https an, nennt den Server und fragt nach, bevor sie koppelt.</p>
+
+<p><b>So funktioniert es</b></p>
+<ul>
+<li>Der Server sammelt die Befehle und weckt die Brücke; sie holt sie ab und gibt jeden einzeln an Smart Sunrise auf dem Handy weiter</li>
+<li>Smart Sunrise prüft jeden Befehl und entscheidet; die Brücke meldet das Ergebnis und die geänderten Wecker an den Server zurück</li>
+<li>In Smart Sunrise bleibt alles aus, bis du es einschaltest, und du legst fest, was erlaubt ist: Lesen; Ein-/Ausschalten und Aussetzen; Anlegen, Ändern, Löschen; den laufenden Wecker steuern (Stopp, Schlummern, Licht aus)</li>
+<li>Ein Schutzfenster in Smart Sunrise verlangt einen Tipp am Handy, bevor ein Befehl einen bald klingelnden Wecker abschwächt</li>
+</ul>
+
+<p><b>Warum eine eigene App</b></p>
+<p>Smart Sunrise selbst hat keine Internet-Berechtigung und behält das bei. Nur diese Brücke spricht mit dem Netz, du installierst sie also nur, wenn du die Fernsteuerung willst. Beide Apps müssen aus derselben Quelle kommen, weil sie dieselbe Signatur tragen müssen: Sonst erreicht die Brücke den Wecker nicht.</p>
+
+<p><b>Datenschutz</b></p>
+<p>Keine Werbung, keine Tracker, keine fremden Server: Die Brücke verbindet sich nur mit dem Server, mit dem du sie gekoppelt hast. Ihr Zugangsschlüssel ist mit einem Schlüssel im Android-Keystore verschlüsselt, landet nie im Protokoll, und die Brücke legt keine Sicherung an.</p>
+
+<p><b>Freie Software</b></p>
+<p>Smart Sunrise Brücke ist quelloffen unter der GNU GPL, Version 3 oder neuer.</p>
+
+<p><b>Berechtigungen und wofür</b></p>
+<ul>
+<li>Internet: um deinen Server zu erreichen</li>
+<li>Lokales Netzwerk (ab Android 17): um einen Server in deinem Heimnetz zu erreichen</li>
+<li>Fernsteuerung von Smart Sunrise: um Befehle an die App zu übergeben; Android erteilt sie nur Apps mit derselben Signatur</li>
+</ul>
