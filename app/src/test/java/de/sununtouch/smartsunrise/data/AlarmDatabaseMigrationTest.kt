@@ -45,7 +45,9 @@ class AlarmDatabaseMigrationTest {
             assertEquals(false, alarm.deleteAfterRinging)
             assertEquals(SunriseEffect.GRADIENT, alarm.screenLight.effect)
             assertEquals(ShaderTuning.DEFAULT_STYLE, alarm.screenLight.lightPlayStyle)
-            assertEquals(false, alarm.screenLight.lightPlayPulse)
+            assertEquals(ShaderTuning.DEFAULT_PULSE, alarm.screenLight.lightPlayPulse)
+            assertEquals(ShaderTuning.DEFAULT_SCALE, alarm.screenLight.lightPlayScale)
+            assertEquals(ShaderTuning.DEFAULT_FRAMES_PER_SECOND, alarm.screenLight.lightPlayFramesPerSecond)
             assertEquals(DismissTask(), alarm.dismissTask)
         } finally {
             database.close()

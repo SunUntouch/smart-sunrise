@@ -13,6 +13,7 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import de.sununtouch.smartsunrise.alarm.SoundEnvelopes
+import de.sununtouch.smartsunrise.domain.LightPlayPulse
 import de.sununtouch.smartsunrise.domain.ScreenLight
 import de.sununtouch.smartsunrise.ui.common.rememberAnimationsEnabled
 
@@ -39,7 +40,7 @@ fun LightPlay(
     val context = LocalContext.current
     val lifecycle = LocalLifecycleOwner.current.lifecycle
     val currentProgress by rememberUpdatedState(progress)
-    val pulses = light.lightPlayPulse && animated
+    val pulses = light.lightPlayPulse != LightPlayPulse.OFF && animated
 
     // The light phase starts minutes before the sound, time enough to work out its loudness in the background.
     LaunchedEffect(pulses, pulseSoundUris) {

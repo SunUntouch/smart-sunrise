@@ -1,15 +1,18 @@
 package de.sununtouch.smartsunrise.alarm
 
 import android.content.Context
+import android.content.res.AssetFileDescriptor
 import android.media.AudioFormat
 import android.media.MediaCodec
 import android.media.MediaExtractor
 import android.media.MediaFormat
+import android.media.RingtoneManager
 import androidx.core.net.toUri
 import de.sununtouch.smartsunrise.data.AppLog
 import de.sununtouch.smartsunrise.domain.AudioEnvelope
 import de.sununtouch.smartsunrise.domain.GeneratedVoice
 import de.sununtouch.smartsunrise.domain.PowerSteps
+import java.io.FileNotFoundException
 import java.nio.ByteOrder
 import java.util.concurrent.LinkedBlockingQueue
 import java.util.concurrent.ThreadPoolExecutor
@@ -86,24 +89,54 @@ internal object SoundEnvelopes {
             return steps.toEnvelope()
         }
 
-        val extractor = MediaExtractor()
-        try {
-            extractor.setDataSource(context, uri.toUri(), null)
-            val track = (0 until extractor.trackCount).first {
-                extractor.getTrackFormat(it).getString(MediaFormat.KEY_MIME).orEmpty().startsWith("audio/")
-            }
-            extractor.selectTrack(track)
-            val format = extractor.getTrackFormat(track)
-            val codec = MediaCodec.createDecoderByType(requireNotNull(format.getString(MediaFormat.KEY_MIME)))
+        open(context, uri).use { file ->
+            val extractor = MediaExtractor()
             try {
-                codec.configure(format, null, null, 0)
-                codec.start()
-                return decodeWith(codec, extractor, format)
+                extractor.setDataSource(file)
+                return decodeTrack(extractor)
             } finally {
-                codec.release()
+                extractor.release()
             }
+        }
+    }
+
+    /**
+     * Opens the first readable of [readableSources] for [uri]. MediaExtractor cannot open a default sound of the
+     * settings such as `content://settings/system/alarm_alert` by itself (MediaPlayer resolves it on its own), so the
+     * app goes the same way: the copy the system keeps of that sound, then the sound the setting points to, which may
+     * carry a user in its address (`content://0@media/...`).
+     */
+    private fun open(context: Context, uri: String): AssetFileDescriptor {
+        val sources = readableSources(uri) {
+            val type = RingtoneManager.getDefaultType(uri.toUri())
+            if (type == -1) null else RingtoneManager.getActualDefaultRingtoneUri(context, type)?.toString()
+        }
+        var failure: Exception? = null
+        for (source in sources) {
+            try {
+                context.contentResolver.openAssetFileDescriptor(source.toUri(), "r")?.let { return it }
+            } catch (e: FileNotFoundException) {
+                failure = e
+            } catch (e: SecurityException) {
+                failure = e
+            }
+        }
+        throw failure ?: FileNotFoundException("Nothing to read for $uri")
+    }
+
+    private fun decodeTrack(extractor: MediaExtractor): AudioEnvelope {
+        val track = (0 until extractor.trackCount).first {
+            extractor.getTrackFormat(it).getString(MediaFormat.KEY_MIME).orEmpty().startsWith("audio/")
+        }
+        extractor.selectTrack(track)
+        val format = extractor.getTrackFormat(track)
+        val codec = MediaCodec.createDecoderByType(requireNotNull(format.getString(MediaFormat.KEY_MIME)))
+        try {
+            codec.configure(format, null, null, 0)
+            codec.start()
+            return decodeWith(codec, extractor, format)
         } finally {
-            extractor.release()
+            codec.release()
         }
     }
 
@@ -155,4 +188,19 @@ internal object SoundEnvelopes {
     }
 
     private const val SHORT_SCALE = 32768f
+}
+
+/** The suffix of the setting under which the system keeps its own copy of a default sound, e.g. `alarm_alert_cache`. */
+private const val CACHE_SUFFIX = "_cache"
+
+/**
+ * Where the sound in [uri] can be read, in the order to try. A default sound of the settings
+ * (`content://settings/system/alarm_alert`, also with a user as in `content://0@settings/...`) is first read from the
+ * copy the system keeps of it, then from the sound it points to ([actualDefault], null if none), then itself; any other
+ * address is read directly.
+ */
+internal fun readableSources(uri: String, actualDefault: () -> String?): List<String> {
+    val authority = uri.removePrefix("content://").substringBefore('/').substringAfter('@')
+    if (!uri.startsWith("content://") || authority != "settings") return listOf(uri)
+    return listOfNotNull(uri + CACHE_SUFFIX, actualDefault(), uri).distinct()
 }

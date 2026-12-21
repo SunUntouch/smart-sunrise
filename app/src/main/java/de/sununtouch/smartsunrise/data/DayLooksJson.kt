@@ -2,6 +2,7 @@ package de.sununtouch.smartsunrise.data
 
 import de.sununtouch.smartsunrise.domain.FractalQuality
 import de.sununtouch.smartsunrise.domain.ScreenLight
+import de.sununtouch.smartsunrise.domain.ShaderTuning
 import de.sununtouch.smartsunrise.domain.SunDirection
 import de.sununtouch.smartsunrise.domain.SunSizeMode
 import de.sununtouch.smartsunrise.domain.SunStyle
@@ -65,7 +66,9 @@ internal object DayLooksJson {
         .put("randomColors", look.randomColors)
         .put("randomSeed", look.randomSeed)
         .put("lightPlayStyle", look.lightPlayStyle.name)
-        .put("lightPlayPulse", look.lightPlayPulse)
+        .put("lightPlayPulse", look.lightPlayPulse.name)
+        .put("lightPlayScale", look.lightPlayScale.name)
+        .put("lightPlayFramesPerSecond", look.lightPlayFramesPerSecond)
 
     private fun decodeLook(json: JSONObject): ScreenLight {
         val default = ScreenLight()
@@ -92,7 +95,11 @@ internal object DayLooksJson {
             randomColors = json.optBoolean("randomColors", default.randomColors),
             randomSeed = json.optInt("randomSeed", default.randomSeed),
             lightPlayStyle = json.enumOf("lightPlayStyle", default.lightPlayStyle),
-            lightPlayPulse = json.optBoolean("lightPlayPulse", default.lightPlayPulse),
+            lightPlayPulse = json.enumOf("lightPlayPulse", default.lightPlayPulse),
+            lightPlayScale = json.enumOf("lightPlayScale", default.lightPlayScale),
+            lightPlayFramesPerSecond = ShaderTuning.frameRateOrDefault(
+                json.optInt("lightPlayFramesPerSecond", default.lightPlayFramesPerSecond),
+            ),
         )
     }
 

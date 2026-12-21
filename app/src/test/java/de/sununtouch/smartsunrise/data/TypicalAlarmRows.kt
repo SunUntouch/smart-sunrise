@@ -89,7 +89,9 @@ object TypicalAlarmRows {
         "leadSoundBlendRepeats" to false,
         "soundBlendRepeats" to false,
         "screenLightPlayStyle" to "AURORA",
-        "screenLightPlayPulse" to true,
+        "screenLightPlayPulse" to "STRONG",
+        "screenLightPlayScale" to "HALF",
+        "screenLightPlayFramesPerSecond" to 30,
     )
 
     /**

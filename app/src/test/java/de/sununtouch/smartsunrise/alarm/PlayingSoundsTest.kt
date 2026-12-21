@@ -3,6 +3,7 @@ package de.sununtouch.smartsunrise.alarm
 import de.sununtouch.smartsunrise.domain.Alarm
 import de.sununtouch.smartsunrise.domain.AlarmSound
 import de.sununtouch.smartsunrise.domain.LeadSound
+import de.sununtouch.smartsunrise.domain.LightPlayPulse
 import de.sununtouch.smartsunrise.domain.ScreenLight
 import de.sununtouch.smartsunrise.domain.SunriseEffect
 import org.junit.After
@@ -44,10 +45,10 @@ class PlayingSoundsTest {
     @Test
     fun `only a pulsing light play works out sounds ahead`() {
         val alarm = Alarm(time = LocalTime.of(7, 0), sound = AlarmSound(uri = "content://song"))
-        val pulsing = ScreenLight(effect = SunriseEffect.LIGHT_PLAY, lightPlayPulse = true)
+        val pulsing = ScreenLight(effect = SunriseEffect.LIGHT_PLAY, lightPlayPulse = LightPlayPulse.GENTLE)
 
         assertEquals(listOf("content://song"), pulseSoundUris(alarm, pulsing, DEFAULT))
-        assertEquals(emptyList<String>(), pulseSoundUris(alarm, pulsing.copy(lightPlayPulse = false), DEFAULT))
+        assertEquals(emptyList<String>(), pulseSoundUris(alarm, pulsing.copy(lightPlayPulse = LightPlayPulse.OFF), DEFAULT))
         assertEquals(emptyList<String>(), pulseSoundUris(alarm, pulsing.copy(effect = SunriseEffect.PLASMA), DEFAULT))
         assertEquals(emptyList<String>(), pulseSoundUris(alarm, null, DEFAULT))
     }
@@ -55,7 +56,7 @@ class PlayingSoundsTest {
     @Test
     fun `the system sound and the lead sound are worked out too`() {
         val alarm = Alarm(time = LocalTime.of(7, 0), sound = AlarmSound(uri = null), leadSound = LeadSound(enabled = true, uri = "content://birds"))
-        val pulsing = ScreenLight(effect = SunriseEffect.LIGHT_PLAY, lightPlayPulse = true)
+        val pulsing = ScreenLight(effect = SunriseEffect.LIGHT_PLAY, lightPlayPulse = LightPlayPulse.GENTLE)
 
         assertEquals(listOf(DEFAULT, "content://birds"), pulseSoundUris(alarm, pulsing, DEFAULT))
         // A lead sound without a sound of its own plays the system sound as well, which is worked out once.

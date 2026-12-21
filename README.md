@@ -155,6 +155,7 @@ Smart Sunrise is free and stays free. If you like it, you can support its develo
 | Many of the symbols, some changed | [Material Icons](https://github.com/google/material-design-icons) by Google | [Apache-2.0](app/src/main/res/raw/license_apache_2.txt) |
 | Android Jetpack, Kotlin, Okio and other libraries | Google, JetBrains, Square and others | [Apache-2.0](app/src/main/res/raw/license_apache_2.txt) |
 | Protocol Buffers, a part of Jetpack DataStore | Google | [BSD-3-Clause](app/src/main/res/raw/license_protobuf.txt) |
+| Noise hash of the light play | [webgl-noise](https://github.com/stegu/webgl-noise) by Stefan Gustavson and Ashima Arts | [MIT](app/src/main/res/raw/license_mit_webgl_noise.txt) |
 
 The app shows the same credits and the license texts under Settings > About & licenses. Which file comes from where is described in [docs/development.md](docs/development.md#bundled-map-data).
 

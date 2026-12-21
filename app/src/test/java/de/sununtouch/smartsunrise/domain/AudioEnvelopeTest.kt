@@ -15,17 +15,30 @@ class AudioEnvelopeTest {
     }
 
     @Test
-    fun `a sudden rise gives a beat that fades out`() {
-        // One second quiet, then loud: power 0.0001 (rms 0.01) and 0.25 (rms 0.5).
-        val power = FloatArray(100) { if (it < 50) 0.0001f else 0.25f }
+    fun `a sudden rise gives a calm beat that rises softly and fades out slowly`() {
+        // One second quiet, then two loud: power 0.0001 (rms 0.01) and 0.25 (rms 0.5).
+        val power = FloatArray(150) { if (it < 50) 0.0001f else 0.25f }
         val envelope = AudioEnvelope.fromPower(power)
 
-        assertEquals(1f, envelope.level[80], 1e-6f)
+        assertEquals("the level follows the loud part", 1f, envelope.level[100], 1e-3f)
         assertEquals(0.02f, envelope.level[10], 1e-3f)
-        assertEquals(1f, envelope.beat[50], 1e-6f)
-        assertTrue("the pulse fades", envelope.beat[55] < envelope.beat[51])
-        assertTrue("steady sound gives no new pulse", envelope.beat[99] < 0.05f)
+        assertEquals("the beat rises over a few steps, not at once", 0.35f, envelope.beat[50], 1e-3f)
+        val peak = envelope.beat.indices.maxBy { envelope.beat[it] }
+        assertTrue("its peak comes a little later: $peak", peak in 52..60)
+        assertTrue("the pulse fades", envelope.beat[80] < envelope.beat[peak])
+        assertTrue("slowly, with a half-life of about 0.35 s", envelope.beat[peak + 17] > 0.4f * envelope.beat[peak])
+        assertTrue("steady sound gives no new pulse", envelope.beat[149] < 0.05f)
         assertTrue("before the rise there is none", envelope.beat[40] < 0.01f)
+    }
+
+    @Test
+    fun `the level rises quickly and falls slowly`() {
+        // Loud for a second, then silence.
+        val power = FloatArray(100) { if (it < 50) 0.25f else 0f }
+        val envelope = AudioEnvelope.fromPower(power)
+
+        assertTrue("still well lit 0.2 s after the end", envelope.level[60] > 0.6f)
+        assertTrue("and fading", envelope.level[99] < envelope.level[60])
     }
 
     @Test
@@ -72,9 +85,10 @@ class AudioEnvelopeTest {
         val envelope = steps.toEnvelope()
 
         assertEquals("the unfinished step is left out", 4, envelope.level.size)
+        // The loud steps set the scale; the shown level then follows it calmly.
         assertEquals(1f, envelope.level[0], 1e-6f)
-        assertEquals(0f, envelope.level[1], 1e-6f)
-        assertEquals(1f, envelope.level[3], 1e-6f)
+        assertTrue("the quiet step lowers the level", envelope.level[1] < envelope.level[0])
+        assertTrue("the loud steps raise it again", envelope.level[3] > envelope.level[1])
         assertTrue(envelope.isComplete)
     }
 

@@ -22,31 +22,79 @@ enum class LightPlayStyle {
 
     /** Soft clouds that drift sideways, lit by the sun. */
     CLOUDS,
+
+    /**
+     * The three one after the other over the sunrise, with soft blends: the aurora at night, clouds at dawn and rays
+     * once the sun is up. One picture whose motion and light blend, so it costs no more than a single style.
+     */
+    JOURNEY,
+
+    /**
+     * The three at once, each with its own trails and motion, put together at the end. About three times the graphics
+     * work of a single style, which the small picture easily carries.
+     */
+    LAYERED,
 }
 
 /**
- * The tuning of [SunriseEffect.LIGHT_PLAY] in one place: how large the computed picture is, how often it is drawn and
- * which style a new alarm gets. The measurements behind them are in smart-sunrise#104: the processor cost follows the
- * frame rate only, the graphics cost the number of pixels only.
+ * How strongly the light pulses with the playing sound, see [AudioEnvelope].
+ *
+ * @property amplitude The factor on the loudness and the onsets that reach the shader. [GENTLE] is the calm pulse
+ * chosen on the phone (smart-sunrise#104); the stronger ones only scale it.
+ */
+enum class LightPlayPulse(val amplitude: Float) {
+    OFF(0f),
+    GENTLE(1f),
+    MEDIUM(1.6f),
+    STRONG(2.2f),
+}
+
+/**
+ * How large the computed picture is, in parts of the screen along each side. The display enlarges it at no cost, and
+ * the soft light loses little by it: on the phone 1/8 looked the same as 1/4 (smart-sunrise#104).
+ */
+enum class LightPlayScale(val factor: Float) {
+    EIGHTH(0.125f),
+    QUARTER(0.25f),
+    HALF(0.5f),
+}
+
+/**
+ * The tuning of [SunriseEffect.LIGHT_PLAY] in one place: the defaults of a new alarm and the timing of the drawing.
+ * The measurements behind them are in smart-sunrise#104: the processor cost follows the frame rate only, the graphics
+ * cost the number of pixels only. Defaults that are database column defaults are constants of their name or text.
  */
 object ShaderTuning {
-    /**
-     * The computed picture in parts of the screen along each side. The display enlarges it at no cost, and the soft
-     * light of the effect loses little by it; 0.25 is a sixteenth of the pixels.
-     */
-    const val RENDER_SCALE = 0.25f
-
-    /** Pictures per second while the light moves. */
-    const val FRAMES_PER_SECOND = 24
-
-    /**
-     * The name of the style a new alarm starts with. A constant, as the database column takes it as its default; see
-     * [DEFAULT_STYLE].
-     */
+    /** The name of the style a new alarm starts with; see [DEFAULT_STYLE]. */
     const val DEFAULT_STYLE_NAME = "RAYS"
 
     /** The style a new alarm starts with. */
     val DEFAULT_STYLE: LightPlayStyle = LightPlayStyle.valueOf(DEFAULT_STYLE_NAME)
+
+    /** The name of the picture size of a new alarm; see [DEFAULT_SCALE]. */
+    const val DEFAULT_SCALE_NAME = "EIGHTH"
+
+    /** The picture size of a new alarm: no visible difference to 1/4 on the phone, at a quarter of the pixels. */
+    val DEFAULT_SCALE: LightPlayScale = LightPlayScale.valueOf(DEFAULT_SCALE_NAME)
+
+    /** The name of the pulse of a new alarm; see [DEFAULT_PULSE]. */
+    const val DEFAULT_PULSE_NAME = "OFF"
+
+    /** A new optional feature starts switched off. */
+    val DEFAULT_PULSE: LightPlayPulse = LightPlayPulse.valueOf(DEFAULT_PULSE_NAME)
+
+    /** The frame rates to choose from. */
+    val FRAME_RATES: List<Int> = listOf(20, 24, 30, 60)
+
+    /** Pictures per second of a new alarm: 30 looked a little smoother on the phone, 24 is fine at less power. */
+    const val DEFAULT_FRAMES_PER_SECOND = 24
+
+    /** [DEFAULT_FRAMES_PER_SECOND] as the text of the database column default. */
+    const val DEFAULT_FRAMES_PER_SECOND_TEXT = "24"
+
+    /** [framesPerSecond] if it is one of [FRAME_RATES], else the default, for values read from a file or the database. */
+    fun frameRateOrDefault(framesPerSecond: Int): Int =
+        if (framesPerSecond in FRAME_RATES) framesPerSecond else DEFAULT_FRAMES_PER_SECOND
 
     /** How often a still picture follows the sunrise while animations are switched off in the system. */
     const val STILL_FRAME_MILLIS = 2_000L
@@ -64,7 +112,7 @@ object ShaderTuning {
     const val MAX_STEPS_PER_FRAME = 3f
 
     /** The size of the computed picture for a view of [width] by [height] pixels, at least one pixel each way. */
-    fun pictureSize(width: Int, height: Int, scale: Float = RENDER_SCALE): Pair<Int, Int> =
+    fun pictureSize(width: Int, height: Int, scale: Float): Pair<Int, Int> =
         max(1, (width * scale).roundToInt()) to max(1, (height * scale).roundToInt())
 
     /**
@@ -80,7 +128,7 @@ object ShaderTuning {
      * The length of the step from the last frame to this one in units of 1/30 s, from the real time between them, so
      * that a frame the system drops does not slow the light down. The first frame takes the planned interval.
      */
-    fun stepLength(elapsedNanos: Long?, framesPerSecond: Int = FRAMES_PER_SECOND): Float =
+    fun stepLength(elapsedNanos: Long?, framesPerSecond: Int): Float =
         if (elapsedNanos == null || elapsedNanos <= 0) {
             STEP_RATE / framesPerSecond
         } else {
@@ -90,6 +138,26 @@ object ShaderTuning {
     private const val DEFAULT_REFRESH_RATE = 60f
     private const val NANOS_PER_SECOND = 1e9
 }
+
+/**
+ * The shares of rays, aurora and clouds in [LightPlayStyle.JOURNEY] at a [progress] of the sunrise: the aurora at
+ * night, the clouds at dawn and the rays once the sun is up, with soft blends that add up to 1. The shader uses the
+ * same edges (`journeyWeights` in `LightPlayShaders`).
+ */
+fun journeyWeights(progress: Float): FloatArray {
+    fun smooth(edge0: Float, edge1: Float, x: Float): Float {
+        val t = ((x - edge0) / (edge1 - edge0)).coerceIn(0f, 1f)
+        return t * t * (3f - 2f * t)
+    }
+    val aurora = 1f - smooth(JOURNEY_AURORA_END, JOURNEY_CLOUDS_FULL, progress)
+    val rays = smooth(JOURNEY_RAYS_START, JOURNEY_RAYS_FULL, progress)
+    return floatArrayOf(rays, aurora, (1f - aurora - rays).coerceAtLeast(0f))
+}
+
+private const val JOURNEY_AURORA_END = 0.15f
+private const val JOURNEY_CLOUDS_FULL = 0.35f
+private const val JOURNEY_RAYS_START = 0.5f
+private const val JOURNEY_RAYS_FULL = 0.7f
 
 /**
  * The picture of [SunriseEffect.LIGHT_PLAY] without its motion, as the shader draws a single frame without feedback:
@@ -111,12 +179,19 @@ class LightPlayScene(private val light: ScreenLight) {
         val sunY = y - sunHeight(p)
         val distance = sqrt(sunX * sunX + sunY * sunY)
         val sun = sunColor(p)
-        var added = when (light.lightPlayStyle) {
-            LightPlayStyle.RAYS -> rays(sunX, sunY, distance, sun)
+        fun raysWithHalo() = rays(sunX, sunY, distance, sun) + sun * (smoothstep(HALO_OUTER, HALO_INNER, distance) * HALO)
+        val added = when (light.lightPlayStyle) {
+            LightPlayStyle.RAYS -> raysWithHalo()
             LightPlayStyle.AURORA -> aurora(x, y, p, aspect, sun)
             LightPlayStyle.CLOUDS -> clouds(x, y, p, aspect, distance, sun)
+            LightPlayStyle.JOURNEY -> {
+                val weights = journeyWeights(p)
+                raysWithHalo() * weights[0] + aurora(x, y, p, aspect, sun) * weights[1] +
+                    clouds(x, y, p, aspect, distance, sun) * weights[2]
+            }
+            LightPlayStyle.LAYERED ->
+                (raysWithHalo() + aurora(x, y, p, aspect, sun) + clouds(x, y, p, aspect, distance, sun)) * LAYER_SHARE
         }
-        if (light.lightPlayStyle == LightPlayStyle.RAYS) added += sun * (smoothstep(HALO_OUTER, HALO_INNER, distance) * HALO)
         val disc = smoothstep(DISC_OUTER, DISC_INNER, distance)
         return finish(sky(y, p) + added * STILL_LIGHT + sun * (DISC_LIGHT * disc)).toArgb()
     }
@@ -173,12 +248,27 @@ class LightPlayScene(private val light: ScreenLight) {
     }
 
     private fun clouds(x: Float, y: Float, progress: Float, aspect: Float, distance: Float, sun: Rgb): Rgb {
-        val cloudX = x * aspect * 3.5f
-        val cloudY = y * 3.5f
-        val n = 0.65f * noise(cloudX, cloudY) + 0.35f * noise(cloudX * 2.3f + 7f, cloudY * 2.3f + 7f)
-        val cloud = smoothstep(0.42f, 0.72f, n)
+        // Wider than high, with a swirl of the shape itself (domain warp), as in the shader at time 0.
+        var qx = x * aspect * 2.2f
+        var qy = y * 4f
+        val warpX = noise(qx * 0.7f, qy * 0.7f)
+        val warpY = noise(qx * 0.7f + 4f, qy * 0.7f + 4f)
+        qx += 0.2f * warpX
+        qy += 0.2f * warpY
+        // Four turned octaves.
+        var n = 0f
+        var amplitude = 0.5f
+        repeat(CLOUD_OCTAVES) {
+            n += amplitude * noise(qx, qy)
+            val turnedX = 0.8f * qx - 0.6f * qy
+            val turnedY = 0.6f * qx + 0.8f * qy
+            qx = turnedX * 2.1f + 3.7f
+            qy = turnedY * 2.1f + 3.7f
+            amplitude *= 0.45f
+        }
+        val cloud = smoothstep(0.42f, 0.74f, n / CLOUD_AMPLITUDE_SUM)
         val lit = (0.25f + 0.75f / (1f + 6f * distance)) * (0.3f + 0.7f * progress)
-        return sun * (cloud * lit * 0.03f)
+        return sun * (cloud * lit * 0.075f)
     }
 
     /** Soft tone mapping, which keeps added light from clipping. */
@@ -231,6 +321,14 @@ class LightPlayScene(private val light: ScreenLight) {
         /** A single frame has no feedback to pile its light up, so it is raised to look about the same. */
         const val STILL_LIGHT = 12f
 
+        const val CLOUD_OCTAVES = 4
+
+        /** 0.5 + 0.225 + 0.10125 + 0.0455625: the sum of the octave amplitudes, so the clouds run from 0 to 1. */
+        const val CLOUD_AMPLITUDE_SUM = 0.8718125f
+
+        /** Each layer of [LightPlayStyle.LAYERED] adds this share of its light, so that three are not three times as bright. */
+        const val LAYER_SHARE = 0.7f
+
         val NIGHT = Rgb(0.015f, 0.015f, 0.05f)
         val DAY_TOP = Rgb(0.10f, 0.13f, 0.36f)
         val AURORA_GREEN = Rgb(0.10f, 0.85f, 0.45f)
@@ -243,10 +341,16 @@ class LightPlayScene(private val light: ScreenLight) {
             return t * t * (3f - 2f * t)
         }
 
-        fun hash(x: Float, y: Float): Float {
-            val value = sin(x * 127.1 + y * 311.7) * 43758.5453
-            return (value - floor(value)).toFloat()
-        }
+        /** GLSL's mod, which stays positive for a negative [x]. */
+        private fun mod(x: Float, y: Float) = x - y * floor(x / y)
+
+        /**
+         * The permutation polynomial of Stefan Gustavson's webgl-noise (MIT licence): every value is a whole number
+         * below 2^24, exact in any float, so the shader shows no seams along the lattice lines.
+         */
+        private fun permute(x: Float) = mod((x * 34f + 1f) * x, 289f)
+
+        fun hash(x: Float, y: Float): Float = permute(permute(mod(x, 289f)) + mod(y, 289f)) / 289f
 
         /** Smooth value noise from 0 to 1, as in the shader. */
         fun noise(x: Float, y: Float): Float {

@@ -48,8 +48,20 @@ class AudioEnvelope(
         /** Steps over which the recent average is taken to find onsets (0.2 s). */
         private const val ONSET_WINDOW = 10
 
-        /** How much of the pulse is kept from one step to the next (half-life of about 0.08 s). */
-        private const val BEAT_FALLOFF = 0.85f
+        /**
+         * How much of the pulse is kept from one step to the next: a half-life of about 0.35 s, calm instead of a strobe.
+         * The values of the calm pulse were chosen on the phone (smart-sunrise#104); 0.85 was too hectic.
+         */
+        private const val BEAT_FALLOFF = 0.96f
+
+        /** Share of the way to a new, higher pulse taken per step: a soft rise over about 60 ms instead of a jump. */
+        private const val BEAT_ATTACK = 0.35f
+
+        /** Share of the way to a louder level taken per step (about 0.1 s). */
+        private const val LEVEL_ATTACK = 0.2f
+
+        /** Share of the way to a quieter level taken per step (about 0.5 s), so that the light does not flicker. */
+        private const val LEVEL_RELEASE = 0.04f
 
         /** The share of steps that count as the loud parts, which reach a level of 1. */
         private const val LOUD_PERCENTILE = 0.95f
@@ -75,12 +87,21 @@ class AudioEnvelope(
             val strong = percentile(rise, STRONG_PERCENTILE)
             val beat = FloatArray(rise.size)
             var held = 0f
+            var shown = 0f
             for (i in rise.indices) {
                 val pulse = if (strong > 0f) (rise[i] / strong).coerceIn(0f, 1f) else 0f
                 held = max(pulse, held * BEAT_FALLOFF)
-                beat[i] = held
+                shown += (held - shown) * (if (held > shown) BEAT_ATTACK else 1f)
+                beat[i] = shown
             }
-            return AudioEnvelope(level, beat, rate, isComplete)
+            // The onsets above are found in the raw level; what is shown is a smoothed one.
+            val calm = FloatArray(level.size)
+            var current = level.firstOrNull() ?: 0f
+            for (i in level.indices) {
+                current += (level[i] - current) * (if (level[i] > current) LEVEL_ATTACK else LEVEL_RELEASE)
+                calm[i] = current
+            }
+            return AudioEnvelope(calm, beat, rate, isComplete)
         }
 
         /** The value below which [fraction] of [values] lie; 0 for an empty array. */

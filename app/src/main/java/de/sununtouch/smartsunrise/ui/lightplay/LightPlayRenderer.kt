@@ -2,6 +2,7 @@ package de.sununtouch.smartsunrise.ui.lightplay
 
 import android.opengl.GLES30
 import android.opengl.GLSurfaceView
+import de.sununtouch.smartsunrise.domain.LightPlayStyle
 import de.sununtouch.smartsunrise.domain.ShaderTuning
 import de.sununtouch.smartsunrise.domain.SoundPulse
 import javax.microedition.khronos.egl.EGLConfig
@@ -10,22 +11,30 @@ import javax.microedition.khronos.opengles.GL10
 /**
  * What the renderer draws, set from the main thread.
  *
- * @property styleIndex The index of the [de.sununtouch.smartsunrise.domain.LightPlayStyle] for the shader.
+ * @property style The style; [LightPlayStyle.LAYERED] keeps three feedback pictures.
  * @property startColor The first color of the alarm as red, green and blue from 0 to 1.
  * @property endColor The second color, the first one again if the alarm does not fade between them.
  * @property moves False for a still picture, while animations are switched off in the system.
+ * @property pulseAmplitude The factor on the pulse of the sound, 0 for none.
+ * @property framesPerSecond The planned frame rate, for the length of the first step.
  */
 internal class LightPlayLook(
-    val styleIndex: Int,
+    val style: LightPlayStyle,
     val startColor: FloatArray,
     val endColor: FloatArray,
     val moves: Boolean,
+    val pulseAmplitude: Float,
+    val framesPerSecond: Int,
 )
 
 /**
- * Draws the light play (smart-sunrise#104). Two textures take turns: one holds the newest step of the light, the other
- * the one before; a step reads the newest and overwrites the older one, then the newest goes to the screen with the
- * sky and the sun. A still picture draws one frame straight to the screen instead.
+ * Draws the light play (smart-sunrise#104). Each style keeps a feedback pair of textures that take turns: one holds the
+ * newest step of the light, the other the one before; a step reads the newest and overwrites the older one. The
+ * layered style keeps three pairs, one per single style, each drawn by the program of that style. Then the newest
+ * pictures go to the screen with the sky and the sun. A still picture draws one frame straight to the screen instead.
+ *
+ * Every style has a scene program of its own (see [LightPlaySnippet]), built when it is first needed; a style that
+ * fails to compile ends in [onFailure] like any other driver failure, so the screen falls back to the plasma.
  *
  * All callbacks run on the GL thread of the [GLSurfaceView]. Every resource belongs to the EGL context: the view
  * destroys it on pause and when it leaves the window, which frees the textures with it, and [onSurfaceCreated] builds
@@ -51,27 +60,28 @@ internal class LightPlayRenderer(private val onFailure: (Throwable) -> Unit) : G
     private var lastStepNanos: Long? = null
     private var failed = false
 
-    private var sceneProgram = 0
+    /** The scene programs built so far in this context, with their uniforms. */
+    private val scenes = HashMap<LightPlayStyle, Pair<Int, Uniforms>>()
     private var presentProgram = 0
-    private var scene = Uniforms()
     private var present = Uniforms()
-    private val textures = IntArray(2)
-    private val framebuffers = IntArray(2)
-    private var hasTargets = false
+
+    /** Two textures and framebuffers per layer, as many layers as [allocatedLayers]. */
+    private val textures = IntArray(2 * MAX_LAYERS)
+    private val framebuffers = IntArray(2 * MAX_LAYERS)
+    private var allocatedLayers = 0
     private var needsClear = false
 
-    /** Index of the texture that holds the newest step. */
-    private var newest = 0
+    /** Per layer, which of its two textures holds the newest step. */
+    private val newest = IntArray(MAX_LAYERS)
     private var width = 0
     private var height = 0
 
     override fun onSurfaceCreated(unused: GL10?, config: EGLConfig?) = guarded {
         // A new context: everything of the old one is gone with it.
-        hasTargets = false
+        allocatedLayers = 0
         lastStepNanos = null
-        sceneProgram = GlPrograms.build(LightPlayShaders.VERTEX, LightPlayShaders.SCENE)
+        scenes.clear()
         presentProgram = GlPrograms.build(LightPlayShaders.VERTEX, LightPlayShaders.PRESENT)
-        scene = Uniforms.of(sceneProgram)
         present = Uniforms.of(presentProgram)
         GLES30.glDisable(GLES30.GL_DEPTH_TEST)
         GLES30.glDisable(GLES30.GL_BLEND)
@@ -81,7 +91,8 @@ internal class LightPlayRenderer(private val onFailure: (Throwable) -> Unit) : G
     override fun onSurfaceChanged(unused: GL10?, width: Int, height: Int) = guarded {
         this.width = width
         this.height = height
-        allocateTargets()
+        // The size changed: the pictures are made anew at the next moving frame.
+        releaseTargets()
     }
 
     override fun onDrawFrame(unused: GL10?) {
@@ -97,35 +108,55 @@ internal class LightPlayRenderer(private val onFailure: (Throwable) -> Unit) : G
         }
     }
 
+    /** The scene program of [style] and its uniforms, built on first use. */
+    private fun scene(style: LightPlayStyle): Pair<Int, Uniforms> = scenes.getOrPut(style) {
+        val program = GlPrograms.build(LightPlayShaders.VERTEX, LightPlayShaders.scene(style))
+        program to Uniforms.of(program)
+    }
+
     private fun drawMoving(current: LightPlayLook, now: Long) {
+        val styles = LightPlayShaders.layers(current.style)
+        val layers = styles.size
+        if (allocatedLayers != layers) allocateTargets(layers)
         // After a still, the trails start from black instead of from the light of long ago.
         if (needsClear) clearTargets()
-        val step = ShaderTuning.stepLength(lastStepNanos?.let { now - it })
+        val step = ShaderTuning.stepLength(lastStepNanos?.let { now - it }, current.framesPerSecond)
         lastStepNanos = now
         val seconds = time(now)
 
-        // The step: the warped newest picture plus new light, into the older texture.
-        val target = 1 - newest
-        GLES30.glBindFramebuffer(GLES30.GL_FRAMEBUFFER, framebuffers[target])
+        // One step per layer: the warped newest picture plus new light, into the older texture of its pair.
         GLES30.glViewport(0, 0, width, height)
         GLES30.glActiveTexture(GLES30.GL_TEXTURE0)
-        GLES30.glBindTexture(GLES30.GL_TEXTURE_2D, textures[newest])
-        GLES30.glUseProgram(sceneProgram)
-        setShared(scene, current, seconds, step, now)
-        GLES30.glUniform1i(scene.previous, 0)
-        GLES30.glUniform1f(scene.feedback, 1f)
-        GLES30.glUniform1f(scene.final, 0f)
-        GLES30.glDrawArrays(GLES30.GL_TRIANGLES, 0, 3)
-        newest = target
+        for ((layer, style) in styles.withIndex()) {
+            val (program, scene) = scene(style)
+            GLES30.glUseProgram(program)
+            val target = 1 - newest[layer]
+            GLES30.glBindFramebuffer(GLES30.GL_FRAMEBUFFER, framebuffers[2 * layer + target])
+            GLES30.glBindTexture(GLES30.GL_TEXTURE_2D, textures[2 * layer + newest[layer]])
+            setShared(scene, current, seconds, step, now)
+            GLES30.glUniform1i(scene.previous, 0)
+            GLES30.glUniform1f(scene.feedback, 1f)
+            GLES30.glUniform1f(scene.final, 0f)
+            GLES30.glDrawArrays(GLES30.GL_TRIANGLES, 0, 3)
+            newest[layer] = target
+        }
 
         // To the screen, with the sky and the sun disc.
         GLES30.glBindFramebuffer(GLES30.GL_FRAMEBUFFER, 0)
-        GLES30.glViewport(0, 0, width, height)
         GLES30.glUseProgram(presentProgram)
         setShared(present, current, seconds, step, now)
-        GLES30.glBindTexture(GLES30.GL_TEXTURE_2D, textures[newest])
-        GLES30.glUniform1i(present.texture, 0)
+        for (layer in 0 until MAX_LAYERS) {
+            GLES30.glActiveTexture(GLES30.GL_TEXTURE0 + layer)
+            // Unused samplers get the first layer, so every sampler has a valid texture.
+            val shown = if (layer < layers) layer else 0
+            GLES30.glBindTexture(GLES30.GL_TEXTURE_2D, textures[2 * shown + newest[shown]])
+        }
+        GLES30.glUniform1i(present.texture0, 0)
+        GLES30.glUniform1i(present.texture1, 1)
+        GLES30.glUniform1i(present.texture2, 2)
+        GLES30.glUniform1i(present.layers, layers)
         GLES30.glDrawArrays(GLES30.GL_TRIANGLES, 0, 3)
+        GLES30.glActiveTexture(GLES30.GL_TEXTURE0)
     }
 
     /** One frame without feedback and without time, so that only the sunrise changes it. */
@@ -134,7 +165,8 @@ internal class LightPlayRenderer(private val onFailure: (Throwable) -> Unit) : G
         needsClear = true
         GLES30.glBindFramebuffer(GLES30.GL_FRAMEBUFFER, 0)
         GLES30.glViewport(0, 0, width, height)
-        GLES30.glUseProgram(sceneProgram)
+        val (program, scene) = scene(current.style)
+        GLES30.glUseProgram(program)
         setShared(scene, current, seconds = 0f, step = 1f, now = null)
         GLES30.glUniform1f(scene.feedback, 0f)
         GLES30.glUniform1f(scene.final, 1f)
@@ -146,29 +178,26 @@ internal class LightPlayRenderer(private val onFailure: (Throwable) -> Unit) : G
 
     /** The uniforms both programs share. [now] null means no pulse. */
     private fun setShared(uniforms: Uniforms, current: LightPlayLook, seconds: Float, step: Float, now: Long?) {
-        val sound = if (now != null) pulse else null
+        val sound = if (now != null && current.pulseAmplitude > 0f) pulse else null
+        val beat = if (sound != null && now != null) sound.beatAt(now) * current.pulseAmplitude else 0f
+        val level = if (sound != null && now != null) sound.levelAt(now) * current.pulseAmplitude else 0f
         GLES30.glUniform1f(uniforms.time, seconds)
         GLES30.glUniform1f(uniforms.progress, progress.coerceIn(0f, 1f))
         GLES30.glUniform1f(uniforms.aspect, width.toFloat() / height)
-        GLES30.glUniform1f(uniforms.beat, if (sound != null && now != null) sound.beatAt(now) else 0f)
-        GLES30.glUniform1f(uniforms.level, if (sound != null && now != null) sound.levelAt(now) else 0f)
-        GLES30.glUniform1i(uniforms.preset, current.styleIndex)
+        GLES30.glUniform1f(uniforms.beat, beat)
+        GLES30.glUniform1f(uniforms.level, level)
         GLES30.glUniform3fv(uniforms.startColor, 1, current.startColor, 0)
         GLES30.glUniform3fv(uniforms.endColor, 1, current.endColor, 0)
         GLES30.glUniform1f(uniforms.step, step)
     }
 
-    /** (Re)creates both textures at the size of the surface and clears them to black. */
-    private fun allocateTargets() {
-        if (width == 0 || height == 0) return
-        if (hasTargets) {
-            GLES30.glDeleteFramebuffers(2, framebuffers, 0)
-            GLES30.glDeleteTextures(2, textures, 0)
-            hasTargets = false
-        }
-        GLES30.glGenTextures(2, textures, 0)
-        GLES30.glGenFramebuffers(2, framebuffers, 0)
-        for (index in 0..1) {
+    /** Creates the textures of [layers] feedback pairs at the size of the surface, cleared to black. */
+    private fun allocateTargets(layers: Int) {
+        releaseTargets()
+        val count = 2 * layers
+        GLES30.glGenTextures(count, textures, 0)
+        GLES30.glGenFramebuffers(count, framebuffers, 0)
+        for (index in 0 until count) {
             GLES30.glBindTexture(GLES30.GL_TEXTURE_2D, textures[index])
             GLES30.glTexImage2D(
                 GLES30.GL_TEXTURE_2D, 0, GLES30.GL_RGBA8, width, height, 0,
@@ -186,21 +215,28 @@ internal class LightPlayRenderer(private val onFailure: (Throwable) -> Unit) : G
             val status = GLES30.glCheckFramebufferStatus(GLES30.GL_FRAMEBUFFER)
             check(status == GLES30.GL_FRAMEBUFFER_COMPLETE) { "framebuffer $index incomplete: 0x${status.toString(16)}" }
         }
-        hasTargets = true
+        allocatedLayers = layers
         clearTargets()
     }
 
-    /** Clears both textures to black. */
+    /** Gives the textures back, for a new size or a style with another number of layers. */
+    private fun releaseTargets() {
+        if (allocatedLayers == 0) return
+        GLES30.glDeleteFramebuffers(2 * allocatedLayers, framebuffers, 0)
+        GLES30.glDeleteTextures(2 * allocatedLayers, textures, 0)
+        allocatedLayers = 0
+    }
+
+    /** Clears all textures to black. */
     private fun clearTargets() {
         needsClear = false
-        if (!hasTargets) return
-        for (index in 0..1) {
+        GLES30.glClearColor(0f, 0f, 0f, 1f)
+        for (index in 0 until 2 * allocatedLayers) {
             GLES30.glBindFramebuffer(GLES30.GL_FRAMEBUFFER, framebuffers[index])
-            GLES30.glClearColor(0f, 0f, 0f, 1f)
             GLES30.glClear(GLES30.GL_COLOR_BUFFER_BIT)
         }
         GLES30.glBindFramebuffer(GLES30.GL_FRAMEBUFFER, 0)
-        newest = 0
+        newest.fill(0)
     }
 
     /** Runs [block]; a failure stops the drawing for good and is handed on once. */
@@ -217,6 +253,9 @@ internal class LightPlayRenderer(private val onFailure: (Throwable) -> Unit) : G
     private companion object {
         const val NANOS_PER_SECOND = 1e9
         const val TIME_WRAP_SECONDS = 3600.0
+
+        /** The layered style keeps one feedback pair per single style. */
+        const val MAX_LAYERS = 3
     }
 }
 
@@ -227,23 +266,25 @@ private data class Uniforms(
     val aspect: Int = -1,
     val beat: Int = -1,
     val level: Int = -1,
-    val preset: Int = -1,
     val startColor: Int = -1,
     val endColor: Int = -1,
     val step: Int = -1,
     val previous: Int = -1,
     val feedback: Int = -1,
     val final: Int = -1,
-    val texture: Int = -1,
+    val texture0: Int = -1,
+    val texture1: Int = -1,
+    val texture2: Int = -1,
+    val layers: Int = -1,
 ) {
     companion object {
         fun of(program: Int): Uniforms {
             fun at(name: String) = GLES30.glGetUniformLocation(program, name)
             return Uniforms(
                 time = at("uTime"), progress = at("uProgress"), aspect = at("uAspect"), beat = at("uBeat"),
-                level = at("uLevel"), preset = at("uPreset"), startColor = at("uStartColor"), endColor = at("uEndColor"),
+                level = at("uLevel"), startColor = at("uStartColor"), endColor = at("uEndColor"),
                 step = at("uStep"), previous = at("uPrev"), feedback = at("uFeedback"), final = at("uFinal"),
-                texture = at("uTex"),
+                texture0 = at("uTex0"), texture1 = at("uTex1"), texture2 = at("uTex2"), layers = at("uLayers"),
             )
         }
     }

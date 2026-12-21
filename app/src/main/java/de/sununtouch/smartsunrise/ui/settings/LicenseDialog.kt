@@ -31,7 +31,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
 /**
- * A license whose full text comes with the app. All three ask for that, and a link would need a browser and the
+ * A license whose full text comes with the app. All of them ask for that, and a link would need a browser and the
  * internet.
  *
  * @property title The name of the license, which is the same in every language.
@@ -45,6 +45,9 @@ internal enum class BundledLicense(val title: String, @param:RawRes val text: In
 
     /** Protocol Buffers, which DataStore contains. */
     PROTOBUF("BSD 3-Clause License (Protocol Buffers)", R.raw.license_protobuf),
+
+    /** The noise hash of the light play, taken from webgl-noise by Stefan Gustavson and Ashima Arts. */
+    WEBGL_NOISE("MIT License (webgl-noise)", R.raw.license_mit_webgl_noise),
 }
 
 /**

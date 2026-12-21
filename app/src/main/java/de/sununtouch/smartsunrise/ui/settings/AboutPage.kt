@@ -48,6 +48,7 @@ import de.sununtouch.smartsunrise.ui.theme.AppTheme
 private const val GITHUB_URL = "https://github.com/SunUntouch"
 private const val RELEASES_URL = "https://github.com/SunUntouch/smart-sunrise/releases/latest"
 private const val LIBERAPAY_URL = "https://liberapay.com/SunUntouch"
+private const val WEBGL_NOISE_URL = "https://github.com/stegu/webgl-noise"
 private const val GEONAMES_URL = "https://www.geonames.org"
 private const val CC_BY_URL = "https://creativecommons.org/licenses/by/4.0/"
 private const val NATURAL_EARTH_URL = "https://www.naturalearthdata.com"
@@ -138,6 +139,11 @@ internal fun AboutPage(onOpenGames: () -> Unit, modifier: Modifier = Modifier) {
             LinkLine("Material Icons") { open(MATERIAL_ICONS_URL) }
             LinkLine(BundledLicense.APACHE.title) { shownLicense = BundledLicense.APACHE }
             LinkLine(BundledLicense.PROTOBUF.title) { shownLicense = BundledLicense.PROTOBUF }
+        }
+        AboutLine(stringResource(R.string.about_noise))
+        Column {
+            LinkLine("webgl-noise") { open(WEBGL_NOISE_URL) }
+            LinkLine(BundledLicense.WEBGL_NOISE.title) { shownLicense = BundledLicense.WEBGL_NOISE }
         }
 
         SettingsSection(stringResource(R.string.about_recordings))

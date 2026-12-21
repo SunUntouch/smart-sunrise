@@ -14,6 +14,8 @@ import de.sununtouch.smartsunrise.domain.DismissTaskLevel
 import de.sununtouch.smartsunrise.domain.AlarmSound
 import de.sununtouch.smartsunrise.domain.AlarmVibration
 import de.sununtouch.smartsunrise.domain.LeadSound
+import de.sununtouch.smartsunrise.domain.LightPlayPulse
+import de.sununtouch.smartsunrise.domain.LightPlayScale
 import de.sununtouch.smartsunrise.domain.LightPlayStyle
 import de.sununtouch.smartsunrise.domain.LedLight
 import de.sununtouch.smartsunrise.domain.RingBehavior
@@ -113,7 +115,9 @@ data class AlarmEntity(
     @ColumnInfo(defaultValue = "1") val leadSoundBlendRepeats: Boolean,
     @ColumnInfo(defaultValue = "1") val soundBlendRepeats: Boolean,
     @ColumnInfo(defaultValue = ShaderTuning.DEFAULT_STYLE_NAME) val screenLightPlayStyle: String,
-    @ColumnInfo(defaultValue = "0") val screenLightPlayPulse: Boolean,
+    @ColumnInfo(defaultValue = ShaderTuning.DEFAULT_PULSE_NAME) val screenLightPlayPulse: String,
+    @ColumnInfo(defaultValue = ShaderTuning.DEFAULT_SCALE_NAME) val screenLightPlayScale: String,
+    @ColumnInfo(defaultValue = ShaderTuning.DEFAULT_FRAMES_PER_SECOND_TEXT) val screenLightPlayFramesPerSecond: Int,
 )
 
 private const val MINUTES_PER_HOUR = 60
@@ -179,7 +183,9 @@ internal fun Alarm.toEntity() = AlarmEntity(
     screenDayLooks = DayLooksJson.encode(screenLight.dayLooks),
     screenRandomSeed = screenLight.randomSeed,
     screenLightPlayStyle = screenLight.lightPlayStyle.name,
-    screenLightPlayPulse = screenLight.lightPlayPulse,
+    screenLightPlayPulse = screenLight.lightPlayPulse.name,
+    screenLightPlayScale = screenLight.lightPlayScale.name,
+    screenLightPlayFramesPerSecond = screenLight.lightPlayFramesPerSecond,
     lastRotationEffect = lastRotationEffect?.name,
     lastRotationEpochDay = lastRotationDay?.toEpochDay(),
     skippedEpochDay = skippedDate?.toEpochDay(),
@@ -256,7 +262,9 @@ internal fun AlarmEntity.toDomain() = Alarm(
         dayLooks = DayLooksJson.decode(screenDayLooks),
         randomSeed = screenRandomSeed,
         lightPlayStyle = LightPlayStyle.entries.firstOrNull { it.name == screenLightPlayStyle } ?: ShaderTuning.DEFAULT_STYLE,
-        lightPlayPulse = screenLightPlayPulse,
+        lightPlayPulse = LightPlayPulse.entries.firstOrNull { it.name == screenLightPlayPulse } ?: ShaderTuning.DEFAULT_PULSE,
+        lightPlayScale = LightPlayScale.entries.firstOrNull { it.name == screenLightPlayScale } ?: ShaderTuning.DEFAULT_SCALE,
+        lightPlayFramesPerSecond = ShaderTuning.frameRateOrDefault(screenLightPlayFramesPerSecond),
     ),
     ledLight = LedLight(
         enabled = ledEnabled,

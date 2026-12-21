@@ -104,11 +104,14 @@ import de.sununtouch.smartsunrise.domain.DismissTaskKind
 import de.sununtouch.smartsunrise.domain.FractalQuality
 import de.sununtouch.smartsunrise.domain.LeadSound
 import de.sununtouch.smartsunrise.domain.LedLight
+import de.sununtouch.smartsunrise.domain.LightPlayPulse
+import de.sununtouch.smartsunrise.domain.LightPlayScale
 import de.sununtouch.smartsunrise.domain.LightPlayStyle
 import de.sununtouch.smartsunrise.domain.MandelbrotZoom
 import de.sununtouch.smartsunrise.domain.RepeatPattern
 import de.sununtouch.smartsunrise.domain.RingBehavior
 import de.sununtouch.smartsunrise.domain.ScreenLight
+import de.sununtouch.smartsunrise.domain.ShaderTuning
 import de.sununtouch.smartsunrise.domain.SliderMarks
 import de.sununtouch.smartsunrise.domain.Steps
 import de.sununtouch.smartsunrise.domain.SunDirection
@@ -1251,19 +1254,39 @@ private fun PlasmaControls(light: ScreenLight, onChange: (ScreenLight) -> Unit) 
     )
 }
 
-/** The style of the light play and its pulse with the sound, which starts switched off. */
+/**
+ * The style of the light play, its pulse with the sound (off by default), and the size and rate of its pictures. The
+ * style is a dropdown, as five names do not fit side by side.
+ */
 @Composable
 private fun LightPlayControls(light: ScreenLight, onChange: (ScreenLight) -> Unit) {
-    ChoiceRow(
+    ChoiceDropdown(
+        label = stringResource(R.string.sunrise_light_play_style),
         options = LightPlayStyle.entries,
         selected = light.lightPlayStyle,
-        label = { stringResource(it.labelRes) },
+        optionLabel = { stringResource(it.labelRes) },
         onSelect = { onChange(light.copy(lightPlayStyle = it)) },
     )
-    LabeledSwitch(
-        label = stringResource(R.string.sunrise_light_play_pulse),
-        checked = light.lightPlayPulse,
-        onCheckedChange = { onChange(light.copy(lightPlayPulse = it)) },
+    Text(stringResource(R.string.sunrise_light_play_pulse), style = MaterialTheme.typography.bodyLarge)
+    ChoiceRow(
+        options = LightPlayPulse.entries,
+        selected = light.lightPlayPulse,
+        label = { stringResource(it.labelRes) },
+        onSelect = { onChange(light.copy(lightPlayPulse = it)) },
+    )
+    Text(stringResource(R.string.sunrise_light_play_scale), style = MaterialTheme.typography.bodyLarge)
+    ChoiceRow(
+        options = LightPlayScale.entries,
+        selected = light.lightPlayScale,
+        label = { stringResource(it.labelRes) },
+        onSelect = { onChange(light.copy(lightPlayScale = it)) },
+    )
+    Text(stringResource(R.string.sunrise_light_play_frame_rate), style = MaterialTheme.typography.bodyLarge)
+    ChoiceRow(
+        options = ShaderTuning.FRAME_RATES,
+        selected = light.lightPlayFramesPerSecond,
+        label = { stringResource(R.string.value_frames_per_second, it) },
+        onSelect = { onChange(light.copy(lightPlayFramesPerSecond = it)) },
     )
     if (!LightPlaySupport.isAvailable(LocalContext.current)) {
         Text(stringResource(R.string.sunrise_light_play_unavailable), style = MaterialTheme.typography.bodyMedium)
@@ -1447,6 +1470,23 @@ internal val LightPlayStyle.labelRes: Int
         LightPlayStyle.RAYS -> R.string.sunrise_light_play_rays
         LightPlayStyle.AURORA -> R.string.sunrise_light_play_aurora
         LightPlayStyle.CLOUDS -> R.string.sunrise_light_play_clouds
+        LightPlayStyle.JOURNEY -> R.string.sunrise_light_play_journey
+        LightPlayStyle.LAYERED -> R.string.sunrise_light_play_layered
+    }
+
+internal val LightPlayPulse.labelRes: Int
+    get() = when (this) {
+        LightPlayPulse.OFF -> R.string.sunrise_light_play_pulse_off
+        LightPlayPulse.GENTLE -> R.string.sunrise_light_play_pulse_gentle
+        LightPlayPulse.MEDIUM -> R.string.sunrise_light_play_pulse_medium
+        LightPlayPulse.STRONG -> R.string.sunrise_light_play_pulse_strong
+    }
+
+internal val LightPlayScale.labelRes: Int
+    get() = when (this) {
+        LightPlayScale.EIGHTH -> R.string.sunrise_light_play_scale_eighth
+        LightPlayScale.QUARTER -> R.string.sunrise_light_play_scale_quarter
+        LightPlayScale.HALF -> R.string.sunrise_light_play_scale_half
     }
 
 internal val SunriseVariation.labelRes: Int

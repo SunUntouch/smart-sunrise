@@ -29,6 +29,7 @@ class LicenseTextTest {
     fun `every third-party license text is complete`() {
         assertTrue(raw("license_apache_2").contains("END OF TERMS AND CONDITIONS"))
         assertTrue(raw("license_protobuf").startsWith("Copyright 2008 Google Inc."))
+        assertTrue(raw("license_mit_webgl_noise").contains("Stefan Gustavson"))
     }
 
     private fun raw(name: String) = File("src/main/res/raw/$name.txt").readText()

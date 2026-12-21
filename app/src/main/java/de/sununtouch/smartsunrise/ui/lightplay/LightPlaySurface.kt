@@ -48,9 +48,9 @@ internal object LightPlaySupport {
 }
 
 /**
- * The view that draws the light play. It asks for a frame [ShaderTuning.FRAMES_PER_SECOND] times a second instead of
- * once per display refresh, as the renderer only draws when asked, and lets the display enlarge a small surface
- * ([ShaderTuning.RENDER_SCALE]), which costs nothing. Both halve the power against a full-size picture at the display
+ * The view that draws the light play. It asks for a frame at the frame rate of the alarm instead of once per display
+ * refresh, as the renderer only draws when asked, and lets the display enlarge a small surface (the scale of the
+ * alarm), which costs nothing. Both halve the power against a full-size picture at the display
  * rate many times over (measured in smart-sunrise#104).
  *
  * The owner calls [resume] and [pause] with the lifecycle; while paused, or once off the window, nothing is drawn and
@@ -70,6 +70,8 @@ internal class LightPlaySurface(context: Context) : GLSurfaceView(context) {
     var pulses = false
 
     private var moves = true
+    private var framesPerSecond = ShaderTuning.DEFAULT_FRAMES_PER_SECOND
+    private var scale = ShaderTuning.DEFAULT_SCALE.factor
     private var isResumed = false
     private var isPacing = false
     private var syncedSound: PlayingSounds.Playing? = null
@@ -82,7 +84,7 @@ internal class LightPlaySurface(context: Context) : GLSurfaceView(context) {
             renderer.pulse = if (pulses && moves) currentPulse(System.nanoTime()) else null
             requestRender()
             val delay = if (moves) {
-                ShaderTuning.frameDelayMillis(ShaderTuning.FRAMES_PER_SECOND, refreshRate())
+                ShaderTuning.frameDelayMillis(framesPerSecond, refreshRate())
             } else {
                 ShaderTuning.STILL_FRAME_MILLIS
             }
@@ -98,16 +100,29 @@ internal class LightPlaySurface(context: Context) : GLSurfaceView(context) {
         renderMode = RENDERMODE_WHEN_DIRTY
         holder.addCallback(RateHint())
         addOnLayoutChangeListener { _, left, top, right, bottom, oldLeft, oldTop, oldRight, oldBottom ->
-            if (right - left != oldRight - oldLeft || bottom - top != oldBottom - oldTop) applyFixedSize(right - left, bottom - top)
+            if (right - left != oldRight - oldLeft || bottom - top != oldBottom - oldTop) applyFixedSize()
         }
     }
 
-    /** Sets what to draw: the style and colors of [light], moving or as a still. */
+    /** Sets what to draw: the style, colors, pulse, size and frame rate of [light], moving or as a still. */
     fun setLook(light: ScreenLight, moves: Boolean) {
         val end = if (light.fadeBetweenColors) light.endColor else light.startColor
-        renderer.look = LightPlayLook(light.lightPlayStyle.ordinal, rgb(light.startColor), rgb(end), moves)
-        if (this.moves != moves) {
+        val rate = ShaderTuning.frameRateOrDefault(light.lightPlayFramesPerSecond)
+        renderer.look = LightPlayLook(
+            style = light.lightPlayStyle,
+            startColor = rgb(light.startColor),
+            endColor = rgb(end),
+            moves = moves,
+            pulseAmplitude = light.lightPlayPulse.amplitude,
+            framesPerSecond = rate,
+        )
+        if (scale != light.lightPlayScale.factor) {
+            scale = light.lightPlayScale.factor
+            applyFixedSize()
+        }
+        if (this.moves != moves || framesPerSecond != rate) {
             this.moves = moves
+            framesPerSecond = rate
             applyRateHint()
             restartPacing()
         }
@@ -172,9 +187,9 @@ internal class LightPlaySurface(context: Context) : GLSurfaceView(context) {
     }
 
     /** Lets the surface itself have the small size; the display compositor enlarges it to the view. */
-    private fun applyFixedSize(width: Int, height: Int) {
+    private fun applyFixedSize() {
         if (width <= 0 || height <= 0) return
-        val (pictureWidth, pictureHeight) = ShaderTuning.pictureSize(width, height)
+        val (pictureWidth, pictureHeight) = ShaderTuning.pictureSize(width, height, scale)
         holder.setFixedSize(pictureWidth, pictureHeight)
     }
 
@@ -188,7 +203,7 @@ internal class LightPlaySurface(context: Context) : GLSurfaceView(context) {
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.R) return
         val surface = holder.surface ?: return
         if (!surface.isValid) return
-        val rate = if (moves) ShaderTuning.FRAMES_PER_SECOND.toFloat() else 0f
+        val rate = if (moves) framesPerSecond.toFloat() else 0f
         try {
             surface.setFrameRate(rate, Surface.FRAME_RATE_COMPATIBILITY_DEFAULT)
         } catch (e: IllegalStateException) {

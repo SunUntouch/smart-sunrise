@@ -1,6 +1,7 @@
 package de.sununtouch.smartsunrise.alarm
 
 import de.sununtouch.smartsunrise.domain.Alarm
+import de.sununtouch.smartsunrise.domain.LightPlayPulse
 import de.sununtouch.smartsunrise.domain.ScreenLight
 import de.sununtouch.smartsunrise.domain.SunriseEffect
 
@@ -53,7 +54,7 @@ internal object PlayingSounds {
  * not chosen plays the system sound at [defaultUri]. Sounds that only a fallback brings are worked out when they start.
  */
 internal fun pulseSoundUris(alarm: Alarm, light: ScreenLight?, defaultUri: String): List<String> {
-    if (light?.effect != SunriseEffect.LIGHT_PLAY || !light.lightPlayPulse) return emptyList()
+    if (light?.effect != SunriseEffect.LIGHT_PLAY || light.lightPlayPulse == LightPlayPulse.OFF) return emptyList()
     val leadUri = if (alarm.leadSound.enabled) alarm.leadSound.uri ?: defaultUri else null
     return listOfNotNull(alarm.sound.uri ?: defaultUri, leadUri).distinct()
 }

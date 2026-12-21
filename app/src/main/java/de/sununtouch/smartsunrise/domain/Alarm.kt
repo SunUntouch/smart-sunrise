@@ -214,8 +214,11 @@ data class AlarmVibration(
  * @property glowPercent Width of the glow around the sun in the range 0..100, from a sharp disc to a
  * glow across the whole sky, for [SunriseEffect.RISING_SUN].
  * @property lightPlayStyle What the light adds to its picture, for [SunriseEffect.LIGHT_PLAY].
- * @property lightPlayPulse Whether the light pulses with the playing sound of the alarm, for
+ * @property lightPlayPulse How strongly the light pulses with the playing sound of the alarm, for
  * [SunriseEffect.LIGHT_PLAY]. Off by default, as a new optional feature.
+ * @property lightPlayScale How large the computed picture is, for [SunriseEffect.LIGHT_PLAY].
+ * @property lightPlayFramesPerSecond How often the light is drawn, one of [ShaderTuning.FRAME_RATES], for
+ * [SunriseEffect.LIGHT_PLAY].
  */
 data class ScreenLight(
     val enabled: Boolean = true,
@@ -245,7 +248,9 @@ data class ScreenLight(
     val randomSeed: Int = 0,
     val glowPercent: Int = 50,
     val lightPlayStyle: LightPlayStyle = ShaderTuning.DEFAULT_STYLE,
-    val lightPlayPulse: Boolean = false,
+    val lightPlayPulse: LightPlayPulse = ShaderTuning.DEFAULT_PULSE,
+    val lightPlayScale: LightPlayScale = ShaderTuning.DEFAULT_SCALE,
+    val lightPlayFramesPerSecond: Int = ShaderTuning.DEFAULT_FRAMES_PER_SECOND,
     val dayLooks: Map<DayOfWeek, ScreenLight> = emptyMap(),
 ) {
     /**
