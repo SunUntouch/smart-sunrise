@@ -93,6 +93,17 @@ class AudioEnvelopeTest {
     }
 
     @Test
+    fun `power steps cut short give an envelope of the start only`() {
+        val steps = PowerSteps(sampleRate = 50, channels = 1)
+        assertTrue(steps.isEmpty)
+        repeat(3) { steps.add(0.5f) }
+
+        assertFalse(steps.isEmpty)
+        assertTrue(steps.toEnvelope().isComplete)
+        assertFalse(steps.toEnvelope(cutShort = true).isComplete)
+    }
+
+    @Test
     fun `power steps stop at their limit and mark the envelope as a start only`() {
         val steps = PowerSteps(sampleRate = 50, channels = 1, maxSeconds = 1)
         repeat(120) { steps.add(0.5f) }

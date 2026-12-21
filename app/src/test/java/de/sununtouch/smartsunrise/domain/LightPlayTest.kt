@@ -76,7 +76,7 @@ class LightPlayTest {
 
     @Test
     fun `a step follows the real time and stays limited after a pause`() {
-        assertEquals(1.25f, ShaderTuning.stepLength(null, framesPerSecond = 24), 1e-6f)
+        assertEquals(1.25f, ShaderTuning.stepLength(0L, framesPerSecond = 24), 1e-6f)
         assertEquals(1f, ShaderTuning.stepLength(33_333_333L, framesPerSecond = 24), 1e-4f)
         assertEquals(ShaderTuning.MAX_STEPS_PER_FRAME, ShaderTuning.stepLength(5_000_000_000L, framesPerSecond = 24), 1e-6f)
     }

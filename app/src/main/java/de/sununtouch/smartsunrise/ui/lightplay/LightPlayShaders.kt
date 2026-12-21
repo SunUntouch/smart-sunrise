@@ -292,10 +292,14 @@ void main() {
 }
 """
 
-    /** The single styles whose programs draw the feedback layers of [style]: three for the layered one. */
-    fun layers(style: LightPlayStyle): List<LightPlayStyle> =
+    /** Built once, as [layers] is asked every frame. */
+    private val LAYERS = LightPlayStyle.entries.associateWith { style ->
         if (style == LightPlayStyle.LAYERED) listOf(LightPlayStyle.RAYS, LightPlayStyle.AURORA, LightPlayStyle.CLOUDS)
         else listOf(style)
+    }
+
+    /** The single styles whose programs draw the feedback layers of [style]: three for the layered one. */
+    fun layers(style: LightPlayStyle): List<LightPlayStyle> = LAYERS.getValue(style)
 
     /** The fragment shader of the scene program of [style]. */
     fun scene(style: LightPlayStyle): String = when (style) {

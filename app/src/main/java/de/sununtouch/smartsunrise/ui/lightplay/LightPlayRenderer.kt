@@ -57,7 +57,8 @@ internal class LightPlayRenderer(private val onFailure: (Throwable) -> Unit) : G
     var pulse: SoundPulse? = null
 
     private val startNanos = System.nanoTime()
-    private var lastStepNanos: Long? = null
+    /** When the last step was drawn, 0 before the first one. */
+    private var lastStepNanos = 0L
     private var failed = false
 
     /** The scene programs built so far in this context, with their uniforms. */
@@ -79,7 +80,7 @@ internal class LightPlayRenderer(private val onFailure: (Throwable) -> Unit) : G
     override fun onSurfaceCreated(unused: GL10?, config: EGLConfig?) = guarded {
         // A new context: everything of the old one is gone with it.
         allocatedLayers = 0
-        lastStepNanos = null
+        lastStepNanos = 0L
         scenes.clear()
         presentProgram = GlPrograms.build(LightPlayShaders.VERTEX, LightPlayShaders.PRESENT)
         present = Uniforms.of(presentProgram)
@@ -120,15 +121,15 @@ internal class LightPlayRenderer(private val onFailure: (Throwable) -> Unit) : G
         if (allocatedLayers != layers) allocateTargets(layers)
         // After a still, the trails start from black instead of from the light of long ago.
         if (needsClear) clearTargets()
-        val step = ShaderTuning.stepLength(lastStepNanos?.let { now - it }, current.framesPerSecond)
+        val step = ShaderTuning.stepLength(if (lastStepNanos == 0L) 0L else now - lastStepNanos, current.framesPerSecond)
         lastStepNanos = now
         val seconds = time(now)
 
         // One step per layer: the warped newest picture plus new light, into the older texture of its pair.
         GLES30.glViewport(0, 0, width, height)
         GLES30.glActiveTexture(GLES30.GL_TEXTURE0)
-        for ((layer, style) in styles.withIndex()) {
-            val (program, scene) = scene(style)
+        for (layer in styles.indices) {
+            val (program, scene) = scene(styles[layer])
             GLES30.glUseProgram(program)
             val target = 1 - newest[layer]
             GLES30.glBindFramebuffer(GLES30.GL_FRAMEBUFFER, framebuffers[2 * layer + target])
@@ -161,7 +162,7 @@ internal class LightPlayRenderer(private val onFailure: (Throwable) -> Unit) : G
 
     /** One frame without feedback and without time, so that only the sunrise changes it. */
     private fun drawStill(current: LightPlayLook) {
-        lastStepNanos = null
+        lastStepNanos = 0L
         needsClear = true
         GLES30.glBindFramebuffer(GLES30.GL_FRAMEBUFFER, 0)
         GLES30.glViewport(0, 0, width, height)

@@ -34,6 +34,12 @@ internal object SoundEnvelopes {
     /** Ten minutes of a long sound, which is more than a run plays of it, at about 0.5 MB. */
     private const val MAX_SECONDS = 600
     private const val TIMEOUT_MICROS = 10_000L
+
+    /** Wall-clock limit of one sound; a phone needs about 0.65 s for a minute of sound. */
+    private const val DEADLINE_NANOS = 15_000_000_000L
+
+    /** Empty waits of [TIMEOUT_MICROS] each after the last input before the decoder is given up: about a second. */
+    private const val MAX_IDLE_AFTER_INPUT = 100
     private const val IDLE_SECONDS = 30L
     private const val TAG = "SoundEnvelopes"
 
@@ -68,8 +74,9 @@ internal object SoundEnvelopes {
                 decode(appContext, uri).also {
                     AppLog.i(TAG, "Worked out ${it.durationSeconds} s of $uri in ${(System.nanoTime() - begin) / 1_000_000} ms")
                 }
-            } catch (e: Exception) {
-                // Any failure of a decoder only means no pulse; the sound itself is played by the AudioController.
+            } catch (e: Throwable) {
+                // Any failure of a decoder, even an error of the runtime, only means no pulse; the sound itself is
+                // played by the AudioController.
                 AppLog.w(TAG, "No pulse for $uri", e)
                 null
             }
@@ -115,9 +122,8 @@ internal object SoundEnvelopes {
         for (source in sources) {
             try {
                 context.contentResolver.openAssetFileDescriptor(source.toUri(), "r")?.let { return it }
-            } catch (e: FileNotFoundException) {
-                failure = e
-            } catch (e: SecurityException) {
+            } catch (e: Exception) {
+                // Missing, not allowed or refused by its provider in any other way: the next source may still work.
                 failure = e
             }
         }
@@ -146,7 +152,15 @@ internal object SoundEnvelopes {
         val info = MediaCodec.BufferInfo()
         var inputDone = false
         var outputDone = false
+        var cutShort = false
+        var idleAfterInput = 0
+        val deadline = System.nanoTime() + DEADLINE_NANOS
         while (!outputDone && !steps.isFull) {
+            // A decoder that hangs or crawls must not keep the worker forever: what is there by then is the start.
+            if (System.nanoTime() > deadline) {
+                cutShort = true
+                break
+            }
             if (!inputDone) {
                 val inIndex = codec.dequeueInputBuffer(TIMEOUT_MICROS)
                 if (inIndex >= 0) {
@@ -161,6 +175,15 @@ internal object SoundEnvelopes {
                 }
             }
             val outIndex = codec.dequeueOutputBuffer(info, TIMEOUT_MICROS)
+            if (outIndex == MediaCodec.INFO_TRY_AGAIN_LATER && inputDone) {
+                // All input is in, but no end of the stream comes out.
+                if (++idleAfterInput >= MAX_IDLE_AFTER_INPUT) {
+                    cutShort = true
+                    break
+                }
+            } else {
+                idleAfterInput = 0
+            }
             when {
                 outIndex == MediaCodec.INFO_OUTPUT_FORMAT_CHANGED -> {
                     // Comes before the first samples, so the steps start anew with the real rate and channels.
@@ -184,7 +207,9 @@ internal object SoundEnvelopes {
             }
         }
         codec.stop()
-        return steps.toEnvelope()
+        check(!steps.isEmpty) { "No samples decoded" }
+        if (cutShort) AppLog.w(TAG, "Decoding stopped early, the pulse covers only the start of the sound")
+        return steps.toEnvelope(cutShort)
     }
 
     private const val SHORT_SCALE = 32768f

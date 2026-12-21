@@ -179,8 +179,8 @@ An alarm with days can look different every morning. In the section **Sunrise**,
 day**:
 
 - **Off**: the same look every day.
-- **Rotate**: each day shows the next of the effects you tick.
-- **Random**: a new effect every day. Switch on **Random colors too** for new colors as well.
+- **Rotate**: each day shows the next of the effects you tick. The light play joins only when you tick it.
+- **Random**: a new effect every day, from fade, sun, plasma and fractal. Switch on **Random colors too** for new colors as well.
 - **Per day**: each weekday gets its own look. Choose the day in the preview under **Adjust and preview**. There you
   can also choose **Random on this day**, or copy one look with **Apply to all days**.
 

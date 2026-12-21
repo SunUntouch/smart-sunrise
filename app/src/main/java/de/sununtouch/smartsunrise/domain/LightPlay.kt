@@ -126,10 +126,11 @@ object ShaderTuning {
 
     /**
      * The length of the step from the last frame to this one in units of 1/30 s, from the real time between them, so
-     * that a frame the system drops does not slow the light down. The first frame takes the planned interval.
+     * that a frame the system drops does not slow the light down. The first frame, [elapsedNanos] 0 or less, takes the
+     * planned interval. A plain Long, so that the frame loop allocates nothing.
      */
-    fun stepLength(elapsedNanos: Long?, framesPerSecond: Int): Float =
-        if (elapsedNanos == null || elapsedNanos <= 0) {
+    fun stepLength(elapsedNanos: Long, framesPerSecond: Int): Float =
+        if (elapsedNanos <= 0) {
             STEP_RATE / framesPerSecond
         } else {
             (elapsedNanos / NANOS_PER_SECOND * STEP_RATE).toFloat().coerceAtMost(MAX_STEPS_PER_FRAME)

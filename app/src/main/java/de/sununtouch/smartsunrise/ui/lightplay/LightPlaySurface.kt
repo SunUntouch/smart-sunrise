@@ -4,6 +4,8 @@ import android.app.ActivityManager
 import android.content.Context
 import android.opengl.GLSurfaceView
 import android.os.Build
+import android.os.Handler
+import android.os.Looper
 import android.view.Choreographer
 import android.view.Surface
 import android.view.SurfaceHolder
@@ -26,7 +28,11 @@ internal object LightPlaySupport {
     private const val GLES_3_0 = 0x30000
     private const val TAG = "LightPlay"
 
-    /** Set once a driver failed; then every light play of this process falls back. Read in composition. */
+    /**
+     * Set once a driver failed; then every light play of this process falls back, the editor preview and the alarm
+     * alike. It is not reset per screen: a device whose driver failed once would likely fail again, and at the alarm a
+     * dark start before the fallback is worse than the plasma right away. Read in composition.
+     */
     private var hasFailed by mutableStateOf(false)
 
     /** Whether the light play can be drawn here. */
@@ -61,7 +67,13 @@ internal class LightPlaySurface(context: Context) : GLSurfaceView(context) {
     /** Called on the main thread when the light play cannot be drawn. */
     var onFailure: (Throwable) -> Unit = {}
 
-    private val renderer = LightPlayRenderer { error -> post { onFailure(error) } }
+    /**
+     * Not View.post: a view that is off the window keeps such a task until it is attached again, which may be never,
+     * and the screen would stay black instead of falling back.
+     */
+    private val mainThread = Handler(Looper.getMainLooper())
+    private val renderer = LightPlayRenderer(::reportFromGlThread)
+    private val egl = SafeEgl(::reportFromGlThread)
 
     /** Reads how far the sunrise has come, on the main thread before every frame. */
     var progress: () -> Float = { 0f }
@@ -93,8 +105,9 @@ internal class LightPlaySurface(context: Context) : GLSurfaceView(context) {
     }
 
     init {
-        setEGLContextClientVersion(GLES_VERSION)
-        setEGLConfigChooser(false)
+        // Our own EGL setup, which reports a failure instead of throwing on the GL thread.
+        setEGLConfigChooser(egl)
+        setEGLContextFactory(egl)
         setRenderer(renderer)
         // Draws only the frames the pacer asks for.
         renderMode = RENDERMODE_WHEN_DIRTY
@@ -171,19 +184,23 @@ internal class LightPlaySurface(context: Context) : GLSurfaceView(context) {
     /**
      * The pulse of the sound that plays, aligned with its playback position again when the sound changes and every
      * [ShaderTuning.PULSE_SYNC_MILLIS], as the player runs on its own clock. A sound whose loudness is not worked out
-     * yet is started on, and pulses once it is there.
+     * yet is started on, and pulses once it is there. A failed try also waits that long, as asking the player for its
+     * position is a call to another process.
      */
     private fun currentPulse(now: Long): SoundPulse? {
         val playing = PlayingSounds.newest() ?: return null.also { syncedSound = null }
-        val current = renderer.pulse
-        if (playing === syncedSound && current != null && now - lastSyncNanos < ShaderTuning.PULSE_SYNC_MILLIS * NANOS_PER_MILLI) {
-            return current
+        if (playing === syncedSound && now - lastSyncNanos < ShaderTuning.PULSE_SYNC_MILLIS * NANOS_PER_MILLI) {
+            return renderer.pulse
         }
-        val envelope = SoundEnvelopes.get(playing.uri) ?: return null.also { SoundEnvelopes.prepare(context, playing.uri) }
-        val position = playing.positionMillis() ?: return null
         syncedSound = playing
         lastSyncNanos = now
+        val envelope = SoundEnvelopes.get(playing.uri) ?: return null.also { SoundEnvelopes.prepare(context, playing.uri) }
+        val position = playing.positionMillis() ?: return null
         return SoundPulse.at(envelope, position, now)
+    }
+
+    private fun reportFromGlThread(error: Throwable) {
+        mainThread.post { onFailure(error) }
     }
 
     /** Lets the surface itself have the small size; the display compositor enlarges it to the view. */
@@ -219,7 +236,6 @@ internal class LightPlaySurface(context: Context) : GLSurfaceView(context) {
     }
 
     private companion object {
-        const val GLES_VERSION = 3
         const val NANOS_PER_MILLI = 1_000_000L
         const val TAG = "LightPlay"
 

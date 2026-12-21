@@ -187,8 +187,9 @@ Ein Wecker mit Tagen kann jeden Morgen anders aussehen. Wähle im Abschnitt **So
 Tag zu Tag**:
 
 - **Aus**: jeden Tag dasselbe Aussehen.
-- **Rotieren**: Jeder Tag zeigt den nächsten der Effekte, die du ankreuzt.
-- **Zufall**: jeden Tag ein neuer Effekt. Schalte **Auch zufällige Farben** ein, wenn auch die Farben wechseln sollen.
+- **Rotieren**: Jeder Tag zeigt den nächsten der Effekte, die du ankreuzt. Das Lichtspiel ist nur dabei, wenn du es
+  ankreuzt.
+- **Zufall**: jeden Tag ein neuer Effekt aus Verlauf, Sonne, Plasma und Fraktal. Schalte **Auch zufällige Farben** ein, wenn auch die Farben wechseln sollen.
 - **Pro Tag**: Jeder Wochentag bekommt sein eigenes Aussehen. Den Tag wählst du in der Vorschau unter **Anpassen und
   Vorschau**. Dort gibt es auch **Zufall an diesem Tag**, und mit **Auf alle Tage anwenden** übernimmst du ein
   Aussehen für alle Tage.

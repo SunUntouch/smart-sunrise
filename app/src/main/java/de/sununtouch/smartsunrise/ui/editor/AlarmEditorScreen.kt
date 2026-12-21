@@ -1136,9 +1136,10 @@ private fun VariationControls(light: ScreenLight, onChange: (ScreenLight) -> Uni
         selected = light.variation,
         optionLabel = { stringResource(it.labelRes) },
         onSelect = { variation ->
-            // Starts with all effects, as an empty choice would look as if nothing happened.
+            // Starts with the effects the app may pick by itself, as an empty choice would look as if nothing
+            // happened; the light play joins only when chosen.
             val effects = if (variation == SunriseVariation.ROTATE_EFFECTS && light.rotationEffects.isEmpty()) {
-                SunriseEffect.entries.toSet()
+                SunriseEffect.AUTOMATIC.toSet()
             } else {
                 light.rotationEffects
             }

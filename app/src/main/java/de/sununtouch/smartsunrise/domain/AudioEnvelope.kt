@@ -143,8 +143,16 @@ class PowerSteps(sampleRate: Int, channels: Int, maxSeconds: Int = Int.MAX_VALUE
         }
     }
 
-    /** The envelope of all full steps so far. */
-    fun toEnvelope(): AudioEnvelope = AudioEnvelope.fromPower(power.toFloatArray(), isComplete = !isFull)
+    /**
+     * The envelope of all full steps so far.
+     *
+     * @param cutShort True if decoding stopped before the end of the sound, so that the envelope covers only its start.
+     */
+    fun toEnvelope(cutShort: Boolean = false): AudioEnvelope =
+        AudioEnvelope.fromPower(power.toFloatArray(), isComplete = !isFull && !cutShort)
+
+    /** Whether no step is finished yet. */
+    val isEmpty: Boolean get() = power.isEmpty()
 }
 
 /**

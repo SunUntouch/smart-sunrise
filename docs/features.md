@@ -85,8 +85,8 @@ An alarm with weekdays can change its look from run to run:
 | Mode | What it does |
 | --- | --- |
 | **Off** | The same look on every run |
-| **Rotate** | Each run shows the next of the chosen effects |
-| **Random** | Effect and settings change on every run, optionally the colors too |
+| **Rotate** | Each run shows the next of the chosen effects; the light play only when ticked |
+| **Random** | Effect and settings change on every run, optionally the colors too; the light play is not drawn |
 | **Per day** | Each weekday has its own look, and a single day can also be random |
 
 Brightness and lead time always stay as set, so an alarm can neither wake you more harshly than chosen nor start

@@ -62,7 +62,7 @@ object SunriseVariator {
     private fun randomized(light: ScreenLight, random: Random): ScreenLight {
         val largeSize = random.nextInt(MIN_SUN_SIZE, MAX_SUN_SIZE + 1)
         val varied = light.copy(
-            effect = SunriseEffect.entries.random(random),
+            effect = SunriseEffect.AUTOMATIC.random(random),
             sunStyle = SunStyle.entries.random(random),
             sunDirection = SunDirection.entries.random(random),
             sunSizeMode = SunSizeMode.entries.random(random),
@@ -77,14 +77,11 @@ object SunriseVariator {
             fractalJumps = random.nextInt(2, MandelbrotZoom.MAX_LEVELS_PER_TARGET + 1),
             fractalRotation = random.nextBoolean(),
         )
-        val colored = if (light.randomColors) {
+        return if (light.randomColors) {
             varied.copy(startColor = randomColor(random), endColor = randomColor(random), fadeBetweenColors = true)
         } else {
             varied
         }
-        // Drawn last, so that the draws before it stay as they were before the light play came. The pulse is not
-        // varied: it follows the sound, which the user chose to see or not.
-        return colored.copy(lightPlayStyle = LightPlayStyle.entries.random(random))
     }
 
     /** Clear colors only, as a gray or nearly black sunrise would hardly be one. */

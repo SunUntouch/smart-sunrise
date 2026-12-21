@@ -324,6 +324,16 @@ enum class SunriseEffect {
      * before, moved and dimmed a little, with new light on top (smart-sunrise#104). See [LightPlayStyle].
      */
     LIGHT_PLAY,
+    ;
+
+    companion object {
+        /**
+         * The effects the app may pick by itself: the random look and the first choice of a rotation. A newer effect
+         * comes in only where the user chooses it, as new features start switched off. The list is fixed and in its
+         * old order, so the random looks of existing alarms stay what they were before the light play came.
+         */
+        val AUTOMATIC: List<SunriseEffect> = listOf(GRADIENT, RISING_SUN, PLASMA, MANDELBROT)
+    }
 }
 
 /**
