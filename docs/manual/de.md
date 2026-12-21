@@ -158,11 +158,13 @@ All das findest du im ausführlichen Editor. Im einfachen Editor tippst du zuers
 1. Tippe im Abschnitt **Sonnenaufgang** auf **Anpassen und Vorschau**. Der Sonnenaufgang läuft jetzt auf dem ganzen
    Bildschirm, schneller als in der Nacht.
 2. Tippe auf **Anpassen**. Ein kleines Fenster öffnet sich. Zieh es an seinem Titel zur Seite, wenn es stört.
-3. Wähle einen von vier Effekten:
+3. Wähle einen von fünf Effekten:
    - **Verlauf**: Der ganze Bildschirm wechselt die Farbe.
    - **Sonne**: Eine Sonne geht vom Rand her auf.
    - **Plasma**: Weiche Farbwolken ziehen über den Bildschirm.
    - **Fraktal**: Ein endloser Zoom in ein buntes Muster.
+   - **Lichtspiel**: Licht strömt aus der aufgehenden Sonne, als Strahlen, Polarlicht oder Wolken. Mit **Im Takt des
+     Tons pulsieren** bewegt es sich mit dem Weckton.
 
    Jeder Effekt hat darunter ein paar eigene Einstellungen.
 4. Tippe auf einen runden Farbknopf, um eine Farbe im Farbkreis zu wählen. Ist **Zwischen zwei Farben überblenden**

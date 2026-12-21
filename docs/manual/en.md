@@ -151,11 +151,13 @@ All of this is in the detailed editor. In the simple editor, tap **Show all sett
 1. In the section **Sunrise**, tap **Adjust and preview**. The sunrise now plays on the full screen, faster than at
    night.
 2. Tap **Adjust**. A small window opens. Drag it by its title if it is in the way.
-3. Choose one of four effects:
+3. Choose one of five effects:
    - **Fade**: the whole screen changes color.
    - **Sun**: a sun rises from the edge.
    - **Plasma**: soft clouds of color drift across the screen.
    - **Fractal**: an endless zoom into a colorful pattern.
+   - **Light play**: light flows out of the rising sun as rays, an aurora or clouds. With **Pulse with the sound** it
+     moves along with the alarm sound.
 
    Each effect has a few settings of its own below it.
 4. Tap a round color button to choose a color on the color wheel. With **Fade between two colors** switched on, the

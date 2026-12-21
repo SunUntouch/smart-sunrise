@@ -18,7 +18,7 @@ The complete feature list of Smart Sunrise. For a short overview see the [README
 
 ## 🌅 Effects
 
-Each alarm has its own effect, with a choice of four:
+Each alarm has its own effect, with a choice of five:
 
 | Effect | What it shows |
 | --- | --- |
@@ -26,6 +26,7 @@ Each alarm has its own effect, with a choice of four:
 | **Sun** | A sun rises from the edge pointing down, or stands in the middle of a phone lying flat |
 | **Plasma** | Soft clouds of color drift across the screen, different on every run |
 | **Fractal** | An endless zoom into the Mandelbrot set, at a random place on every run |
+| **Light play** | Light flows out of the rising sun and leaves soft trails, drawn on the graphics chip |
 
 All effects can fade between two colors.
 
@@ -52,6 +53,13 @@ All effects can fade between two colors.
 - Jumps per place: 2 to 10
 - Quality: 320, 640 or 960 pixels on the short side of the screen, medium by default
 - Automatic rotation
+
+**Light play**
+
+- Style: rays, aurora or clouds
+- Pulse with the sound: the light follows the loudness of the alarm sound and of the sound before the alarm, off by
+  default. The app works out the loudness from the sound file ahead of time, so it needs no microphone.
+- Phones without OpenGL ES 3.0 show the plasma instead.
 
 </details>
 

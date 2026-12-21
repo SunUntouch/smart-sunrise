@@ -58,8 +58,13 @@ the screen, and the alarm screen and the preview share them.
 | Sun | `SunScene` | `SunSceneCanvas` | The frame rate follows the length of the sunrise |
 | Plasma | `PlasmaScene`, `WavePalette` | `PlasmaCanvas` | A small picture scaled up, 15 frames per second on its own clock |
 | Fractal | `MandelbrotZoom`, `WavePalette` | `MandelbrotCanvas` | A new picture only every 20 s at normal speed, enlarged by the screen in between |
+| Light play | `LightPlayScene` (stills, text colors), `ShaderTuning` | `ui/lightplay`: GLSL ES 3.0 feedback shader on a `GLSurfaceView` | A quarter-size surface the display enlarges, a fixed frame rate asked for by `Choreographer`, nothing drawn while paused |
 
 The stills on the alarm cards and the widget come from `renderEffectStill`.
+
+The pulse of the light play needs no microphone: `SoundEnvelopes` decodes the alarm sound once with `MediaCodec` into
+its loudness, 50 values per second, while the light phase runs, and the screen reads that envelope at the playback
+position that `AudioController` publishes in `PlayingSounds`. A sound that cannot be decoded simply gives no pulse.
 
 ## Other building blocks
 
