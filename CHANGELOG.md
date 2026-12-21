@@ -10,6 +10,8 @@ version scheme existed.
 
 ## [Unreleased]
 
+## [1.1.0] - 2026-12-22
+
 ### Added
 
 - A remote control for an assistant on your own server, switched off by default
@@ -58,6 +60,9 @@ version scheme existed.
 - When the alarms were planned twice at the same moment, for example after an update while the app was opening, a
   system alarm could be left behind that no later change or deletion reached. It never started the alarm, but it
   stayed in the list of system alarms, as a second light start or wake-up time, until its time had passed
+- Two changes of alarms at the same moment, for example the planning after an update while the next run was being
+  skipped from a notification, could undo one of them, or leave the system alarm on the older plan, so that an alarm
+  rang late, started its light at the old time or did not ring at all. Changes of alarms now run one after another
 
 ## [1.0.0] - 2026-12-19
 
