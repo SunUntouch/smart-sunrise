@@ -1,0 +1,158 @@
+package de.sununtouch.smartsunrise.alarm
+
+import android.content.Context
+import android.media.AudioFormat
+import android.media.MediaCodec
+import android.media.MediaExtractor
+import android.media.MediaFormat
+import androidx.core.net.toUri
+import de.sununtouch.smartsunrise.data.AppLog
+import de.sununtouch.smartsunrise.domain.AudioEnvelope
+import de.sununtouch.smartsunrise.domain.GeneratedVoice
+import de.sununtouch.smartsunrise.domain.PowerSteps
+import java.nio.ByteOrder
+import java.util.concurrent.LinkedBlockingQueue
+import java.util.concurrent.ThreadPoolExecutor
+import java.util.concurrent.TimeUnit
+
+/**
+ * Works out the [AudioEnvelope] of alarm sounds in the background and keeps the last few, for the pulse of the light
+ * play (smart-sunrise#104). A sound that cannot be decoded (a format without a decoder, a file that is gone, a system
+ * sound the app may not read) simply gives no pulse: it is remembered as failed and not tried again.
+ *
+ * Decoding needs no permission and plays nothing. A 57 s sound takes about 0.65 s on a phone; longer ones are worked
+ * out for their first [MAX_SECONDS] only.
+ */
+internal object SoundEnvelopes {
+
+    /** Enough for the alarm sound, the lead sound and a fallback of one run. */
+    private const val KEPT = 4
+
+    /** Ten minutes of a long sound, which is more than a run plays of it, at about 0.5 MB. */
+    private const val MAX_SECONDS = 600
+    private const val TIMEOUT_MICROS = 10_000L
+    private const val IDLE_SECONDS = 30L
+    private const val TAG = "SoundEnvelopes"
+
+    private val envelopes = object : LinkedHashMap<String, AudioEnvelope>(KEPT, 0.75f, true) {
+        override fun removeEldestEntry(eldest: MutableMap.MutableEntry<String, AudioEnvelope>?) = size > KEPT
+    }
+    private val failed = HashSet<String>()
+    private val pending = HashSet<String>()
+
+    /** One thread that ends when there is nothing to do, at a low priority, as the alarm itself comes first. */
+    private val worker = ThreadPoolExecutor(0, 1, IDLE_SECONDS, TimeUnit.SECONDS, LinkedBlockingQueue()) { task ->
+        Thread(task, TAG).apply {
+            isDaemon = true
+            priority = Thread.MIN_PRIORITY
+        }
+    }
+
+    /** The envelope of [uri] if it is worked out by now, else null. */
+    @Synchronized
+    fun get(uri: String): AudioEnvelope? = envelopes[uri]
+
+    /** Starts working out [uri] unless it is known, in the works or failed before. Returns at once. */
+    fun prepare(context: Context, uri: String) {
+        synchronized(this) {
+            if (uri in envelopes || uri in pending || uri in failed) return
+            pending += uri
+        }
+        val appContext = context.applicationContext
+        worker.execute {
+            val envelope = try {
+                val begin = System.nanoTime()
+                decode(appContext, uri).also {
+                    AppLog.i(TAG, "Worked out ${it.durationSeconds} s of $uri in ${(System.nanoTime() - begin) / 1_000_000} ms")
+                }
+            } catch (e: Exception) {
+                // Any failure of a decoder only means no pulse; the sound itself is played by the AudioController.
+                AppLog.w(TAG, "No pulse for $uri", e)
+                null
+            }
+            synchronized(this) {
+                pending -= uri
+                if (envelope != null) envelopes[uri] = envelope else failed += uri
+            }
+        }
+    }
+
+    /** Decodes the sound in [uri]. Takes a while for a long sound: never on the main thread. */
+    private fun decode(context: Context, uri: String): AudioEnvelope {
+        // A generated sound is computed directly, as its file may be written by the player at the same moment.
+        GeneratedVoice.fromUri(uri)?.let { voice ->
+            val steps = PowerSteps(GeneratedVoice.SAMPLE_RATE, channels = 1, MAX_SECONDS)
+            for (sample in voice.render()) steps.add(sample / SHORT_SCALE)
+            return steps.toEnvelope()
+        }
+
+        val extractor = MediaExtractor()
+        try {
+            extractor.setDataSource(context, uri.toUri(), null)
+            val track = (0 until extractor.trackCount).first {
+                extractor.getTrackFormat(it).getString(MediaFormat.KEY_MIME).orEmpty().startsWith("audio/")
+            }
+            extractor.selectTrack(track)
+            val format = extractor.getTrackFormat(track)
+            val codec = MediaCodec.createDecoderByType(requireNotNull(format.getString(MediaFormat.KEY_MIME)))
+            try {
+                codec.configure(format, null, null, 0)
+                codec.start()
+                return decodeWith(codec, extractor, format)
+            } finally {
+                codec.release()
+            }
+        } finally {
+            extractor.release()
+        }
+    }
+
+    private fun decodeWith(codec: MediaCodec, extractor: MediaExtractor, format: MediaFormat): AudioEnvelope {
+        var steps = PowerSteps(format.getInteger(MediaFormat.KEY_SAMPLE_RATE), format.getInteger(MediaFormat.KEY_CHANNEL_COUNT), MAX_SECONDS)
+        var isFloat = false
+        val info = MediaCodec.BufferInfo()
+        var inputDone = false
+        var outputDone = false
+        while (!outputDone && !steps.isFull) {
+            if (!inputDone) {
+                val inIndex = codec.dequeueInputBuffer(TIMEOUT_MICROS)
+                if (inIndex >= 0) {
+                    val size = extractor.readSampleData(requireNotNull(codec.getInputBuffer(inIndex)), 0)
+                    if (size < 0) {
+                        codec.queueInputBuffer(inIndex, 0, 0, 0, MediaCodec.BUFFER_FLAG_END_OF_STREAM)
+                        inputDone = true
+                    } else {
+                        codec.queueInputBuffer(inIndex, 0, size, extractor.sampleTime, 0)
+                        extractor.advance()
+                    }
+                }
+            }
+            val outIndex = codec.dequeueOutputBuffer(info, TIMEOUT_MICROS)
+            when {
+                outIndex == MediaCodec.INFO_OUTPUT_FORMAT_CHANGED -> {
+                    // Comes before the first samples, so the steps start anew with the real rate and channels.
+                    val output = codec.outputFormat
+                    steps = PowerSteps(output.getInteger(MediaFormat.KEY_SAMPLE_RATE), output.getInteger(MediaFormat.KEY_CHANNEL_COUNT), MAX_SECONDS)
+                    isFloat = output.containsKey(MediaFormat.KEY_PCM_ENCODING) &&
+                        output.getInteger(MediaFormat.KEY_PCM_ENCODING) == AudioFormat.ENCODING_PCM_FLOAT
+                }
+                outIndex >= 0 -> {
+                    val buffer = requireNotNull(codec.getOutputBuffer(outIndex)).order(ByteOrder.LITTLE_ENDIAN)
+                    if (isFloat) {
+                        val floats = buffer.asFloatBuffer()
+                        while (floats.hasRemaining()) steps.add(floats.get())
+                    } else {
+                        val shorts = buffer.asShortBuffer()
+                        while (shorts.hasRemaining()) steps.add(shorts.get() / SHORT_SCALE)
+                    }
+                    codec.releaseOutputBuffer(outIndex, false)
+                    if (info.flags and MediaCodec.BUFFER_FLAG_END_OF_STREAM != 0) outputDone = true
+                }
+            }
+        }
+        codec.stop()
+        return steps.toEnvelope()
+    }
+
+    private const val SHORT_SCALE = 32768f
+}

@@ -88,6 +88,8 @@ object TypicalAlarmRows {
         "leadSoundEndVolumePercent" to 40,
         "leadSoundBlendRepeats" to false,
         "soundBlendRepeats" to false,
+        "screenLightPlayStyle" to "AURORA",
+        "screenLightPlayPulse" to true,
     )
 
     /**

@@ -64,6 +64,8 @@ internal object DayLooksJson {
         .put("variation", look.variation.name)
         .put("randomColors", look.randomColors)
         .put("randomSeed", look.randomSeed)
+        .put("lightPlayStyle", look.lightPlayStyle.name)
+        .put("lightPlayPulse", look.lightPlayPulse)
 
     private fun decodeLook(json: JSONObject): ScreenLight {
         val default = ScreenLight()
@@ -89,6 +91,8 @@ internal object DayLooksJson {
             variation = json.enumOf("variation", SunriseVariation.NONE),
             randomColors = json.optBoolean("randomColors", default.randomColors),
             randomSeed = json.optInt("randomSeed", default.randomSeed),
+            lightPlayStyle = json.enumOf("lightPlayStyle", default.lightPlayStyle),
+            lightPlayPulse = json.optBoolean("lightPlayPulse", default.lightPlayPulse),
         )
     }
 

@@ -77,11 +77,14 @@ object SunriseVariator {
             fractalJumps = random.nextInt(2, MandelbrotZoom.MAX_LEVELS_PER_TARGET + 1),
             fractalRotation = random.nextBoolean(),
         )
-        return if (light.randomColors) {
+        val colored = if (light.randomColors) {
             varied.copy(startColor = randomColor(random), endColor = randomColor(random), fadeBetweenColors = true)
         } else {
             varied
         }
+        // Drawn last, so that the draws before it stay as they were before the light play came. The pulse is not
+        // varied: it follows the sound, which the user chose to see or not.
+        return colored.copy(lightPlayStyle = LightPlayStyle.entries.random(random))
     }
 
     /** Clear colors only, as a gray or nearly black sunrise would hardly be one. */

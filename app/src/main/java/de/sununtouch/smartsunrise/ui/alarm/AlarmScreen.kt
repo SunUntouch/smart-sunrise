@@ -56,6 +56,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shadow
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.layout.layout
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.TextStyle
@@ -70,6 +71,7 @@ import de.sununtouch.smartsunrise.alarm.ActiveRun
 import de.sununtouch.smartsunrise.alarm.RunPhase
 import de.sununtouch.smartsunrise.domain.AlarmScreenColors
 import de.sununtouch.smartsunrise.domain.DismissTask
+import de.sununtouch.smartsunrise.domain.LightPlayScene
 import de.sununtouch.smartsunrise.domain.RunStatusKind
 import de.sununtouch.smartsunrise.domain.ScreenLight
 import de.sununtouch.smartsunrise.domain.SunScene
@@ -81,6 +83,8 @@ import de.sununtouch.smartsunrise.domain.isStopFilled
 import de.sununtouch.smartsunrise.ui.common.MandelbrotCanvas
 import de.sununtouch.smartsunrise.ui.common.PlasmaCanvas
 import de.sununtouch.smartsunrise.ui.common.SunSceneCanvas
+import de.sununtouch.smartsunrise.ui.lightplay.LightPlay
+import de.sununtouch.smartsunrise.ui.lightplay.LightPlaySupport
 import de.sununtouch.smartsunrise.ui.theme.AppTheme
 import kotlinx.coroutines.delay
 import java.time.Instant
@@ -156,9 +160,15 @@ internal fun AlarmScreen(
     val isStopFilled = isStopFilled(run.phase == RunPhase.RINGING, statusKind, hasRung)
 
     val timeline = run.timeline
-    val sunLight = timeline?.light?.takeIf { it.effect == SunriseEffect.RISING_SUN }
-    val plasmaLight = timeline?.light?.takeIf { it.effect == SunriseEffect.PLASMA }
-    val fractalLight = timeline?.light?.takeIf { it.effect == SunriseEffect.MANDELBROT }
+    // A device that cannot draw the light play shows the plasma instead, also after a failure of its driver.
+    val isLightPlayAvailable = LightPlaySupport.isAvailable(LocalContext.current)
+    val shownLight = remember(timeline?.light, isLightPlayAvailable) {
+        timeline?.light?.let { LightPlaySupport.shownLight(it, isLightPlayAvailable) }
+    }
+    val sunLight = shownLight?.takeIf { it.effect == SunriseEffect.RISING_SUN }
+    val plasmaLight = shownLight?.takeIf { it.effect == SunriseEffect.PLASMA }
+    val fractalLight = shownLight?.takeIf { it.effect == SunriseEffect.MANDELBROT }
+    val lightPlayLight = shownLight?.takeIf { it.effect == SunriseEffect.LIGHT_PLAY }
     val waveLight = plasmaLight ?: fractalLight
     val effectSeed = remember { Random.nextInt() }
 
@@ -234,6 +244,10 @@ internal fun AlarmScreen(
                         val palette = WavePalette(waveLight)
                         derivedStateOf { palette.typicalColorAt(progress.floatValue).let { AlarmScreenColors.of(it, it) } }
                     }
+                    lightPlayLight != null -> remember(lightPlayLight, progress) {
+                        val scene = LightPlayScene(lightPlayLight)
+                        derivedStateOf { scene.typicalColorAt(progress.floatValue).let { AlarmScreenColors.of(it, it) } }
+                    }
                     else -> remember { derivedStateOf { gradientColor.value.toArgb().let { AlarmScreenColors.of(it, it) } } }
                 }
                 LaunchedEffect(colors) {
@@ -248,6 +262,9 @@ internal fun AlarmScreen(
                 }
                 if (fractalLight != null) {
                     MandelbrotLayer(fractalLight, { progress.floatValue }, effectSeed)
+                }
+                if (lightPlayLight != null) {
+                    LightPlay(lightPlayLight, { progress.floatValue }, Modifier.fillMaxSize(), run.pulseSoundUris)
                 }
                 if (!isTaskShown) {
                     AlarmContent(

@@ -213,6 +213,9 @@ data class AlarmVibration(
  * @property sunDirection The edge the sun comes from, in relation to how the phone lies.
  * @property glowPercent Width of the glow around the sun in the range 0..100, from a sharp disc to a
  * glow across the whole sky, for [SunriseEffect.RISING_SUN].
+ * @property lightPlayStyle What the light adds to its picture, for [SunriseEffect.LIGHT_PLAY].
+ * @property lightPlayPulse Whether the light pulses with the playing sound of the alarm, for
+ * [SunriseEffect.LIGHT_PLAY]. Off by default, as a new optional feature.
  */
 data class ScreenLight(
     val enabled: Boolean = true,
@@ -241,6 +244,8 @@ data class ScreenLight(
     val randomColors: Boolean = false,
     val randomSeed: Int = 0,
     val glowPercent: Int = 50,
+    val lightPlayStyle: LightPlayStyle = ShaderTuning.DEFAULT_STYLE,
+    val lightPlayPulse: Boolean = false,
     val dayLooks: Map<DayOfWeek, ScreenLight> = emptyMap(),
 ) {
     /**
@@ -308,6 +313,12 @@ enum class SunriseEffect {
 
     /** An endless, slow zoom into the Mandelbrot set in the sunrise colors. */
     MANDELBROT,
+
+    /**
+     * Light that flows out of the rising sun and leaves trails, drawn on the graphics chip: each picture is the one
+     * before, moved and dimmed a little, with new light on top (smart-sunrise#104). See [LightPlayStyle].
+     */
+    LIGHT_PLAY,
 }
 
 /**

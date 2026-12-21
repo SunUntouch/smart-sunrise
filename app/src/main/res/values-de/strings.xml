@@ -31,6 +31,12 @@
     <string name="sunrise_effect_sun">Sonne</string>
     <string name="sunrise_effect_plasma">Plasma</string>
     <string name="sunrise_effect_fractal">Fraktal</string>
+    <string name="sunrise_effect_light_play">Lichtspiel</string>
+    <string name="sunrise_light_play_rays">Strahlen</string>
+    <string name="sunrise_light_play_aurora">Polarlicht</string>
+    <string name="sunrise_light_play_clouds">Wolken</string>
+    <string name="sunrise_light_play_pulse">Im Takt des Tons pulsieren</string>
+    <string name="sunrise_light_play_unavailable">Dieses Handy kann das Lichtspiel nicht zeichnen. Der Wecker zeigt stattdessen das Plasma.</string>
     <string name="sunrise_fractal_rings">Farbringe</string>
     <string name="sunrise_fractal_start_level">Starttiefe</string>
     <string name="sunrise_fractal_jumps">Sprünge pro Stelle</string>

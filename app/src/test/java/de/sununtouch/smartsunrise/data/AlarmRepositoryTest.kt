@@ -17,9 +17,11 @@ import de.sununtouch.smartsunrise.domain.FractalQuality
 import de.sununtouch.smartsunrise.domain.LeadSound
 import de.sununtouch.smartsunrise.domain.LedLight
 import de.sununtouch.smartsunrise.domain.RingBehavior
+import de.sununtouch.smartsunrise.domain.LightPlayStyle
 import de.sununtouch.smartsunrise.domain.ScreenLight
 import de.sununtouch.smartsunrise.domain.SunDirection
 import de.sununtouch.smartsunrise.domain.SunSizeMode
+import de.sununtouch.smartsunrise.domain.ShaderTuning
 import de.sununtouch.smartsunrise.domain.SunStyle
 import de.sununtouch.smartsunrise.domain.SunriseEffect
 import de.sununtouch.smartsunrise.domain.SunriseVariation
@@ -105,6 +107,8 @@ class AlarmRepositoryTest {
                 rotationEffects = setOf(SunriseEffect.PLASMA, SunriseEffect.MANDELBROT),
                 randomColors = true,
                 randomSeed = 7,
+                lightPlayStyle = LightPlayStyle.CLOUDS,
+                lightPlayPulse = true,
                 dayLooks = mapOf(
                     DayOfWeek.FRIDAY to ScreenLight(
                         startColor = 0xFF010203.toInt(),
@@ -128,6 +132,8 @@ class AlarmRepositoryTest {
                         variation = SunriseVariation.RANDOM,
                         randomColors = true,
                         randomSeed = 42,
+                        lightPlayStyle = LightPlayStyle.AURORA,
+                        lightPlayPulse = true,
                     ),
                 ),
             ),
@@ -171,9 +177,29 @@ class AlarmRepositoryTest {
 
     @Test
     fun `unknown names in the looks of the days fall back to the default`() {
-        val looks = DayLooksJson.decode("""{"MONDAY":{"effect":"LASER"}}""")
+        val looks = DayLooksJson.decode("""{"MONDAY":{"effect":"LASER","lightPlayStyle":"STROBE"}}""")
 
         assertEquals(ScreenLight().effect, looks.getValue(DayOfWeek.MONDAY).effect)
+        assertEquals(ShaderTuning.DEFAULT_STYLE, looks.getValue(DayOfWeek.MONDAY).lightPlayStyle)
+    }
+
+    @Test
+    fun `looks of the days written before the light play get its defaults`() {
+        val look = DayLooksJson.decode("""{"MONDAY":{"effect":"PLASMA"}}""").getValue(DayOfWeek.MONDAY)
+
+        assertEquals(ShaderTuning.DEFAULT_STYLE, look.lightPlayStyle)
+        assertEquals(false, look.lightPlayPulse)
+    }
+
+    @Test
+    fun `the light play and its settings survive storing and loading`() = runTest {
+        val alarm = alarm("Light").copy(
+            screenLight = ScreenLight(effect = SunriseEffect.LIGHT_PLAY, lightPlayStyle = LightPlayStyle.AURORA, lightPlayPulse = true),
+        )
+
+        val id = repository.add(alarm)
+
+        assertEquals(alarm.copy(id = id), repository.get(id))
     }
 
     @Test

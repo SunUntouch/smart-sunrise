@@ -33,6 +33,12 @@
     <string name="sunrise_effect_sun">Sun</string>
     <string name="sunrise_effect_plasma">Plasma</string>
     <string name="sunrise_effect_fractal">Fractal</string>
+    <string name="sunrise_effect_light_play">Light play</string>
+    <string name="sunrise_light_play_rays">Rays</string>
+    <string name="sunrise_light_play_aurora">Aurora</string>
+    <string name="sunrise_light_play_clouds">Clouds</string>
+    <string name="sunrise_light_play_pulse">Pulse with the sound</string>
+    <string name="sunrise_light_play_unavailable">This phone cannot draw the light play. The alarm shows the plasma instead.</string>
     <string name="sunrise_fractal_rings">Rings of color</string>
     <string name="sunrise_fractal_start_level">Start depth</string>
     <string name="sunrise_fractal_jumps">Jumps per place</string>

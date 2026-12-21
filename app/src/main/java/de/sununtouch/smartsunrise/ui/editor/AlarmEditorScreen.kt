@@ -104,6 +104,7 @@ import de.sununtouch.smartsunrise.domain.DismissTaskKind
 import de.sununtouch.smartsunrise.domain.FractalQuality
 import de.sununtouch.smartsunrise.domain.LeadSound
 import de.sununtouch.smartsunrise.domain.LedLight
+import de.sununtouch.smartsunrise.domain.LightPlayStyle
 import de.sununtouch.smartsunrise.domain.MandelbrotZoom
 import de.sununtouch.smartsunrise.domain.RepeatPattern
 import de.sununtouch.smartsunrise.domain.RingBehavior
@@ -127,6 +128,7 @@ import de.sununtouch.smartsunrise.ui.common.formatTime
 import de.sununtouch.smartsunrise.ui.common.fullDayName
 import de.sununtouch.smartsunrise.ui.common.orderedWeekDays
 import de.sununtouch.smartsunrise.ui.common.repeatSummary
+import de.sununtouch.smartsunrise.ui.lightplay.LightPlaySupport
 import de.sununtouch.smartsunrise.ui.theme.AppDimens
 import de.sununtouch.smartsunrise.ui.theme.AppTheme
 import de.sununtouch.smartsunrise.ui.tutorial.LocalTutorial
@@ -1180,6 +1182,7 @@ internal fun SunriseControls(light: ScreenLight, onChange: (ScreenLight) -> Unit
     if (light.effect == SunriseEffect.RISING_SUN) SunControls(light, onChange)
     if (light.effect == SunriseEffect.PLASMA) PlasmaControls(light, onChange)
     if (light.effect == SunriseEffect.MANDELBROT) FractalControls(light, onChange)
+    if (light.effect == SunriseEffect.LIGHT_PLAY) LightPlayControls(light, onChange)
     EditorDivider()
     LabeledSwitch(
         label = stringResource(R.string.alarm_color_fade),
@@ -1246,6 +1249,25 @@ private fun PlasmaControls(light: ScreenLight, onChange: (ScreenLight) -> Unit) 
         valueText = stringResource(R.string.value_percent, light.plasmaSpeedPercent),
         onValueChange = { onChange(light.copy(plasmaSpeedPercent = it)) },
     )
+}
+
+/** The style of the light play and its pulse with the sound, which starts switched off. */
+@Composable
+private fun LightPlayControls(light: ScreenLight, onChange: (ScreenLight) -> Unit) {
+    ChoiceRow(
+        options = LightPlayStyle.entries,
+        selected = light.lightPlayStyle,
+        label = { stringResource(it.labelRes) },
+        onSelect = { onChange(light.copy(lightPlayStyle = it)) },
+    )
+    LabeledSwitch(
+        label = stringResource(R.string.sunrise_light_play_pulse),
+        checked = light.lightPlayPulse,
+        onCheckedChange = { onChange(light.copy(lightPlayPulse = it)) },
+    )
+    if (!LightPlaySupport.isAvailable(LocalContext.current)) {
+        Text(stringResource(R.string.sunrise_light_play_unavailable), style = MaterialTheme.typography.bodyMedium)
+    }
 }
 
 @Composable
@@ -1417,6 +1439,14 @@ internal val SunriseEffect.labelRes: Int
         SunriseEffect.RISING_SUN -> R.string.sunrise_effect_sun
         SunriseEffect.PLASMA -> R.string.sunrise_effect_plasma
         SunriseEffect.MANDELBROT -> R.string.sunrise_effect_fractal
+        SunriseEffect.LIGHT_PLAY -> R.string.sunrise_effect_light_play
+    }
+
+internal val LightPlayStyle.labelRes: Int
+    get() = when (this) {
+        LightPlayStyle.RAYS -> R.string.sunrise_light_play_rays
+        LightPlayStyle.AURORA -> R.string.sunrise_light_play_aurora
+        LightPlayStyle.CLOUDS -> R.string.sunrise_light_play_clouds
     }
 
 internal val SunriseVariation.labelRes: Int
