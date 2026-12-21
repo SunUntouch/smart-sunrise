@@ -56,9 +56,13 @@ All effects can fade between two colors.
 
 **Light play**
 
-- Style: rays, aurora or clouds
-- Pulse with the sound: the light follows the loudness of the alarm sound and of the sound before the alarm, off by
-  default. The app works out the loudness from the sound file ahead of time, so it needs no microphone.
+- Style: rays, aurora, clouds, journey (aurora at night, clouds at dawn, rays once the sun is up) or layered (all
+  three at once)
+- Pulse with the sound: off, gentle, medium or strong. The light follows the loudness of the alarm sound and of the
+  sound before the alarm, off by default. The app works out the loudness from the sound file ahead of time, so it
+  needs no microphone.
+- Resolution (1/8, 1/4 or 1/2 of the screen, 1/8 by default) and frame rate (20, 24, 30 or 60 per second, 24 by
+  default): more costs battery, the soft light rarely shows a difference.
 - Phones without OpenGL ES 3.0 show the plasma instead.
 
 </details>

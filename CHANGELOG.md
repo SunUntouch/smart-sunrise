@@ -13,8 +13,9 @@ version scheme existed.
 ### Added
 
 - A fifth light effect, Light play: light flows out of the rising sun and leaves soft trails, in the styles rays,
-  aurora or clouds, drawn on the graphics chip. It can pulse with the alarm sound (off by default, no microphone
-  needed). Phones without OpenGL ES 3.0 show the plasma instead.
+  aurora, clouds, journey (from aurora to rays) or layered, drawn on the graphics chip. It can pulse with the alarm
+  sound in three strengths (off by default, no microphone needed); resolution and frame rate can be set per alarm.
+  Phones without OpenGL ES 3.0 show the plasma instead.
 - A remote control for an assistant on your own server, switched off by default
   ([README](README.md#remote-control-and-the-bridge)). The app gets a settings page with four groups of commands
   (read; switch on and off; create, change, delete; control the running alarm), a guard window that asks on the phone

@@ -156,8 +156,10 @@ All of this is in the detailed editor. In the simple editor, tap **Show all sett
    - **Sun**: a sun rises from the edge.
    - **Plasma**: soft clouds of color drift across the screen.
    - **Fractal**: an endless zoom into a colorful pattern.
-   - **Light play**: light flows out of the rising sun as rays, an aurora or clouds. With **Pulse with the sound** it
-     moves along with the alarm sound.
+   - **Light play**: light flows out of the rising sun as rays, an aurora or clouds. **Journey** goes from the aurora
+     over clouds to rays, **Layered** shows all three at once. With **Pulse with the sound** (Off, Gentle, Medium,
+     Strong) it moves along with the alarm sound. You can raise **Resolution** and **Frame rate**, which costs more
+     battery.
 
    Each effect has a few settings of its own below it.
 4. Tap a round color button to choose a color on the color wheel. With **Fade between two colors** switched on, the

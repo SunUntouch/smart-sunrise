@@ -163,8 +163,10 @@ All das findest du im ausführlichen Editor. Im einfachen Editor tippst du zuers
    - **Sonne**: Eine Sonne geht vom Rand her auf.
    - **Plasma**: Weiche Farbwolken ziehen über den Bildschirm.
    - **Fraktal**: Ein endloser Zoom in ein buntes Muster.
-   - **Lichtspiel**: Licht strömt aus der aufgehenden Sonne, als Strahlen, Polarlicht oder Wolken. Mit **Im Takt des
-     Tons pulsieren** bewegt es sich mit dem Weckton.
+   - **Lichtspiel**: Licht strömt aus der aufgehenden Sonne, als Strahlen, Polarlicht oder Wolken. **Wandel** geht
+     vom Polarlicht über Wolken zu Strahlen, **Überlagert** zeigt alle drei zugleich. Mit **Im Takt des Tons
+     pulsieren** (Aus, Sanft, Mittel, Stark) bewegt es sich mit dem Weckton. **Auflösung** und **Bildrate** kannst du
+     erhöhen, das kostet aber mehr Akku.
 
    Jeder Effekt hat darunter ein paar eigene Einstellungen.
 4. Tippe auf einen runden Farbknopf, um eine Farbe im Farbkreis zu wählen. Ist **Zwischen zwei Farben überblenden**
