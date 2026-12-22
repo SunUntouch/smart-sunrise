@@ -10,9 +10,10 @@ import kotlin.math.min
  * everything behind it, the sky as well as the sun disc rising through it. Only at night, while all of that is still
  * dark, the content is mixed back towards the light, and only as far as its limit allows, so that it does not glare.
  *
- * Where the sun disc and the sky behind one element are so different that neither black nor white reaches the limit
- * against both, the element gets the smallest possible veil in the color of the sky behind it ([textScrim],
- * [buttonScrim]), so that it stays readable while the disc passes.
+ * Where what lies behind one element is so different that neither black nor white reaches the limit against all of it,
+ * such as the sun disc and the sky or the valleys and crests of the plasma, the element gets the smallest possible veil
+ * in the color of the sky behind it ([textScrim], [buttonScrim]), or in the typical color of the waves, so that it stays
+ * readable while they pass.
  *
  * All colors are opaque ARGB.
  *
@@ -27,7 +28,7 @@ import kotlin.math.min
  * the draft, and otherwise the opposite of the fill.
  * @property outline The 2 dp outlines of Stop in the light phase and of Snooze, and their text: at least
  * [ContrastRule.GRAPHIC] against everything behind the buttons, with the veil where needed.
- * @property textScrim The color of the veil behind the texts, the sky behind them.
+ * @property textScrim The color of the veil behind the texts: the sky or the typical color of the waves behind them.
  * @property textScrimAlpha How opaque that veil is, 0 for none.
  * @property buttonScrim The color of the veil inside the outlined buttons, the sky behind them.
  * @property buttonScrimAlpha How opaque that veil is, 0 for none.

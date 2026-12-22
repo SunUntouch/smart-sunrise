@@ -73,12 +73,25 @@ class AlarmScreenLookTest {
     }
 
     @Test
-    fun `the waves keep the limits over the whole light phase`() {
+    fun `the waves keep the limits wherever a valley or a crest passes`() {
         for ((name, light) in lights) {
             val palette = WavePalette(light.copy(effect = SunriseEffect.PLASMA))
             for (percent in 0..100) {
-                val color = palette.typicalColorAt(percent / 100f)
-                assertLimits(color, color, "$name plasma $percent %")
+                val progress = percent / 100f
+                val behind = palette.colorsAt(progress)
+                val typical = palette.typicalColorAt(progress)
+                val colors = AlarmScreenColors.of(behind, behind, typical, typical)
+                // Finer than the steps of colorsAt, so that a color between two of them counts as well.
+                for (step in 0..200) {
+                    val wave = palette.colorAt(step / 200f, progress)
+                    fun veiled(scrim: Int, alpha: Float) = listOf(ContrastRule.composite(scrim, alpha.toDouble(), wave))
+                    val texts = veiled(colors.textScrim, colors.textScrimAlpha)
+                    val buttons = veiled(colors.buttonScrim, colors.buttonScrimAlpha)
+                    val where = "$name $percent % at wave $step"
+                    assertTrue("time at $where", ContrastRule.worstContrast(colors.time, texts) >= ContrastRule.TEXT)
+                    assertTrue("texts at $where", ContrastRule.worstContrast(colors.secondary, texts) >= ContrastRule.TEXT)
+                    assertTrue("outline at $where", ContrastRule.worstContrast(colors.outline, buttons) >= ContrastRule.GRAPHIC)
+                }
             }
         }
     }

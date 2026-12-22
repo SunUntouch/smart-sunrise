@@ -31,7 +31,14 @@ class WavePalette(private val light: ScreenLight) {
         for (index in table.indices) table[index] = colorAt(index / (table.size - 1f), progress, lightLevel)
     }
 
-    /** The color of a medium wave, as the text on top of it has to suit all that pass by. */
+    /**
+     * The colors that can lie behind a text at a [progress] of the sunrise, from the deepest valley to the highest crest.
+     * The pulse of the extended effects only lifts waves towards the crest, so it adds none.
+     */
+    fun colorsAt(progress: Float): List<Int> =
+        List(COLOR_STEPS + 1) { step -> colorAt(step.toFloat() / COLOR_STEPS, progress) }
+
+    /** The color of a medium wave. */
     fun typicalColorAt(progress: Float): Int = colorAt(0.5f, progress)
 
     private fun blend(from: Int, to: Int, fraction: Float): Int {
@@ -49,5 +56,8 @@ class WavePalette(private val light: ScreenLight) {
         /** At the end, this leaves the first color only in the lowest third of the waves. */
         const val SECOND_COLOR_SPREAD = 1.7f
         const val VALLEY_SHADE = 0.45f
+
+        /** Fine enough that no blend of the two colors between two steps is noticeably darker or brighter than both. */
+        const val COLOR_STEPS = 16
     }
 }
