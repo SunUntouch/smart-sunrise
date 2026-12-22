@@ -223,9 +223,21 @@ private const val CACHE_SUFFIX = "_cache"
  * (`content://settings/system/alarm_alert`, also with a user as in `content://0@settings/...`) is first read from the
  * copy the system keeps of it, then from the sound it points to ([actualDefault], null if none), then itself; any other
  * address is read directly.
+ *
+ * [actualDefault] is asked only when its turn comes, and a failure of it only skips that source.
  */
-internal fun readableSources(uri: String, actualDefault: () -> String?): List<String> {
+internal fun readableSources(uri: String, actualDefault: () -> String?): Sequence<String> {
     val authority = uri.removePrefix("content://").substringBefore('/').substringAfter('@')
-    if (!uri.startsWith("content://") || authority != "settings") return listOf(uri)
-    return listOfNotNull(uri + CACHE_SUFFIX, actualDefault(), uri).distinct()
+    if (!uri.startsWith("content://") || authority != "settings") return sequenceOf(uri)
+    return sequence {
+        yield(uri + CACHE_SUFFIX)
+        val chosen = try {
+            actualDefault()
+        } catch (e: Exception) {
+            AppLog.w("SoundEnvelopes", "Default sound behind $uri unknown", e)
+            null
+        }
+        if (chosen != null) yield(chosen)
+        yield(uri)
+    }.distinct()
 }
