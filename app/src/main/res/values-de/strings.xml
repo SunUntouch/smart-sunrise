@@ -27,6 +27,11 @@
     <string name="action_delete">Löschen</string>
     <string name="action_discard">Verwerfen</string>
     <string name="action_close">Schließen</string>
+    <string name="sunrise_variant_simple">Einfach</string>
+    <string name="sunrise_variant_extended">Erweitert</string>
+    <string name="sunrise_variant_extended_hint">Erweitert nutzt den Grafikchip.</string>
+    <string name="sunrise_effect">Effekt</string>
+    <string name="sunrise_effect_extended_name">%1$s (erweitert)</string>
     <string name="sunrise_effect_gradient">Verlauf</string>
     <string name="sunrise_effect_sun">Sonne</string>
     <string name="sunrise_effect_plasma">Plasma</string>
@@ -49,7 +54,7 @@
     <string name="sunrise_light_play_scale_half">½</string>
     <string name="sunrise_light_play_frame_rate">Bildrate</string>
     <string name="value_frames_per_second">%d fps</string>
-    <string name="sunrise_light_play_unavailable">Dieses Handy kann das Lichtspiel nicht zeichnen. Der Wecker zeigt stattdessen das Plasma.</string>
+    <string name="sunrise_extended_unavailable">Dieses Handy kann diesen Effekt nicht zeichnen. Der Wecker zeigt stattdessen %1$s (einfach).</string>
     <string name="sunrise_fractal_rings">Farbringe</string>
     <string name="sunrise_fractal_start_level">Starttiefe</string>
     <string name="sunrise_fractal_jumps">Sprünge pro Stelle</string>
@@ -69,6 +74,7 @@
     <string name="sunrise_quality_high">Hoch</string>
     <string name="sunrise_plasma_size">Größe der Wolken</string>
     <string name="sunrise_plasma_speed">Tempo</string>
+    <string name="sunrise_plasma_swirl">Verwirbelung</string>
     <string name="sunrise_style_natural">Natürlich</string>
     <string name="sunrise_style_classic">Gradient</string>
     <string name="sunrise_adjust">Anpassen</string>

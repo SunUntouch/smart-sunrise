@@ -69,7 +69,8 @@ fun renderEffectStill(
             val frame = SunScene(light).frameAt(SUN_STILL_PROGRESS, width.toFloat(), height.toFloat())
             drawSunFrame(Canvas(bitmap), width.toFloat(), height.toFloat(), frame, sceneryPaint())
         }
-        SunriseEffect.PLASMA -> {
+        // On the processor also for the extended one, as for the light play below.
+        SunriseEffect.PLASMA, SunriseEffect.PLASMA_EXTENDED -> {
             val pixels = IntArray(width * height)
             PlasmaScene(light, seed, mapColor).fill(pixels, width, height, WAVE_STILL_PROGRESS, timeMillis = 0L, lightLevel = 1f)
             bitmap.setPixels(pixels, 0, width, 0, 0, width, height)

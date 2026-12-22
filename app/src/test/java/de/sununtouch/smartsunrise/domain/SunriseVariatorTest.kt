@@ -122,11 +122,38 @@ class SunriseVariatorTest {
         assertEquals(SunriseEffect.AUTOMATIC.toSet(), results.map { it.effect }.toSet())
     }
 
-    /** New effects start switched off: the light play is never drawn unasked. */
+    /**
+     * Alarms from before the extended effects go on as they did: written out for every order of last run and choice that
+     * has a pitfall, the last value of the old list and an effect that was deselected in between included.
+     */
     @Test
-    fun `the random look never picks the light play`() {
+    fun `existing rotations keep their order`() {
+        val chosen = setOf(SunriseEffect.GRADIENT, SunriseEffect.RISING_SUN, SunriseEffect.PLASMA, SunriseEffect.MANDELBROT)
+        fun names(effects: Set<SunriseEffect>, last: SunriseEffect?, runs: Int): List<String> {
+            var current = alarm(rotating.copy(rotationEffects = effects)).copy(lastRotationEffect = last, lastRotationDay = day)
+            return (1L..runs).map { offset ->
+                val effect = SunriseVariator.rotatedEffect(current, day.plusDays(offset))!!
+                current = current.copy(lastRotationEffect = effect, lastRotationDay = day.plusDays(offset))
+                effect.name
+            }
+        }
+
+        assertEquals(listOf("GRADIENT", "RISING_SUN", "PLASMA", "MANDELBROT", "GRADIENT"), names(chosen, last = null, runs = 5))
+        assertEquals(listOf("MANDELBROT", "GRADIENT"), names(chosen, SunriseEffect.PLASMA, runs = 2))
+        assertEquals(
+            listOf("LIGHT_PLAY", "GRADIENT", "RISING_SUN"),
+            names(chosen + SunriseEffect.LIGHT_PLAY, SunriseEffect.MANDELBROT, runs = 3),
+        )
+        assertEquals(listOf("GRADIENT"), names(chosen, SunriseEffect.LIGHT_PLAY, runs = 1))
+        assertEquals(listOf("LIGHT_PLAY", "PLASMA"), names(setOf(SunriseEffect.PLASMA, SunriseEffect.LIGHT_PLAY), SunriseEffect.PLASMA, runs = 2))
+    }
+
+    /** New effects start switched off: an extended effect is never drawn unasked. */
+    @Test
+    fun `the random look never picks an extended effect`() {
+        assertEquals(listOf("GRADIENT", "RISING_SUN", "PLASMA", "MANDELBROT"), SunriseEffect.AUTOMATIC.map { it.name })
         val effects = (0 until 2000).map { SunriseVariator.randomSample(random, seed = it).effect }
-        assertTrue(SunriseEffect.LIGHT_PLAY !in effects)
+        assertTrue(effects.none { it.isExtended })
         assertEquals(SunriseEffect.AUTOMATIC, SunriseEffect.entries.take(SunriseEffect.AUTOMATIC.size))
     }
 

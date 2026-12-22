@@ -1,19 +1,35 @@
 package de.sununtouch.smartsunrise.ui.screenshot
 
 import android.app.Application
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.padding
+import androidx.compose.material3.Surface
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.unit.dp
 import de.sununtouch.smartsunrise.domain.Alarm
+import de.sununtouch.smartsunrise.domain.ScreenLight
+import de.sununtouch.smartsunrise.domain.SunriseEffect
+import de.sununtouch.smartsunrise.domain.SunriseVariation
 import de.sununtouch.smartsunrise.ui.editor.AlarmEditorLayout
 import de.sununtouch.smartsunrise.ui.editor.EditorSection
 import de.sununtouch.smartsunrise.ui.editor.LocalOpenEditorSections
-import java.time.DayOfWeek
-import java.time.LocalTime
+import de.sununtouch.smartsunrise.ui.editor.SunriseControls
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.ParameterizedRobolectricTestRunner
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
+import java.time.DayOfWeek
+import java.time.LocalTime
 
 /**
  * The alarm editor of the redesign (#54) in the screenshot matrix, in German like the draft: the simple editor, and the
@@ -51,8 +67,42 @@ class EditorScreenshotTest(variant: ScreenshotVariant) {
         }
     }
 
+    /** The settings of the effects as in the preview, extended (smart-sunrise#114). */
+    @Test
+    fun extendedEffect() {
+        rule.capture("editor-extended-effect") {
+            var light by remember { mutableStateOf(ScreenLight(effect = SunriseEffect.PLASMA_EXTENDED)) }
+            Surface {
+                Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    SunriseControls(light, onChange = { light = it })
+                }
+            }
+        }
+    }
+
+    /** The effects to rotate through, in their two groups. */
+    @Test
+    fun rotation() {
+        // The last group of the chips, so that both are in the picture.
+        val scroll = { rule.compose.onNodeWithText("Lichtspiel").performScrollTo(); Unit }
+        rule.capture("editor-rotation", beforeCapture = scroll) {
+            CompositionLocalProvider(LocalOpenEditorSections provides setOf(EditorSection.SUNRISE)) {
+                Editor(
+                    simple = false,
+                    alarm = alarm.copy(
+                        screenLight = ScreenLight(
+                            effect = SunriseEffect.PLASMA_EXTENDED,
+                            variation = SunriseVariation.ROTATE_EFFECTS,
+                            rotationEffects = SunriseEffect.AUTOMATIC.toSet(),
+                        ),
+                    ),
+                )
+            }
+        }
+    }
+
     @androidx.compose.runtime.Composable
-    private fun Editor(simple: Boolean) {
+    private fun Editor(simple: Boolean, alarm: Alarm = this.alarm) {
         AlarmEditorLayout(
             alarm = alarm,
             title = "Bearbeiten",

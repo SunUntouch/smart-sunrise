@@ -158,23 +158,29 @@ All das findest du im ausführlichen Editor. Im einfachen Editor tippst du zuers
 1. Tippe im Abschnitt **Sonnenaufgang** auf **Anpassen und Vorschau**. Der Sonnenaufgang läuft jetzt auf dem ganzen
    Bildschirm, schneller als in der Nacht.
 2. Tippe auf **Anpassen**. Ein kleines Fenster öffnet sich. Zieh es an seinem Titel zur Seite, wenn es stört.
-3. Wähle einen von fünf Effekten:
+3. Wähle oben **Einfach** oder **Erweitert**. Erweitert nutzt den Grafikchip. Beim Wechsel bleiben der Effekt und
+   seine Einstellungen erhalten.
+4. Wähle unter **Effekt** einen Effekt. Bei **Einfach** gibt es:
    - **Verlauf**: Der ganze Bildschirm wechselt die Farbe.
    - **Sonne**: Eine Sonne geht vom Rand her auf.
    - **Plasma**: Weiche Farbwolken ziehen über den Bildschirm.
    - **Fraktal**: Ein endloser Zoom in ein buntes Muster.
-   - **Lichtspiel**: Licht strömt aus der aufgehenden Sonne, als Strahlen, Polarlicht oder Wolken. **Wandel** geht
-     vom Polarlicht über Wolken zu Strahlen, **Überlagert** zeigt alle drei zugleich. Mit **Im Takt des Tons
-     pulsieren** (Aus, Sanft, Mittel, Stark) bewegt es sich mit dem Weckton. **Auflösung** und **Bildrate** kannst du
-     erhöhen, das kostet aber mehr Akku.
 
-   Jeder Effekt hat darunter ein paar eigene Einstellungen.
-4. Tippe auf einen runden Farbknopf, um eine Farbe im Farbkreis zu wählen. Ist **Zwischen zwei Farben überblenden**
+   Bei **Erweitert** gibt es:
+   - **Plasma**: Dieselben Farbwolken, ineinander verwirbelt. Wie stark, stellst du mit **Verwirbelung** ein.
+   - **Lichtspiel**: Licht strömt aus der aufgehenden Sonne, als Strahlen, Polarlicht oder Wolken. **Wandel** geht
+     vom Polarlicht über Wolken zu Strahlen, **Überlagert** zeigt alle drei zugleich.
+
+   Darunter stehen die Einstellungen des Effekts. Für alle erweiterten Effekte gemeinsam gelten: Mit **Im Takt des Tons
+   pulsieren** (Aus, Sanft, Mittel, Stark) bewegt sich das Licht mit dem Weckton. **Auflösung** und **Bildrate** kannst
+   du erhöhen, das kostet aber mehr Akku. Kann dein Handy einen erweiterten Effekt nicht zeichnen, zeigt der Wecker die
+   einfache Art desselben Effekts, beim Lichtspiel das Plasma.
+5. Tippe auf einen runden Farbknopf, um eine Farbe im Farbkreis zu wählen. Ist **Zwischen zwei Farben überblenden**
    eingeschaltet, wandert das Licht von der Startfarbe zur Endfarbe.
-5. Der Sonnen-Knopf stellt den Bildschirm auf volle Helligkeit, solange die Vorschau offen ist. So siehst du die echten
+6. Der Sonnen-Knopf stellt den Bildschirm auf volle Helligkeit, solange die Vorschau offen ist. So siehst du die echten
    Farben.
-6. Tippe auf **Schließen**, wenn du fertig bist.
-7. Tippe im Editor auf **Speichern**. Erst dann bleiben deine Änderungen erhalten.
+7. Tippe auf **Schließen**, wenn du fertig bist.
+8. Tippe im Editor auf **Speichern**. Erst dann bleiben deine Änderungen erhalten.
 
 <picture>
   <source media="(prefers-color-scheme: light)" srcset="images/de/preview-adjust-light.png">
@@ -187,9 +193,9 @@ Ein Wecker mit Tagen kann jeden Morgen anders aussehen. Wähle im Abschnitt **So
 Tag zu Tag**:
 
 - **Aus**: jeden Tag dasselbe Aussehen.
-- **Rotieren**: Jeder Tag zeigt den nächsten der Effekte, die du ankreuzt. Das Lichtspiel ist nur dabei, wenn du es
-  ankreuzt.
-- **Zufall**: jeden Tag ein neuer Effekt aus Verlauf, Sonne, Plasma und Fraktal. Schalte **Auch zufällige Farben** ein, wenn auch die Farben wechseln sollen.
+- **Rotieren**: Jeder Tag zeigt den nächsten der Effekte, die du ankreuzt. Sie stehen
+  getrennt unter **Einfach** und **Erweitert**. Erweiterte Effekte sind nur dabei, wenn du sie ankreuzt.
+- **Zufall**: jeden Tag ein neuer einfacher Effekt aus Verlauf, Sonne, Plasma und Fraktal. Schalte **Auch zufällige Farben** ein, wenn auch die Farben wechseln sollen.
 - **Pro Tag**: Jeder Wochentag bekommt sein eigenes Aussehen. Den Tag wählst du in der Vorschau unter **Anpassen und
   Vorschau**. Dort gibt es auch **Zufall an diesem Tag**, und mit **Auf alle Tage anwenden** übernimmst du ein
   Aussehen für alle Tage.

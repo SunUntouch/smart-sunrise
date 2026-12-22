@@ -160,16 +160,21 @@ internal fun AlarmScreen(
     val isStopFilled = isStopFilled(run.phase == RunPhase.RINGING, statusKind, hasRung)
 
     val timeline = run.timeline
-    // A device that cannot draw the light play shows the plasma instead, also after a failure of its driver.
-    val isLightPlayAvailable = LightPlaySupport.isAvailable(LocalContext.current)
-    val shownLight = remember(timeline?.light, isLightPlayAvailable) {
-        timeline?.light?.let { LightPlaySupport.shownLight(it, isLightPlayAvailable) }
+    // A device that cannot draw an extended effect shows its simple variant instead, also after a failure of its driver.
+    val context = LocalContext.current
+    val isEffectAvailable = timeline?.light?.let { LightPlaySupport.isAvailable(context, it.effect) } ?: true
+    val shownLight = remember(timeline?.light, isEffectAvailable) {
+        timeline?.light?.let { LightPlaySupport.shownLight(it, isEffectAvailable) }
     }
     val sunLight = shownLight?.takeIf { it.effect == SunriseEffect.RISING_SUN }
     val plasmaLight = shownLight?.takeIf { it.effect == SunriseEffect.PLASMA }
     val fractalLight = shownLight?.takeIf { it.effect == SunriseEffect.MANDELBROT }
+    val extendedLight = shownLight?.takeIf { it.effect.isExtended }
     val lightPlayLight = shownLight?.takeIf { it.effect == SunriseEffect.LIGHT_PLAY }
-    val waveLight = plasmaLight ?: fractalLight
+    // The effects in the colors of waves, simple or extended.
+    val waveLight = shownLight?.takeIf {
+        it.effect.simpleVariant == SunriseEffect.PLASMA || it.effect.simpleVariant == SunriseEffect.MANDELBROT
+    }
     val effectSeed = remember { Random.nextInt() }
 
     // The system turns the screen itself now (AL7), so the sun only turns by what the system has not turned yet.
@@ -263,8 +268,8 @@ internal fun AlarmScreen(
                 if (fractalLight != null) {
                     MandelbrotLayer(fractalLight, { progress.floatValue }, effectSeed)
                 }
-                if (lightPlayLight != null) {
-                    LightPlay(lightPlayLight, { progress.floatValue }, Modifier.fillMaxSize(), run.pulseSoundUris)
+                if (extendedLight != null) {
+                    LightPlay(extendedLight, { progress.floatValue }, effectSeed, Modifier.fillMaxSize(), run.pulseSoundUris)
                 }
                 if (!isTaskShown) {
                     AlarmContent(

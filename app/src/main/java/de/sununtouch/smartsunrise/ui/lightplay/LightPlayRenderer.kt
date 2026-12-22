@@ -5,13 +5,16 @@ import android.opengl.GLSurfaceView
 import de.sununtouch.smartsunrise.domain.LightPlayStyle
 import de.sununtouch.smartsunrise.domain.ShaderTuning
 import de.sununtouch.smartsunrise.domain.SoundPulse
+import de.sununtouch.smartsunrise.domain.SunriseEffect
 import javax.microedition.khronos.egl.EGLConfig
 import javax.microedition.khronos.opengles.GL10
 
 /**
  * What the renderer draws, set from the main thread.
  *
- * @property style The style; [LightPlayStyle.LAYERED] keeps three feedback pictures.
+ * @property effect The extended effect.
+ * @property scene The settings of an effect with an [EffectShader], null for the light play.
+ * @property style The style of the light play; [LightPlayStyle.LAYERED] keeps three feedback pictures.
  * @property startColor The first color of the alarm as red, green and blue from 0 to 1.
  * @property endColor The second color, the first one again if the alarm does not fade between them.
  * @property moves False for a still picture, while animations are switched off in the system.
@@ -19,6 +22,8 @@ import javax.microedition.khronos.opengles.GL10
  * @property framesPerSecond The planned frame rate, for the length of the first step.
  */
 internal class LightPlayLook(
+    val effect: SunriseEffect,
+    val scene: EffectScene?,
     val style: LightPlayStyle,
     val startColor: FloatArray,
     val endColor: FloatArray,
@@ -28,19 +33,23 @@ internal class LightPlayLook(
 )
 
 /**
- * Draws the light play (smart-sunrise#104). Each style keeps a feedback pair of textures that take turns: one holds the
+ * Draws the extended effects: the light play (smart-sunrise#104) with its feedback, and each effect with an [EffectShader]
+ * in one pass straight to the screen (smart-sunrise#114).
+ *
+ * Each style of the light play keeps a feedback pair of textures that take turns: one holds the
  * newest step of the light, the other the one before; a step reads the newest and overwrites the older one. The
  * layered style keeps three pairs, one per single style, each drawn by the program of that style. Then the newest
  * pictures go to the screen with the sky and the sun. A still picture draws one frame straight to the screen instead.
  *
- * Every style has a scene program of its own (see [LightPlaySnippet]), built when it is first needed; a style that
- * fails to compile ends in [onFailure] like any other driver failure, so the screen falls back to the plasma.
+ * Every style and every other effect has a program of its own, built when it is first needed (see [EffectPrograms]). One
+ * that fails to compile ends in [onFailure] with an [EffectShaderException], and only its effect is not drawn any more, so
+ * that the screen falls back to its simple variant. Any other failure stops the drawing for good.
  *
  * All callbacks run on the GL thread of the [GLSurfaceView]. Every resource belongs to the EGL context: the view
  * destroys it on pause and when it leaves the window, which frees the textures with it, and [onSurfaceCreated] builds
  * everything anew. A failure of the graphics driver ends in [onFailure] instead of a crash of the alarm.
  *
- * @param onFailure Called once, on the GL thread, when the light play cannot be drawn.
+ * @param onFailure Called on the GL thread when an effect or all of them cannot be drawn, once for each.
  */
 internal class LightPlayRenderer(private val onFailure: (Throwable) -> Unit) : GLSurfaceView.Renderer {
 
@@ -59,12 +68,13 @@ internal class LightPlayRenderer(private val onFailure: (Throwable) -> Unit) : G
     private val startNanos = System.nanoTime()
     /** When the last step was drawn, 0 before the first one. */
     private var lastStepNanos = 0L
-    private var failed = false
+    private var failures = DrawingFailures()
 
-    /** The scene programs built so far in this context, with their uniforms. */
-    private val scenes = HashMap<LightPlayStyle, Pair<Int, Uniforms>>()
-    private var presentProgram = 0
-    private var present = Uniforms()
+    /** The programs built so far in this context. */
+    private val programs = EffectPrograms { source -> GlProgram(GlPrograms.build(LightPlayShaders.VERTEX, source)) }
+
+    /** Used again for every picture. */
+    private val frame = EffectFrame()
 
     /** Two textures and framebuffers per layer, as many layers as [allocatedLayers]. */
     private val textures = IntArray(2 * MAX_LAYERS)
@@ -81,9 +91,7 @@ internal class LightPlayRenderer(private val onFailure: (Throwable) -> Unit) : G
         // A new context: everything of the old one is gone with it.
         allocatedLayers = 0
         lastStepNanos = 0L
-        scenes.clear()
-        presentProgram = GlPrograms.build(LightPlayShaders.VERTEX, LightPlayShaders.PRESENT)
-        present = Uniforms.of(presentProgram)
+        programs.clear()
         GLES30.glDisable(GLES30.GL_DEPTH_TEST)
         GLES30.glDisable(GLES30.GL_BLEND)
         GLES30.glDisable(GLES30.GL_DITHER)
@@ -98,21 +106,42 @@ internal class LightPlayRenderer(private val onFailure: (Throwable) -> Unit) : G
 
     override fun onDrawFrame(unused: GL10?) {
         val current = look
-        if (failed || current == null || width == 0 || height == 0) {
+        if (current == null || failures.affect(current.effect) || width == 0 || height == 0) {
+            // A failed picture may have left a framebuffer of its own bound.
+            GLES30.glBindFramebuffer(GLES30.GL_FRAMEBUFFER, 0)
             GLES30.glClearColor(0f, 0f, 0f, 1f)
             GLES30.glClear(GLES30.GL_COLOR_BUFFER_BIT)
             return
         }
         guarded {
             val now = System.nanoTime()
-            if (current.moves) drawMoving(current, now) else drawStill(current)
+            when {
+                current.scene != null -> drawEffect(current, current.scene, now)
+                current.moves -> drawMoving(current, now)
+                else -> drawStill(current)
+            }
         }
     }
 
-    /** The scene program of [style] and its uniforms, built on first use. */
-    private fun scene(style: LightPlayStyle): Pair<Int, Uniforms> = scenes.getOrPut(style) {
-        val program = GlPrograms.build(LightPlayShaders.VERTEX, LightPlayShaders.scene(style))
-        program to Uniforms.of(program)
+    /** The scene program of [style], built on first use. */
+    private fun scene(style: LightPlayStyle): GlProgram =
+        programs.of(SunriseEffect.LIGHT_PLAY, style) { LightPlayShaders.scene(style) }
+
+    /** One picture of an effect with an [EffectShader], which needs nothing of the picture before. */
+    private fun drawEffect(current: LightPlayLook, scene: EffectScene, now: Long) {
+        // The light play may have been shown before, and may come back: its trails start anew then.
+        releaseTargets()
+        lastStepNanos = 0L
+        val program = programs.of(current.effect, current.effect) {
+            EffectShader.program(requireNotNull(EffectShader.of(current.effect)).source)
+        }
+        GLES30.glBindFramebuffer(GLES30.GL_FRAMEBUFFER, 0)
+        GLES30.glViewport(0, 0, width, height)
+        GLES30.glUseProgram(program.id)
+        setShared(program.shared, current, if (current.moves) time(now) else 0f, step = 1f, now = now.takeIf { current.moves })
+        frame.timeMillis = if (current.moves) System.currentTimeMillis() else 0L
+        scene.write(frame, program)
+        GLES30.glDrawArrays(GLES30.GL_TRIANGLES, 0, 3)
     }
 
     private fun drawMoving(current: LightPlayLook, now: Long) {
@@ -129,8 +158,9 @@ internal class LightPlayRenderer(private val onFailure: (Throwable) -> Unit) : G
         GLES30.glViewport(0, 0, width, height)
         GLES30.glActiveTexture(GLES30.GL_TEXTURE0)
         for (layer in styles.indices) {
-            val (program, scene) = scene(styles[layer])
-            GLES30.glUseProgram(program)
+            val program = scene(styles[layer])
+            val scene = program.shared
+            GLES30.glUseProgram(program.id)
             val target = 1 - newest[layer]
             GLES30.glBindFramebuffer(GLES30.GL_FRAMEBUFFER, framebuffers[2 * layer + target])
             GLES30.glBindTexture(GLES30.GL_TEXTURE_2D, textures[2 * layer + newest[layer]])
@@ -143,8 +173,10 @@ internal class LightPlayRenderer(private val onFailure: (Throwable) -> Unit) : G
         }
 
         // To the screen, with the sky and the sun disc.
+        val presentProgram = programs.of(SunriseEffect.LIGHT_PLAY, PRESENT_KEY) { LightPlayShaders.PRESENT }
+        val present = presentProgram.shared
         GLES30.glBindFramebuffer(GLES30.GL_FRAMEBUFFER, 0)
-        GLES30.glUseProgram(presentProgram)
+        GLES30.glUseProgram(presentProgram.id)
         setShared(present, current, seconds, step, now)
         for (layer in 0 until MAX_LAYERS) {
             GLES30.glActiveTexture(GLES30.GL_TEXTURE0 + layer)
@@ -166,8 +198,9 @@ internal class LightPlayRenderer(private val onFailure: (Throwable) -> Unit) : G
         needsClear = true
         GLES30.glBindFramebuffer(GLES30.GL_FRAMEBUFFER, 0)
         GLES30.glViewport(0, 0, width, height)
-        val (program, scene) = scene(current.style)
-        GLES30.glUseProgram(program)
+        val program = scene(current.style)
+        val scene = program.shared
+        GLES30.glUseProgram(program.id)
         setShared(scene, current, seconds = 0f, step = 1f, now = null)
         GLES30.glUniform1f(scene.feedback, 0f)
         GLES30.glUniform1f(scene.final, 1f)
@@ -177,7 +210,7 @@ internal class LightPlayRenderer(private val onFailure: (Throwable) -> Unit) : G
     /** Seconds since the start, wrapped so that the float keeps its precision on long runs. */
     private fun time(now: Long): Float = ((now - startNanos) / NANOS_PER_SECOND % TIME_WRAP_SECONDS).toFloat()
 
-    /** The uniforms both programs share. [now] null means no pulse. */
+    /** The uniforms all programs share. [now] null means no pulse. */
     private fun setShared(uniforms: Uniforms, current: LightPlayLook, seconds: Float, step: Float, now: Long?) {
         val sound = if (now != null && current.pulseAmplitude > 0f) pulse else null
         val beat = if (sound != null && now != null) sound.beatAt(now) * current.pulseAmplitude else 0f
@@ -240,13 +273,13 @@ internal class LightPlayRenderer(private val onFailure: (Throwable) -> Unit) : G
         newest.fill(0)
     }
 
-    /** Runs [block]; a failure stops the drawing for good and is handed on once. */
+    /** Runs [block]; a failure stops the drawing of its effect or of all for good and is handed on once. */
     private inline fun guarded(block: () -> Unit) {
-        if (failed) return
+        if (failures.all) return
         try {
             block()
         } catch (e: RuntimeException) {
-            failed = true
+            failures = failures.with(e)
             onFailure(e)
         }
     }
@@ -257,10 +290,29 @@ internal class LightPlayRenderer(private val onFailure: (Throwable) -> Unit) : G
 
         /** The layered style keeps one feedback pair per single style. */
         const val MAX_LAYERS = 3
+
+        /** The key of the program that puts the light play on the screen, beside those of its styles. */
+        const val PRESENT_KEY = "present"
     }
 }
 
-/** The uniform locations of a program, looked up once instead of every frame; -1 where the program has none. */
+/**
+ * A built program with the locations of its uniforms, looked up once instead of every frame.
+ *
+ * @property shared The uniforms of the light play and of [LightPlayShaders.HEADER].
+ */
+private class GlProgram(val id: Int) : UniformWriter {
+    val shared = Uniforms.of(id)
+    private val own = HashMap<String, Int>()
+
+    override fun float(name: String, value: Float) = GLES30.glUniform1f(at(name), value)
+
+    override fun floats(name: String, values: FloatArray) = GLES30.glUniform1fv(at(name), values.size, values, 0)
+
+    private fun at(name: String): Int = own.getOrPut(name) { GLES30.glGetUniformLocation(id, name) }
+}
+
+/** The locations of the shared uniforms in a program; -1 where the program has none. */
 private data class Uniforms(
     val time: Int = -1,
     val progress: Int = -1,

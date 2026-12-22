@@ -110,6 +110,8 @@ internal object AlarmJson {
         int("screenLightPlayFramesPerSecond", { it.screenLightPlayFramesPerSecond }) { e, v ->
             e.copy(screenLightPlayFramesPerSecond = v)
         },
+        // Stays the text of its column like the looks per weekday, which reading checks on its own.
+        string("screenExtendedEffects", { it.screenExtendedEffects }) { e, v -> e.copy(screenExtendedEffects = v) },
     )
 
     /** The columns that go into the file, in the order they are written. */

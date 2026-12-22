@@ -25,6 +25,7 @@ import de.sununtouch.smartsunrise.domain.ScheduledRun
 import de.sununtouch.smartsunrise.domain.ScheduledWake
 import de.sununtouch.smartsunrise.domain.ScreenLight
 import de.sununtouch.smartsunrise.domain.SunriseEffect
+import de.sununtouch.smartsunrise.ui.lightplay.EffectPrograms
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -61,6 +62,10 @@ class TestAlarmReceiver : BroadcastReceiver() {
         val ledAt = intent.instantAfter(now, "ledIn")
         val soundAt = intent.instantAfter(now, "leadSoundIn")
 
+        // For example --es breakShader PLASMA_EXTENDED: its shaders do not compile, to see the fallback. An effect that
+        // failed stays on its fallback until the process of the app ends.
+        EffectPrograms.brokenEffect = intent.getStringExtra("breakShader")?.let(SunriseEffect::valueOf)
+
         val alarm = Alarm(
             name = intent.getStringExtra("name") ?: "Test",
             time = wakeTime.toLocalTime(),
@@ -90,6 +95,13 @@ class TestAlarmReceiver : BroadcastReceiver() {
                     lightPlayScale = intent.getStringExtra("lightPlayScale")?.let(LightPlayScale::valueOf)
                         ?: light.lightPlayScale,
                     lightPlayFramesPerSecond = intent.getIntExtra("lightPlayFps", light.lightPlayFramesPerSecond),
+                    // For example --es effect PLASMA_EXTENDED --ei plasmaSize 150 --ei plasmaSpeed 200 --ei plasmaSwirl 80;
+                    // pulse, scale and frame rate are those of the light play above.
+                    plasmaSizePercent = intent.getIntExtra("plasmaSize", light.plasmaSizePercent),
+                    plasmaSpeedPercent = intent.getIntExtra("plasmaSpeed", light.plasmaSpeedPercent),
+                    extendedEffects = light.extendedEffects.copy(
+                        plasmaSwirlPercent = intent.getIntExtra("plasmaSwirl", light.extendedEffects.plasmaSwirlPercent),
+                    ),
                 )
             },
             ledLight = LedLight(enabled = ledAt != null, gradual = intent.getBooleanExtra("ledGradual", false)),

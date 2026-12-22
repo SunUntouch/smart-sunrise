@@ -69,6 +69,7 @@ internal object DayLooksJson {
         .put("lightPlayPulse", look.lightPlayPulse.name)
         .put("lightPlayScale", look.lightPlayScale.name)
         .put("lightPlayFramesPerSecond", look.lightPlayFramesPerSecond)
+        .put("extendedEffects", ExtendedEffectsJson.toJson(look.extendedEffects))
 
     private fun decodeLook(json: JSONObject): ScreenLight {
         val default = ScreenLight()
@@ -100,6 +101,7 @@ internal object DayLooksJson {
             lightPlayFramesPerSecond = ShaderTuning.frameRateOrDefault(
                 json.optInt("lightPlayFramesPerSecond", default.lightPlayFramesPerSecond),
             ),
+            extendedEffects = ExtendedEffectsJson.fromJson(json.optJSONObject("extendedEffects")),
         )
     }
 

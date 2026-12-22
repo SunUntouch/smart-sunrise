@@ -62,7 +62,7 @@ void main() {
 }
 """
 
-    /** The uniforms and helpers every program starts with, the only ones a [LightPlaySnippet] may use. */
+    /** The uniforms and helpers every program starts with, also that of an [EffectShader]; a [LightPlaySnippet] may use no others. */
     const val HEADER = """#version 300 es
 precision highp float;
 uniform float uProgress;
@@ -125,13 +125,17 @@ float noise(vec2 p) {
     return mix(mix(hash(i), hash(i + vec2(1.0, 0.0)), u.x), mix(hash(i + vec2(0.0, 1.0)), hash(i + vec2(1.0, 1.0)), u.x), u.y);
 }
 
-// The sun disc is added here, sharp, and not fed back. Soft tone mapping keeps the added light from clipping, and noise
-// of one step hides the banding of dark gradients.
+// Noise of one step of a color channel, which hides the banding of dark gradients.
+float grain() {
+    float n = fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715))));
+    return (n - 0.5) / 255.0;
+}
+
+// The sun disc is added here, sharp, and not fed back. Soft tone mapping keeps the added light from clipping.
 vec3 finish(vec3 light, vec2 uv) {
     float disc = smoothstep(0.075 + 0.015 * min(uBeat, 1.0), 0.06, length(fromSun(uv)));
     vec3 c = 1.0 - exp(-1.4 * (sky(uv, uProgress) + light + 1.6 * disc * sunColor(uProgress)));
-    float n = fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715))));
-    return c + (n - 0.5) / 255.0;
+    return c + grain();
 }
 """
 

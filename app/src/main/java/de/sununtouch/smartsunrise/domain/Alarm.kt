@@ -251,11 +251,12 @@ data class AlarmVibration(
  * @property glowPercent Width of the glow around the sun in the range 0..100, from a sharp disc to a
  * glow across the whole sky, for [SunriseEffect.RISING_SUN].
  * @property lightPlayStyle What the light adds to its picture, for [SunriseEffect.LIGHT_PLAY].
- * @property lightPlayPulse How strongly the light pulses with the playing sound of the alarm, for
- * [SunriseEffect.LIGHT_PLAY]. Off by default, as a new optional feature.
- * @property lightPlayScale How large the computed picture is, for [SunriseEffect.LIGHT_PLAY].
- * @property lightPlayFramesPerSecond How often the light is drawn, one of [ShaderTuning.FRAME_RATES], for
- * [SunriseEffect.LIGHT_PLAY].
+ * @property lightPlayPulse How strongly the light pulses with the playing sound of the alarm, shared by all extended
+ * effects like the two below, which came with the light play. Off by default, as a new optional feature.
+ * @property lightPlayScale How large the computed picture is, for all extended effects.
+ * @property lightPlayFramesPerSecond How often the light is drawn, one of [ShaderTuning.FRAME_RATES], for all extended
+ * effects.
+ * @property extendedEffects What only the extended effects have, see [ExtendedEffects].
  */
 data class ScreenLight(
     val enabled: Boolean = true,
@@ -288,6 +289,7 @@ data class ScreenLight(
     val lightPlayPulse: LightPlayPulse = ShaderTuning.DEFAULT_PULSE,
     val lightPlayScale: LightPlayScale = ShaderTuning.DEFAULT_SCALE,
     val lightPlayFramesPerSecond: Int = ShaderTuning.DEFAULT_FRAMES_PER_SECOND,
+    val extendedEffects: ExtendedEffects = ExtendedEffects(),
     val dayLooks: Map<DayOfWeek, ScreenLight> = emptyMap(),
 ) {
     /**
@@ -308,6 +310,34 @@ data class ScreenLight(
             rotationEffects = emptySet(),
             dayLooks = emptyMap(),
         )
+    }
+
+    /**
+     * This light with [effect]. Leaving a simple effect for an extended one remembers it, so that the way back from an
+     * effect without a simple variant leads there. All settings of both stay.
+     */
+    fun withEffect(effect: SunriseEffect): ScreenLight = copy(
+        effect = effect,
+        extendedEffects = if (effect.isExtended && !this.effect.isExtended) {
+            extendedEffects.copy(lastSimpleEffect = this.effect)
+        } else {
+            extendedEffects
+        },
+    )
+
+    /**
+     * This light with the extended variant of its effect, or with the simple one. The effect stays the same where it has
+     * both; else it becomes the extended plasma, or on the way back the last chosen simple effect. That one also comes
+     * back when the extended plasma only stood in for it, so that a look at the extended effects changes nothing.
+     */
+    fun withVariant(isExtended: Boolean): ScreenLight {
+        val last = extendedEffects.lastSimpleEffect
+        return when {
+            effect.isExtended == isExtended -> this
+            isExtended -> withEffect(effect.extendedVariant ?: SunriseEffect.PLASMA_EXTENDED)
+            effect == SunriseEffect.PLASMA_EXTENDED && last.extendedVariant == null -> withEffect(last)
+            else -> withEffect(effect.simpleVariant ?: last)
+        }
     }
 
     /** Gives all [days] the same look, for setting several weekdays at once. */
@@ -342,7 +372,13 @@ enum class SunSizeMode { CONSTANT, GROWING, SHRINKING }
 /** The edge of the screen that the sun rises from. */
 enum class SunDirection { FROM_BOTTOM, FROM_TOP }
 
-/** What the screen shows during the light phase. */
+/**
+ * What the screen shows during the light phase. The simple effects are computed by the processor, the extended ones on the
+ * graphics chip (smart-sunrise#114).
+ *
+ * The database stores the names, and the rotation goes through the values in this order: new values go at the end, and
+ * none is renamed.
+ */
 enum class SunriseEffect {
     /** The whole screen fades through the sunrise colors. */
     GRADIENT,
@@ -361,7 +397,30 @@ enum class SunriseEffect {
      * before, moved and dimmed a little, with new light on top (smart-sunrise#104). See [LightPlayStyle].
      */
     LIGHT_PLAY,
+
+    /** The clouds of [PLASMA], swirled into each other, drawn on the graphics chip. */
+    PLASMA_EXTENDED,
     ;
+
+    /** Whether the effect is drawn on the graphics chip. */
+    val isExtended: Boolean
+        get() = this in EXTENDED
+
+    /** The simple variant of the same effect, a simple effect itself, or null for the light play, which has none. */
+    val simpleVariant: SunriseEffect?
+        get() = when (this) {
+            GRADIENT, RISING_SUN, PLASMA, MANDELBROT -> this
+            PLASMA_EXTENDED -> PLASMA
+            LIGHT_PLAY -> null
+        }
+
+    /** The extended variant of the same effect, an extended effect itself, or null while there is none. */
+    val extendedVariant: SunriseEffect?
+        get() = if (isExtended) this else EXTENDED.firstOrNull { it.simpleVariant == this }
+
+    /** What a device shows that cannot draw this effect: always a simple one, which needs no graphics chip. */
+    val fallback: SunriseEffect
+        get() = simpleVariant ?: PLASMA
 
     companion object {
         /**
@@ -370,6 +429,12 @@ enum class SunriseEffect {
          * old order, so the random looks of existing alarms stay what they were before the light play came.
          */
         val AUTOMATIC: List<SunriseEffect> = listOf(GRADIENT, RISING_SUN, PLASMA, MANDELBROT)
+
+        /** The simple effects in the order the settings list them. */
+        val SIMPLE: List<SunriseEffect> = listOf(GRADIENT, RISING_SUN, PLASMA, MANDELBROT)
+
+        /** The extended effects in the order the settings list them: like [SIMPLE], then those without a simple variant. */
+        val EXTENDED: List<SunriseEffect> = listOf(PLASMA_EXTENDED, LIGHT_PLAY)
     }
 }
 
