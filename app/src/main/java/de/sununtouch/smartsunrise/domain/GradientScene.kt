@@ -13,7 +13,7 @@ import kotlin.random.Random
  * alarm screen. The formulas follow the shader (`GradientShader`) and have to change with it.
  *
  * The clouds are parts of the sky where the sunrise has not come as far yet: they show an earlier color of the simple
- * gradient, which is darker or nearer to the first color.
+ * gradient, which is darker or nearer to the first color, and are at least a little darker than the clear sky.
  *
  * @param mapColor Changes every color, such as the brightness limit of the sky behind the app. Null for the colors as
  * they are.
@@ -48,21 +48,21 @@ class GradientScene(
 
     /**
      * The colors that can lie behind a text at a [progress] of the sunrise, from the clear sky to the thickest cloud.
-     * With the pulse, a thin cloud can come and go even where none is set.
+     * The pulse only makes clouds thinner, so it adds none.
      */
-    fun colorsAt(progress: Float): List<Int> {
-        val depth = if (light.lightPlayPulse == LightPlayPulse.OFF) clouds.depth else max(clouds.depth, GradientClouds.PULSE_DEPTH)
-        return List(COLOR_STEPS + 1) { step -> colorAt(progress, step.toFloat() / COLOR_STEPS, depth) }
-    }
+    fun colorsAt(progress: Float): List<Int> =
+        List(COLOR_STEPS + 1) { step -> colorAt(progress, step.toFloat() / COLOR_STEPS, clouds.depth) }
 
     /** The color of a cloud of medium thickness at a [progress] of the sunrise. */
     fun typicalColorAt(progress: Float): Int = colorAt(progress, 0.5f, clouds.depth)
 
     private fun colorAt(progress: Float, cloud: Float, depth: Float): Int {
         val clear = progress.coerceIn(0f, 1f)
-        val reached = clear * (1f - depth * cloud)
-        // Never brighter than the clear sky, also where the second color is the darker one.
-        fun channel(shift: Int) = min(channelAt(reached, shift), channelAt(clear, shift)).roundToInt() shl shift
+        val behind = depth * cloud
+        val reached = clear * (1f - behind)
+        // Always a little darker than the clear sky, also where an earlier color is as bright or brighter.
+        fun channel(shift: Int) =
+            min(channelAt(reached, shift), channelAt(clear, shift) * (1f - CLOUD_SHADE * behind)).roundToInt() shl shift
         return BLACK or channel(16) or channel(8) or channel(0)
     }
 
@@ -93,6 +93,9 @@ class GradientScene(
     private companion object {
         const val BLACK = 0xFF000000.toInt()
         const val COLOR_STEPS = 4
+
+        /** How much darker than the clear sky a cloud is at least, as a share of how far it is behind. */
+        const val CLOUD_SHADE = 0.5f
     }
 }
 
@@ -147,9 +150,6 @@ class GradientClouds(light: ScreenLight, seed: Int) {
 
         /** At 100 % the thickest clouds are only half as far into the sunrise as the clear sky. */
         const val MAX_DEPTH = 0.5f
-
-        /** The depth of the clouds the pulse brings along where there are fewer, as it needs something to move. */
-        const val PULSE_DEPTH = 0.1f
 
         /** The noise of the shaders repeats after this many cells. */
         const val PERIOD = 289.0

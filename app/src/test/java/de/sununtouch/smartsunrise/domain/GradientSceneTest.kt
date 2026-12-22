@@ -79,6 +79,18 @@ class GradientSceneTest {
         assertTrue(spread(100) > spread(40))
     }
 
+    /** An earlier color is as bright or brighter then, so the clouds need a shade of their own. */
+    @Test
+    fun `clouds show with equal colors and with a darker second color at any time`() {
+        val orange = 0xFFFF8000.toInt()
+        listOf(orange, 0xFF402000.toInt()).forEach { end ->
+            listOf(0.6f, 0.8f, 1f).forEach { progress ->
+                val reds = picture(light.copy(startColor = orange, endColor = end).clouds(100), progress).map { channels(it)[0] }
+                assertTrue("$progress: ${reds.min()}..${reds.max()}", reds.min() < reds.max() * 0.85f)
+            }
+        }
+    }
+
     @Test
     fun `the seed chooses the clouds and the time moves them`() {
         val now = picture(light, 1f)
@@ -120,7 +132,6 @@ class GradientSceneTest {
         }
         val clear = light.clouds(0)
         assertEquals(1, GradientScene(clear).colorsAt(0.8f).distinct().size)
-        assertTrue(GradientScene(clear.copy(lightPlayPulse = LightPlayPulse.GENTLE)).colorsAt(0.8f).distinct().size > 1)
     }
 
     private companion object {

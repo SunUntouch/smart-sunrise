@@ -5,7 +5,7 @@ import de.sununtouch.smartsunrise.domain.ScreenLight
 
 /**
  * The extended gradient: the colors of `SunriseTimeline` with soft clouds that drift across them. A cloud is a part of the
- * sky where the sunrise has not come as far yet. Without clouds and pulse it shows the same as the simple gradient.
+ * sky where the sunrise has not come as far yet. Without clouds it shows the same as the simple gradient.
  *
  * The steps between two dark shades are hidden by the `grain` that every effect gets, one shade wide, which is all it
  * takes. Cost per pixel: three calls of `noise` and two sines. `GradientScene` computes the same for stills: change both
@@ -44,13 +44,11 @@ float gradient_cloud(vec2 uv) {
 
 vec3 effect(vec2 uv) {
     vec3 clear = gradient_color(uProgress);
-    // The pulse lights the clouds up towards the clear sky, never above it. Where there are none, the sound brings thin
-    // ones along, as a clear sky already has its brightest color.
-    float depth = max(uGradientDepth, 0.1 * min(uLevel, 1.0));
-    if (depth <= 0.0) return clear;
-    depth *= 1.0 - min(0.2 * uLevel + 0.3 * uBeat, 0.8);
-    // Never brighter than the clear sky, also where the second color is the darker one.
-    return min(gradient_color(uProgress * (1.0 - depth * gradient_cloud(uv))), clear);
+    if (uGradientDepth <= 0.0) return clear;
+    // The pulse lights the clouds up towards the clear sky, never above it. A clear sky already has its brightest color.
+    float behind = uGradientDepth * (1.0 - min(0.2 * uLevel + 0.3 * uBeat, 0.8)) * gradient_cloud(uv);
+    // A cloud is always a little darker than the clear sky, also where an earlier color is as bright or brighter.
+    return min(gradient_color(uProgress * (1.0 - behind)), clear * (1.0 - 0.5 * behind));
 }
 """
 
