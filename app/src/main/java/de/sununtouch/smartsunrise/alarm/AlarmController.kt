@@ -151,16 +151,20 @@ class AlarmController(
     }
 
     /**
-     * Stores the changed [alarm] and replans it. A new time or new days plan from now, any other change keeps a run that
-     * ended during its light ended, see [NextAlarmCalculator.replanFrom].
+     * Changes the alarm [id] by [change] and replans it. A new time or new days plan from now, any other change keeps a
+     * run that ended during its light ended, see [NextAlarmCalculator.replanFrom]. Does nothing for an alarm that is gone.
+     *
+     * [change] gets the alarm as stored right now, read within the lock, and is to change only the fields its caller
+     * means to change. An alarm read before, such as the one an editor started from minutes ago, would write back its old
+     * state of everything else, such as a skip or a switch from the notification in the meantime (smart-sunrise#110).
      */
-    suspend fun update(alarm: Alarm): Unit = planning {
-        AppLog.i(TAG, "Alarm ${alarm.id} changed: ${alarm.time}, days ${alarm.repeatDays.size}, ${if (alarm.enabled) "on" else "off"}")
-        val changed = alarm.copy(snoozedUntil = null, unansweredRuns = 0, snoozeCount = 0)
-        val from = repository.get(alarm.id)?.let { stored -> NextAlarmCalculator.replanFrom(stored, changed, now()) } ?: now()
-        storeAndPlan(changed, from)
+    suspend fun update(id: Long, change: (Alarm) -> Alarm): Unit = planning {
+        val stored = repository.get(id) ?: return@planning
+        val changed = change(stored).copy(id = id, snoozedUntil = null, unansweredRuns = 0, snoozeCount = 0)
+        AppLog.i(TAG, "Alarm $id changed: ${changed.time}, days ${changed.repeatDays.size}, ${if (changed.enabled) "on" else "off"}")
+        storeAndPlan(changed, NextAlarmCalculator.replanFrom(stored, changed, now()))
         // A snooze waiting in the service belongs to the old state, and stopping it would settle the new one.
-        runControl.abandonSnooze(alarm.id)
+        runControl.abandonSnooze(id)
     }
 
     /**

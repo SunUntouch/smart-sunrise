@@ -1,6 +1,9 @@
 package de.sununtouch.smartsunrise.remote
 
 import android.app.Application
+import de.sununtouch.smartsunrise.data.AlarmDao
+import de.sununtouch.smartsunrise.data.AlarmEntity
+import de.sununtouch.smartsunrise.data.AlarmRepository
 import de.sununtouch.smartsunrise.domain.Alarm
 import de.sununtouch.smartsunrise.domain.AlarmLock
 import de.sununtouch.smartsunrise.domain.DismissTask
@@ -627,5 +630,43 @@ class RemoteCommandExecutorTest {
         assertEquals("test", log.last().client)
         assertEquals("state.snapshot", log.last().op)
         assertEquals(RemoteStatus.DONE, log.last().status)
+    }
+
+    /** Reads as usual, but runs [between] once right after the first read, as if it came in just then. */
+    private class InterruptingDao(private val real: AlarmDao, private val between: suspend () -> Unit) : AlarmDao by real {
+        private var pending = true
+
+        override suspend fun findById(id: Long): AlarmEntity? {
+            val read = real.findById(id)
+            if (pending) {
+                pending = false
+                between()
+            }
+            return read
+        }
+    }
+
+    @Test
+    fun updateKeepsASkipThatCameInAfterItReadTheAlarm() = runTest {
+        val id = addAlarm()
+        // The executor reads the alarm before it waits for the planning lock, and the skip from the notification
+        // gets in right then (smart-sunrise#110).
+        val reading = AlarmRepository(InterruptingDao(harness.database.alarmDao()) { harness.controller.skipNextRun(id) })
+        val executor = RemoteCommandExecutor(
+            harness.controller,
+            reading,
+            harness.runPort,
+            RemoteStateStore(harness.directory),
+            { harness.settings },
+        ) { harness.now }
+
+        val result = executor.execute(harness.command("alarm.update", mapOf("alarmId" to id, "time" to "06:45")))
+
+        assertEquals(RemoteStatus.DONE, result.status)
+        val after = repository.get(id)!!
+        assertEquals(LocalTime.of(6, 45), after.time)
+        assertEquals(LocalDate.of(2026, 6, 1), after.skippedDate)
+        // Skipped today, so the new time rings tomorrow.
+        assertEquals(harness.now.plusDays(1).withHour(6).withMinute(45).toInstant(), after.plannedWakeAt)
     }
 }
