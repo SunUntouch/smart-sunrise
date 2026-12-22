@@ -205,11 +205,12 @@ private fun TimeLapseContent(
 ) {
     var progress by remember { mutableFloatStateOf(0f) }
     var fractalPicture by remember { mutableIntStateOf(0) }
-    val currentEffect by rememberUpdatedState(light.effect)
-    val isLightPlayAvailable = LightPlaySupport.isAvailable(LocalContext.current)
+    // As the alarm would show it on this device.
+    val drawnLight = LightPlaySupport.shownLight(light, LightPlaySupport.isAvailable(LocalContext.current, light.effect))
+    val currentEffect by rememberUpdatedState(drawnLight.effect)
     val previewPictures by rememberUpdatedState(light.fractalJumps * PREVIEW_FRACTAL_PLACES)
     // Follows the phone like the alarm screen does, so that the preview shows what the alarm would show.
-    val isFlat = rememberDevicePose(enabled = light.effect == SunriseEffect.RISING_SUN).isFlat
+    val isFlat = rememberDevicePose(enabled = drawnLight.effect == SunriseEffect.RISING_SUN).isFlat
     val flatness by animateFloatAsState(if (isFlat) 1f else 0f, tween(POSE_FADE_MILLIS), label = "flatness")
     // Saved, as turning the phone must not reset what has just been chosen here.
     var showControls by rememberSaveable { mutableStateOf(false) }
@@ -261,16 +262,16 @@ private fun TimeLapseContent(
             }
         }
         Box(modifier = Modifier.fillMaxSize()) {
-            if (light.effect == SunriseEffect.RISING_SUN) {
-                SunSceneCanvas(light, progress, flatness, Modifier.fillMaxSize())
-            } else if (light.effect == SunriseEffect.LIGHT_PLAY && isLightPlayAvailable) {
-                // The real renderer, as a still would not show what this effect is about.
-                LightPlay(light, { progress }, Modifier.fillMaxSize())
-            } else if (light.effect == SunriseEffect.PLASMA || light.effect == SunriseEffect.LIGHT_PLAY) {
-                PlasmaCanvas(light, progress, effectSeed, Modifier.fillMaxSize())
-            } else if (light.effect == SunriseEffect.MANDELBROT) {
+            if (drawnLight.effect.isExtended) {
+                // The real renderer, as a still would not show what these effects are about.
+                LightPlay(drawnLight, { progress }, effectSeed, Modifier.fillMaxSize())
+            } else if (drawnLight.effect == SunriseEffect.RISING_SUN) {
+                SunSceneCanvas(drawnLight, progress, flatness, Modifier.fillMaxSize())
+            } else if (drawnLight.effect == SunriseEffect.PLASMA) {
+                PlasmaCanvas(drawnLight, progress, effectSeed, Modifier.fillMaxSize())
+            } else if (drawnLight.effect == SunriseEffect.MANDELBROT) {
                 MandelbrotCanvas(
-                    light = light,
+                    light = drawnLight,
                     progress = progress,
                     seed = effectSeed,
                     modifier = Modifier.fillMaxSize(),
@@ -278,7 +279,7 @@ private fun TimeLapseContent(
                 )
             } else {
                 val start = Instant.EPOCH
-                val timeline = SunriseTimeline(light, start, start.plus(PREVIEW_SPAN), PREVIEW_BRIGHTNESS_STEPS)
+                val timeline = SunriseTimeline(drawnLight, start, start.plus(PREVIEW_SPAN), PREVIEW_BRIGHTNESS_STEPS)
                 val moment = start.plusMillis((PREVIEW_SPAN.toMillis() * progress).toLong())
                 Box(
                     modifier = Modifier

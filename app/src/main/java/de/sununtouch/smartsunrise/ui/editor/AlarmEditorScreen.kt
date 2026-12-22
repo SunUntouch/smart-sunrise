@@ -4,6 +4,7 @@ import android.view.WindowManager
 import android.widget.Toast
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.LocalActivity
+import androidx.annotation.StringRes
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -101,6 +102,7 @@ import de.sununtouch.smartsunrise.domain.AlarmSound
 import de.sununtouch.smartsunrise.domain.AlarmVibration
 import de.sununtouch.smartsunrise.domain.AppSettings
 import de.sununtouch.smartsunrise.domain.DismissTaskKind
+import de.sununtouch.smartsunrise.domain.ExtendedEffects
 import de.sununtouch.smartsunrise.domain.FractalQuality
 import de.sununtouch.smartsunrise.domain.LeadSound
 import de.sununtouch.smartsunrise.domain.LedLight
@@ -543,7 +545,7 @@ private fun sunriseSummary(alarm: Alarm): String {
     val light = alarm.screenLight
     if (!light.enabled) return stringResource(R.string.value_off)
     return listOf(
-        stringResource(light.effect.labelRes),
+        light.effect.fullLabel(),
         stringResource(R.string.editor_summary_lead, light.leadMinutes),
         stringResource(R.string.editor_summary_brightness, light.brightnessPercent),
     ).joinToString(SUMMARY_SEPARATOR)
@@ -1137,7 +1139,7 @@ private fun VariationControls(light: ScreenLight, onChange: (ScreenLight) -> Uni
         optionLabel = { stringResource(it.labelRes) },
         onSelect = { variation ->
             // Starts with the effects the app may pick by itself, as an empty choice would look as if nothing
-            // happened; the light play joins only when chosen.
+            // happened; the extended effects join only when chosen.
             val effects = if (variation == SunriseVariation.ROTATE_EFFECTS && light.rotationEffects.isEmpty()) {
                 SunriseEffect.AUTOMATIC.toSet()
             } else {
@@ -1153,18 +1155,9 @@ private fun VariationControls(light: ScreenLight, onChange: (ScreenLight) -> Uni
             text = stringResource(R.string.sunrise_variation_per_day_hint),
             style = MaterialTheme.typography.bodyMedium,
         )
-        SunriseVariation.ROTATE_EFFECTS -> FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            SunriseEffect.entries.forEach { effect ->
-                val isChosen = effect in light.rotationEffects
-                FilterChip(
-                    selected = isChosen,
-                    onClick = {
-                        val effects = if (isChosen) light.rotationEffects - effect else light.rotationEffects + effect
-                        onChange(light.copy(rotationEffects = effects))
-                    },
-                    label = { Text(stringResource(effect.labelRes)) },
-                )
-            }
+        SunriseVariation.ROTATE_EFFECTS -> Column {
+            RotationChips(R.string.sunrise_variant_simple, SunriseEffect.SIMPLE, light, onChange)
+            RotationChips(R.string.sunrise_variant_extended, SunriseEffect.EXTENDED, light, onChange)
         }
         SunriseVariation.RANDOM -> LabeledSwitch(
             label = stringResource(R.string.sunrise_random_colors),
@@ -1174,19 +1167,63 @@ private fun VariationControls(light: ScreenLight, onChange: (ScreenLight) -> Uni
     }
 }
 
-/** The look of the sunrise except for its colors, for the floating panel of the time-lapse. */
+/** One group of effects to rotate through, with its name above. */
+@Composable
+private fun RotationChips(
+    @StringRes title: Int,
+    effects: List<SunriseEffect>,
+    light: ScreenLight,
+    onChange: (ScreenLight) -> Unit,
+) {
+    Text(stringResource(title), style = MaterialTheme.typography.bodyLarge)
+    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        effects.forEach { effect ->
+            val isChosen = effect in light.rotationEffects
+            val name = effect.fullLabel()
+            FilterChip(
+                selected = isChosen,
+                onClick = {
+                    val chosen = if (isChosen) light.rotationEffects - effect else light.rotationEffects + effect
+                    onChange(light.copy(rotationEffects = chosen))
+                },
+                // Read aloud, a chip stands without the name of its group.
+                label = { Text(stringResource(effect.labelRes), Modifier.semantics { contentDescription = name }) },
+            )
+        }
+    }
+}
+
+/**
+ * The look of the sunrise except for its colors, for the floating panel of the time-lapse: simple or extended first, then
+ * the effect, then what can be set for it (smart-sunrise#114, draft A).
+ */
 @Composable
 internal fun SunriseControls(light: ScreenLight, onChange: (ScreenLight) -> Unit) {
     ChoiceRow(
-        options = SunriseEffect.entries,
-        selected = light.effect,
-        label = { stringResource(it.labelRes) },
-        onSelect = { onChange(light.copy(effect = it)) },
+        options = listOf(false, true),
+        selected = light.effect.isExtended,
+        label = { stringResource(if (it) R.string.sunrise_variant_extended else R.string.sunrise_variant_simple) },
+        onSelect = { onChange(light.withVariant(isExtended = it)) },
     )
-    if (light.effect == SunriseEffect.RISING_SUN) SunControls(light, onChange)
-    if (light.effect == SunriseEffect.PLASMA) PlasmaControls(light, onChange)
-    if (light.effect == SunriseEffect.MANDELBROT) FractalControls(light, onChange)
-    if (light.effect == SunriseEffect.LIGHT_PLAY) LightPlayControls(light, onChange)
+    if (light.effect.isExtended) {
+        Text(stringResource(R.string.sunrise_variant_extended_hint), style = MaterialTheme.typography.bodyMedium)
+    }
+    ChoiceDropdown(
+        label = stringResource(R.string.sunrise_effect),
+        options = if (light.effect.isExtended) SunriseEffect.EXTENDED else SunriseEffect.SIMPLE,
+        selected = light.effect,
+        optionLabel = { stringResource(it.labelRes) },
+        onSelect = { onChange(light.withEffect(it)) },
+    )
+    when (light.effect) {
+        SunriseEffect.GRADIENT -> Unit
+        SunriseEffect.RISING_SUN -> SunControls(light, onChange)
+        SunriseEffect.PLASMA -> PlasmaControls(light, onChange)
+        SunriseEffect.MANDELBROT -> FractalControls(light, onChange)
+        SunriseEffect.LIGHT_PLAY -> LightPlayControls(light, onChange)
+        SunriseEffect.PLASMA_EXTENDED -> ExtendedPlasmaControls(light, onChange)
+    }
+    if (light.effect.isExtended) SharedExtendedControls(light, onChange)
     EditorDivider()
     LabeledSwitch(
         label = stringResource(R.string.alarm_color_fade),
@@ -1255,10 +1292,22 @@ private fun PlasmaControls(light: ScreenLight, onChange: (ScreenLight) -> Unit) 
     )
 }
 
-/**
- * The style of the light play, its pulse with the sound (off by default), and the size and rate of its pictures. The
- * style is a dropdown, as five names do not fit side by side.
- */
+/** The settings of the simple plasma, which both variants share, and the swirl. */
+@Composable
+private fun ExtendedPlasmaControls(light: ScreenLight, onChange: (ScreenLight) -> Unit) {
+    PlasmaControls(light, onChange)
+    val effects = light.extendedEffects
+    LabeledSlider(
+        label = stringResource(R.string.sunrise_plasma_swirl),
+        value = effects.plasmaSwirlPercent,
+        range = ExtendedEffects.PERCENT_RANGE,
+        marks = SliderMarks.of(ExtendedEffects().plasmaSwirlPercent, minor = SliderMarks.PERCENT_QUARTERS),
+        valueText = stringResource(R.string.value_percent, effects.plasmaSwirlPercent),
+        onValueChange = { onChange(light.copy(extendedEffects = effects.copy(plasmaSwirlPercent = it))) },
+    )
+}
+
+/** The style of the light play, a dropdown, as five names do not fit side by side. */
 @Composable
 private fun LightPlayControls(light: ScreenLight, onChange: (ScreenLight) -> Unit) {
     ChoiceDropdown(
@@ -1268,6 +1317,14 @@ private fun LightPlayControls(light: ScreenLight, onChange: (ScreenLight) -> Uni
         optionLabel = { stringResource(it.labelRes) },
         onSelect = { onChange(light.copy(lightPlayStyle = it)) },
     )
+}
+
+/**
+ * What all extended effects share: the pulse with the sound (off by default), and the size and rate of the pictures. At
+ * the end a note if this device cannot draw the chosen effect.
+ */
+@Composable
+private fun SharedExtendedControls(light: ScreenLight, onChange: (ScreenLight) -> Unit) {
     Text(stringResource(R.string.sunrise_light_play_pulse), style = MaterialTheme.typography.bodyLarge)
     ChoiceRow(
         options = LightPlayPulse.entries,
@@ -1289,8 +1346,9 @@ private fun LightPlayControls(light: ScreenLight, onChange: (ScreenLight) -> Uni
         label = { stringResource(R.string.value_frames_per_second, it) },
         onSelect = { onChange(light.copy(lightPlayFramesPerSecond = it)) },
     )
-    if (!LightPlaySupport.isAvailable(LocalContext.current)) {
-        Text(stringResource(R.string.sunrise_light_play_unavailable), style = MaterialTheme.typography.bodyMedium)
+    if (!LightPlaySupport.isAvailable(LocalContext.current, light.effect)) {
+        val shown = stringResource(light.effect.fallback.labelRes)
+        Text(stringResource(R.string.sunrise_extended_unavailable, shown), style = MaterialTheme.typography.bodyMedium)
     }
 }
 
@@ -1457,11 +1515,19 @@ private val FRACTAL_SPEED_RANGE = 50..500
 private const val MAX_CHOICES_WITH_ICON = 3
 private val MIN_FITTING_FONT_SIZE = 8.sp
 
+/** The name of the effect where it stands alone: "Plasma (extended)", as both variants have the same [labelRes]. */
+@Composable
+internal fun SunriseEffect.fullLabel(): String {
+    val name = stringResource(labelRes)
+    return if (isExtended && simpleVariant != null) stringResource(R.string.sunrise_effect_extended_name, name) else name
+}
+
+/** The name of the effect beside "Simple" or "Extended"; see [fullLabel] for a name on its own. */
 internal val SunriseEffect.labelRes: Int
     get() = when (this) {
         SunriseEffect.GRADIENT -> R.string.sunrise_effect_gradient
         SunriseEffect.RISING_SUN -> R.string.sunrise_effect_sun
-        SunriseEffect.PLASMA -> R.string.sunrise_effect_plasma
+        SunriseEffect.PLASMA, SunriseEffect.PLASMA_EXTENDED -> R.string.sunrise_effect_plasma
         SunriseEffect.MANDELBROT -> R.string.sunrise_effect_fractal
         SunriseEffect.LIGHT_PLAY -> R.string.sunrise_effect_light_play
     }
