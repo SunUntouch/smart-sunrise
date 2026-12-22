@@ -15,6 +15,8 @@ import de.sununtouch.smartsunrise.domain.DismissTask
 import de.sununtouch.smartsunrise.domain.DismissTaskKind
 import de.sununtouch.smartsunrise.domain.DismissTaskLevel
 import de.sununtouch.smartsunrise.domain.FractalQuality
+import de.sununtouch.smartsunrise.domain.Landscape
+import de.sununtouch.smartsunrise.domain.LandscapeStyle
 import de.sununtouch.smartsunrise.domain.LeadSound
 import de.sununtouch.smartsunrise.domain.LedLight
 import de.sununtouch.smartsunrise.domain.LightPlayPulse
@@ -108,6 +110,17 @@ class TestAlarmReceiver : BroadcastReceiver() {
                         sunRaysPercent = intent.getIntExtra("sunRays", light.extendedEffects.sunRaysPercent),
                         sunShimmerPercent = intent.getIntExtra("sunShimmer", light.extendedEffects.sunShimmerPercent),
                         sunGlowPercent = intent.getIntExtra("sunGlow", light.extendedEffects.sunGlowPercent),
+                        // For both suns, for example --es landscape SEA --es landscapeStyle SILHOUETTE --ei landscapeHeight 35
+                        // --ei landscapeHaze 20 --ei landscapeMotion 100.
+                        sunLandscape = intent.getStringExtra("landscape")?.let(Landscape::valueOf)
+                            ?: light.extendedEffects.sunLandscape,
+                        sunLandscapeStyle = intent.getStringExtra("landscapeStyle")?.let(LandscapeStyle::valueOf)
+                            ?: light.extendedEffects.sunLandscapeStyle,
+                        sunLandscapeHeightPercent =
+                            intent.getIntExtra("landscapeHeight", light.extendedEffects.sunLandscapeHeightPercent),
+                        sunLandscapeHazePercent = intent.getIntExtra("landscapeHaze", light.extendedEffects.sunLandscapeHazePercent),
+                        sunLandscapeMotionPercent =
+                            intent.getIntExtra("landscapeMotion", light.extendedEffects.sunLandscapeMotionPercent),
                         plasmaSwirlPercent = intent.getIntExtra("plasmaSwirl", light.extendedEffects.plasmaSwirlPercent),
                         fractalDepthPercent = intent.getIntExtra("fractalDepth", light.extendedEffects.fractalDepthPercent),
                         // For example --es effect GRADIENT_EXTENDED --ei gradientClouds 80 --ei gradientCloudSpeed 200.

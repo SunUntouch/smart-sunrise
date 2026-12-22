@@ -104,6 +104,8 @@ import de.sununtouch.smartsunrise.domain.AppSettings
 import de.sununtouch.smartsunrise.domain.DismissTaskKind
 import de.sununtouch.smartsunrise.domain.ExtendedEffects
 import de.sununtouch.smartsunrise.domain.FractalQuality
+import de.sununtouch.smartsunrise.domain.Landscape
+import de.sununtouch.smartsunrise.domain.LandscapeStyle
 import de.sununtouch.smartsunrise.domain.LeadSound
 import de.sununtouch.smartsunrise.domain.LedLight
 import de.sununtouch.smartsunrise.domain.LightPlayPulse
@@ -1217,7 +1219,10 @@ internal fun SunriseControls(light: ScreenLight, onChange: (ScreenLight) -> Unit
     )
     when (light.effect) {
         SunriseEffect.GRADIENT -> Unit
-        SunriseEffect.RISING_SUN -> SunControls(light, onChange)
+        SunriseEffect.RISING_SUN -> {
+            SunControls(light, onChange)
+            LandscapeControls(light, onChange)
+        }
         SunriseEffect.PLASMA -> PlasmaControls(light, onChange)
         SunriseEffect.MANDELBROT -> FractalControls(light, onChange)
         SunriseEffect.LIGHT_PLAY -> LightPlayControls(light, onChange)
@@ -1331,6 +1336,55 @@ private fun ExtendedSunControls(light: ScreenLight, onChange: (ScreenLight) -> U
         effects.copy(sunShimmerPercent = it)
     }
     PercentSlider(R.string.sunrise_sun_glow, effects.sunGlowPercent, defaults.sunGlowPercent) { effects.copy(sunGlowPercent = it) }
+    LandscapeControls(light, onChange)
+}
+
+/** The landscape in front of the sun, which both variants share; only the extended sun moves it. */
+@Composable
+private fun LandscapeControls(light: ScreenLight, onChange: (ScreenLight) -> Unit) {
+    val effects = light.extendedEffects
+    val defaults = ExtendedEffects()
+    fun change(changed: ExtendedEffects) = onChange(light.copy(extendedEffects = changed))
+    ChoiceDropdown(
+        label = stringResource(R.string.sunrise_landscape),
+        options = Landscape.AVAILABLE,
+        selected = effects.sunLandscape,
+        optionLabel = { stringResource(it.labelRes) },
+        onSelect = { change(effects.copy(sunLandscape = it)) },
+    )
+    if (effects.sunLandscape == Landscape.NONE) return
+    ChoiceRow(
+        options = LandscapeStyle.entries,
+        selected = effects.sunLandscapeStyle,
+        label = { stringResource(it.labelRes) },
+        onSelect = { change(effects.copy(sunLandscapeStyle = it)) },
+    )
+    if (light.effect.isExtended) {
+        LabeledSlider(
+            label = stringResource(R.string.sunrise_landscape_motion),
+            value = effects.sunLandscapeMotionPercent,
+            range = ExtendedEffects.PERCENT_RANGE,
+            marks = SliderMarks.of(defaults.sunLandscapeMotionPercent, minor = SliderMarks.PERCENT_QUARTERS),
+            valueText = stringResource(R.string.value_percent, effects.sunLandscapeMotionPercent),
+            onValueChange = { change(effects.copy(sunLandscapeMotionPercent = it)) },
+        )
+    }
+    LabeledSlider(
+        label = stringResource(R.string.sunrise_landscape_height),
+        value = effects.sunLandscapeHeightPercent,
+        range = ExtendedEffects.LANDSCAPE_HEIGHT_RANGE,
+        marks = SliderMarks.of(defaults.sunLandscapeHeightPercent, minor = listOf(20, 40)),
+        valueText = stringResource(R.string.value_percent, effects.sunLandscapeHeightPercent),
+        onValueChange = { change(effects.copy(sunLandscapeHeightPercent = it)) },
+    )
+    LabeledSlider(
+        label = stringResource(R.string.sunrise_landscape_haze),
+        value = effects.sunLandscapeHazePercent,
+        range = ExtendedEffects.PERCENT_RANGE,
+        marks = SliderMarks.of(defaults.sunLandscapeHazePercent, minor = SliderMarks.PERCENT_QUARTERS),
+        valueText = stringResource(R.string.value_percent, effects.sunLandscapeHazePercent),
+        onValueChange = { change(effects.copy(sunLandscapeHazePercent = it)) },
+    )
 }
 
 /** The settings of the simple fractal, which both variants share, with the depth in place of the quality. */
@@ -1651,6 +1705,24 @@ private val SunStyle.labelRes: Int
     get() = when (this) {
         SunStyle.NATURAL -> R.string.sunrise_style_natural
         SunStyle.CLASSIC -> R.string.sunrise_style_classic
+    }
+
+private val Landscape.labelRes: Int
+    get() = when (this) {
+        Landscape.NONE -> R.string.sunrise_landscape_none
+        Landscape.SEA -> R.string.sunrise_landscape_sea
+        Landscape.LOW_MOUNTAINS -> R.string.sunrise_landscape_low_mountains
+        Landscape.HIGH_MOUNTAINS -> R.string.sunrise_landscape_high_mountains
+        Landscape.DESERT -> R.string.sunrise_landscape_desert
+        Landscape.FOREST -> R.string.sunrise_landscape_forest
+        Landscape.LAKE -> R.string.sunrise_landscape_lake
+        Landscape.CITY -> R.string.sunrise_landscape_city
+    }
+
+private val LandscapeStyle.labelRes: Int
+    get() = when (this) {
+        LandscapeStyle.SILHOUETTE -> R.string.sunrise_landscape_silhouette
+        LandscapeStyle.HAZE -> R.string.sunrise_landscape_hazy
     }
 
 private val SunDirection.labelRes: Int

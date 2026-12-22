@@ -15,6 +15,8 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.unit.dp
 import de.sununtouch.smartsunrise.domain.Alarm
+import de.sununtouch.smartsunrise.domain.ExtendedEffects
+import de.sununtouch.smartsunrise.domain.Landscape
 import de.sununtouch.smartsunrise.domain.ScreenLight
 import de.sununtouch.smartsunrise.domain.SunriseEffect
 import de.sununtouch.smartsunrise.domain.SunriseVariation
@@ -74,9 +76,18 @@ class EditorScreenshotTest(variant: ScreenshotVariant) {
     @Test
     fun extendedFractal() = captureControls("editor-extended-fractal", SunriseEffect.MANDELBROT_EXTENDED)
 
-    private fun captureControls(name: String, effect: SunriseEffect) {
+    /** The landscape in front of the sun, without the motion for the simple one (smart-sunrise#126, #127). */
+    @Test
+    fun landscapeOfTheSimpleSun() =
+        captureControls("editor-landscape-simple", SunriseEffect.RISING_SUN, ExtendedEffects(sunLandscape = Landscape.SEA))
+
+    @Test
+    fun landscapeOfTheExtendedSun() =
+        captureControls("editor-landscape-extended", SunriseEffect.RISING_SUN_EXTENDED, ExtendedEffects(sunLandscape = Landscape.SEA))
+
+    private fun captureControls(name: String, effect: SunriseEffect, extendedEffects: ExtendedEffects = ExtendedEffects()) {
         rule.capture(name) {
-            var light by remember { mutableStateOf(ScreenLight(effect = effect)) }
+            var light by remember { mutableStateOf(ScreenLight(effect = effect, extendedEffects = extendedEffects)) }
             Surface {
                 Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     SunriseControls(light, onChange = { light = it })
