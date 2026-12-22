@@ -58,16 +58,53 @@ the screen, and the alarm screen and the preview share them.
 | Sun | `SunScene` | `SunSceneCanvas` | The frame rate follows the length of the sunrise |
 | Plasma | `PlasmaScene`, `WavePalette` | `PlasmaCanvas` | A small picture scaled up, 15 frames per second on its own clock |
 | Fractal | `MandelbrotZoom`, `WavePalette` | `MandelbrotCanvas` | A new picture only every 20 s at normal speed, enlarged by the screen in between |
+| Extended plasma | `PlasmaWaves`, `PlasmaScene` (stills), `WavePalette` | `PlasmaShader`, drawn in one pass by the renderer of the light play | As the light play, without any buffer |
 | Light play | `LightPlayScene` (stills, text colors), `ShaderTuning` | `ui/lightplay`: GLSL ES 3.0 feedback shader on a `GLSurfaceView` | A surface of 1/8, 1/4 or 1/2 the screen size that the display enlarges, a frame rate of 20 to 60 per second asked for by `Choreographer`, nothing drawn while paused; the layered style keeps three feedback buffers |
 
 The stills on the alarm cards and the widget come from `renderEffectStill`.
 
-The pulse of the light play needs no microphone: `SoundEnvelopes` decodes the alarm sound once with `MediaCodec` into
+The pulse of the extended effects needs no microphone: `SoundEnvelopes` decodes the alarm sound once with `MediaCodec` into
 its loudness, 50 values per second, while the light phase runs, and the screen reads that envelope at the playback
 position that `AudioController` publishes in `PlayingSounds`. A sound that cannot be decoded simply gives no pulse.
 The default alarm sound (`content://settings/system/alarm_alert`) cannot be opened by `MediaExtractor` itself, so
 `SoundEnvelopes` reads it the way `MediaPlayer` does: the copy the system keeps of it (`alarm_alert_cache`), then the
 sound the setting points to.
+
+### Simple and extended effects
+
+A simple effect is computed by the processor, an extended one on the graphics chip. They are separate values of
+`SunriseEffect`, so the stored effect alone says what is drawn, and `simpleVariant` / `extendedVariant` say which belong
+together. New values go **at the end**: the rotation goes through the values in their order, and the random look only
+picks from `SunriseEffect.AUTOMATIC`, a fixed list. Tests pin both, so that existing alarms keep their look.
+
+**One renderer.** `LightPlayRenderer` on its `LightPlaySurface` draws every extended effect. Resolution, frame rate and
+pulse are the `lightPlay...` settings of `ScreenLight`, shared by all of them. The light play feeds its pictures back (see
+below); any other effect is an `EffectShader`, which computes each picture on its own in one pass.
+
+**Fallback.** Without OpenGL ES 3.0 or after a failure, `LightPlaySupport.shownLight` puts `SunriseEffect.fallback` in the
+place of the effect: its simple variant, or the plasma for the light play. An effect whose shader does not compile
+(`EffectShaderException`) falls back alone, a failure of the driver takes all extended effects with it, both until the
+process ends. The sound of the alarm runs in the service and depends on none of this.
+
+**Storage.** What only extended effects have is in `ExtendedEffects`, stored as JSON in the one column
+`screenExtendedEffects`. Reading never fails: missing or unreadable values take their default, values out of range are
+clamped. A new setting therefore needs **no new database version**, and it goes along into backups, templates and the
+looks of weekdays by itself.
+
+To add an extended effect:
+
+1. `SunriseEffect`: a value at the end, its `simpleVariant`, its place in `EXTENDED`. The compiler then names every `when`
+   that has to know it: the still in `renderEffectStill`, the controls in `SunriseControls`, the label, the shader.
+2. Its shader: an `EffectShader` in a file of its own, like `PlasmaShader`, registered in `EffectShader.of`. The contract
+   is on the interface: `vec3 effect(vec2 uv)`, never brighter than the simple variant apart from the pulse, motion from
+   phases wrapped on the processor.
+3. Its settings: a property with default and range in `ExtendedEffects`, a key in `ExtendedEffectsJson`. What the simple
+   variant has already is shared, not copied.
+4. One composable with its controls beside `ExtendedPlasmaControls`; pulse, resolution and frame rate follow by themselves.
+5. The colors behind the texts of the alarm screen (`AlarmScreen`): waves are covered, others need a rule there.
+
+`TestAlarmReceiver` in the debug build takes `--es breakShader <EFFECT>`, which makes the shaders of that effect fail to
+compile, to see its fallback on a device.
 
 ### Light play styles as snippets
 
@@ -92,13 +129,15 @@ main (feedback, decay step, new light); the present pass adds the sky, the sun d
 - **Layered:** the three single programs, each into a feedback pair of its own, added up in the present pass. Its
   still uses a wrapper that adds the three lights.
 
-Programs are built on first use. One that fails to compile or link makes the screen fall back to the plasma, so a
+Programs are built on first use. One that fails to compile or link makes the light play fall back to the plasma, so a
 broken snippet never leaves the alarm dark.
 
 ## Other building blocks
 
 - **`SunriseVariator`** decides the look of a run from the alarm and the day. Random results follow from those
   alone, and rotation only stores the effect and day of the last run.
+- **`ExtendedEffectsJson`** stores the settings of the extended effects, see
+  [Simple and extended effects](#simple-and-extended-effects).
 - **`DayLooksJson`** stores the looks of the weekdays. An entry it cannot read falls back to the common look, as it
   must not stop an alarm.
 - **`TonalPalette`** finds the shades of the theme by perceived lightness. Tones at least 50 apart reach a contrast

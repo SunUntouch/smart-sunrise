@@ -16,6 +16,10 @@ version scheme existed.
   aurora, clouds, journey (from aurora to rays) or layered, drawn on the graphics chip. It can pulse with the alarm
   sound in three strengths (off by default, no microphone needed); resolution and frame rate can be set per alarm.
   Phones without OpenGL ES 3.0 show the plasma instead.
+- Extended effects: "Adjust" now starts with a choice of Simple or Extended, with a list of the effects below it. The
+  first extended effect beside the light play is Plasma, drawn on the graphics chip, with an adjustable swirl and the
+  pulse, resolution and frame rate that all extended effects share. A phone that cannot draw an extended effect shows its
+  simple variant. Rotating lists simple and extended effects separately; existing alarms keep their look.
 
 ### Fixed
 

@@ -151,22 +151,28 @@ All of this is in the detailed editor. In the simple editor, tap **Show all sett
 1. In the section **Sunrise**, tap **Adjust and preview**. The sunrise now plays on the full screen, faster than at
    night.
 2. Tap **Adjust**. A small window opens. Drag it by its title if it is in the way.
-3. Choose one of five effects:
+3. Choose **Simple** or **Extended** at the top. Extended uses the graphics chip. Switching keeps the effect and its
+   settings.
+4. Choose an effect under **Effect**. **Simple** has:
    - **Fade**: the whole screen changes color.
    - **Sun**: a sun rises from the edge.
    - **Plasma**: soft clouds of color drift across the screen.
    - **Fractal**: an endless zoom into a colorful pattern.
-   - **Light play**: light flows out of the rising sun as rays, an aurora or clouds. **Journey** goes from the aurora
-     over clouds to rays, **Layered** shows all three at once. With **Pulse with the sound** (Off, Gentle, Medium,
-     Strong) it moves along with the alarm sound. You can raise **Resolution** and **Frame rate**, which costs more
-     battery.
 
-   Each effect has a few settings of its own below it.
-4. Tap a round color button to choose a color on the color wheel. With **Fade between two colors** switched on, the
+   **Extended** has:
+   - **Plasma**: the same clouds of color, swirled into each other. **Swirl** sets how strongly.
+   - **Light play**: light flows out of the rising sun as rays, an aurora or clouds. **Journey** goes from the aurora
+     over clouds to rays, **Layered** shows all three at once.
+
+   The settings of the effect are below it. All extended effects share these: with **Pulse with the sound** (Off, Gentle,
+   Medium, Strong) the light moves along with the alarm sound. You can raise **Resolution** and **Frame rate**, which
+   costs more battery. If your phone cannot draw an extended effect, the alarm shows the simple variant of the same
+   effect, for the light play the plasma.
+5. Tap a round color button to choose a color on the color wheel. With **Fade between two colors** switched on, the
    light moves from the start color to the end color.
-5. The sun button turns the screen to full brightness while the preview is open, so you see the real colors.
-6. Tap **Close** when you are done.
-7. Tap **Save** in the editor. Only then are your changes kept.
+6. The sun button turns the screen to full brightness while the preview is open, so you see the real colors.
+7. Tap **Close** when you are done.
+8. Tap **Save** in the editor. Only then are your changes kept.
 
 <picture>
   <source media="(prefers-color-scheme: light)" srcset="images/en/preview-adjust-light.png">
@@ -179,8 +185,9 @@ An alarm with days can look different every morning. In the section **Sunrise**,
 day**:
 
 - **Off**: the same look every day.
-- **Rotate**: each day shows the next of the effects you tick. The light play joins only when you tick it.
-- **Random**: a new effect every day, from fade, sun, plasma and fractal. Switch on **Random colors too** for new colors as well.
+- **Rotate**: each day shows the next of the effects you tick. They are listed under
+  **Simple** and **Extended**. Extended effects join only when you tick them.
+- **Random**: a new simple effect every day, from fade, sun, plasma and fractal. Switch on **Random colors too** for new colors as well.
 - **Per day**: each weekday gets its own look. Choose the day in the preview under **Adjust and preview**. There you
   can also choose **Random on this day**, or copy one look with **Apply to all days**.
 
