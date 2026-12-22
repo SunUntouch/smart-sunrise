@@ -294,8 +294,8 @@ internal fun AlarmScreen(
                             fun colorsBehind(area: Rect) =
                                 scene.colorsBehind(now, widthPx, heightPx, area.left, area.top, area.right, area.bottom, pulse)
                             val behindTexts = colorsBehind(texts)
-                            val textSky = scene.skyColorAt(1f - texts.center.y / heightPx, now)
-                            val buttonSky = scene.skyColorAt(1f - buttons.center.y / heightPx, now)
+                            val textSky = scene.skyColorAt(1f - texts.center.y / heightPx.coerceAtLeast(1f), now)
+                            val buttonSky = scene.skyColorAt(1f - buttons.center.y / heightPx.coerceAtLeast(1f), now)
                             AlarmScreenColors.of(
                                 textBackgrounds = behindTexts,
                                 buttonBackgrounds = colorsBehind(buttons),

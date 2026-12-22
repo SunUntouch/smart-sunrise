@@ -124,20 +124,25 @@ class LightPlayTest {
 
     /**
      * The brightest light the feedback of the shader left behind in a minute, at places of a screen with an aspect of
-     * 0.46 in the middle of the sunrise. Worked out with the formulas of `LightPlayShaders`, with the loudness of steady
-     * music for the pulse (smart-sunrise#130). In white, the light is the same in all channels.
+     * 0.45 in the middle of the sunrise. Worked out with the formulas of `LightPlayShaders`, with the loudness of steady
+     * music for the pulse (smart-sunrise#130), for the rays at both sizes of [LightPlayScale] on a phone. In white, the
+     * light is the same in all channels.
      */
     @Test
     fun `the colors behind a text reach what the feedback gathers`() {
         val white = ScreenLight(startColor = 0xFFFFFFFF.toInt(), endColor = 0xFFFFFFFF.toInt())
         // Style, height of the place above the bottom, pulse, light.
         val measured = listOf(
-            Measured(LightPlayStyle.RAYS, 0.44f, LightPlayPulse.OFF, 0.67f),
-            Measured(LightPlayStyle.RAYS, 0.64f, LightPlayPulse.OFF, 0.27f),
-            Measured(LightPlayStyle.RAYS, 0.64f, LightPlayPulse.GENTLE, 0.69f),
+            Measured(LightPlayStyle.RAYS, 0.44f, LightPlayPulse.OFF, 0.95f),
+            Measured(LightPlayStyle.RAYS, 0.54f, LightPlayPulse.OFF, 0.81f),
+            Measured(LightPlayStyle.RAYS, 0.59f, LightPlayPulse.OFF, 0.64f),
+            Measured(LightPlayStyle.RAYS, 0.69f, LightPlayPulse.OFF, 0.27f),
+            Measured(LightPlayStyle.RAYS, 0.79f, LightPlayPulse.OFF, 0.15f),
+            Measured(LightPlayStyle.RAYS, 0.64f, LightPlayPulse.GENTLE, 0.93f),
+            Measured(LightPlayStyle.RAYS, 0.74f, LightPlayPulse.GENTLE, 0.65f),
             Measured(LightPlayStyle.RAYS, 0.74f, LightPlayPulse.STRONG, 0.82f),
             Measured(LightPlayStyle.CLOUDS, 0.92f, LightPlayPulse.OFF, 0.40f),
-            Measured(LightPlayStyle.CLOUDS, 0.93f, LightPlayPulse.GENTLE, 0.84f),
+            Measured(LightPlayStyle.CLOUDS, 0.93f, LightPlayPulse.GENTLE, 0.95f),
         )
         for ((style, y, pulse, light) in measured) {
             val scene = LightPlayScene(white.copy(effect = SunriseEffect.LIGHT_PLAY, lightPlayStyle = style))

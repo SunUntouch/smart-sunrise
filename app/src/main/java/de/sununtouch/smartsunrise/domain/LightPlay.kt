@@ -279,15 +279,19 @@ class LightPlayScene(private val light: ScreenLight) {
 
     /**
      * The most light that the feedback gathers at a height [y] and a [distance] from the sun. The numbers enclose what the
-     * feedback of `LightPlayShaders` gave at every place, without a pulse and with each [LightPlayPulse].
+     * feedback of `LightPlayShaders` gave at every place, without a pulse and with each [LightPlayPulse]. That was computed
+     * at the sizes of [LightPlayScale] on a phone, as the thin rays keep more of their light in a finer picture.
      */
     private fun peakLight(y: Float, distance: Float, progress: Float, sun: Rgb, pulse: Float): Rgb {
-        val rays = sun * ((1.21f - 2.1f * distance).coerceIn(0.06f, 1f) + 0.43f * pulse)
+        // Bright up to where the source of the rays ends, then a long tail that the feedback carries out.
+        val beam = min(1.43f - 2.1f * distance, 2.33f - 4.7f * distance)
+        val tail = max(0.68f - 0.85f * distance, 0.03f)
+        val rays = sun * (max(beam, tail).coerceAtMost(1f) + (0.72f - 0.45f * distance).coerceAtLeast(0f) * pulse)
         // The curtain rises, further with each beat, and any of its colors can come to each place.
-        val curtain = smoothstep(0.48f, 0.6f, y) * smoothstep(0.82f + 0.075f * pulse, 0.68f, y) * (0.85f + 0.97f * pulse)
+        val curtain = smoothstep(0.48f, 0.6f, y) * smoothstep(0.835f + 0.085f * pulse, 0.68f, y) * (0.85f + 0.97f * pulse)
         val morning = smoothstep(0.3f, 0.9f, progress)
         val aurora = (AURORA_GREEN.mix(sun, morning) max AURORA_VIOLET.mix(sun, morning)) * curtain
-        val clouds = sun * (cloudLight(distance, progress) * (27f + 21f * pulse))
+        val clouds = sun * (cloudLight(distance, progress) * (27f + 28f * pulse))
         // Each layer is a picture of its own with channels up to 1.
         return when (light.lightPlayStyle) {
             LightPlayStyle.RAYS -> rays.capped()
