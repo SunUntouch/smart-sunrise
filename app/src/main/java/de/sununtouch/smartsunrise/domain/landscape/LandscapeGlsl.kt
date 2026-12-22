@@ -55,9 +55,12 @@ vec3 landSkyAndSun(vec2 p) { return withSun(landSky(p), vec2(p.x, p.y - uLandSun
 // The light in the air at the horizon: what far things fade into.
 vec3 landAir(float x) { return landSky(vec2(x * 0.7, uLandHorizon + 0.06)); }
 
-// The end color with more of its hue: the blue of distant hills.
-vec3 landCoolTone() { return pow(uEndColor, vec3(3.2)); }
-vec3 landWarmTone() { return mix(uStartColor, uEndColor, 0.62); }
+// The color `own` in the light of the end color, see LandTone. In a colorful light little of it is left, or a green wood
+// would be black in a red one.
+vec3 landTone(vec3 own) {
+    float colorful = max(max(uEndColor.r, uEndColor.g), uEndColor.b) - min(min(uEndColor.r, uEndColor.g), uEndColor.b);
+    return mix(own, vec3(0.75), smoothstep(0.2, 0.9, colorful)) * uEndColor;
+}
 
 // How far the day has come for the land. Near the wake-up time it lifts the dark shapes, so that little light is lost.
 float landDaylight() { return smoothstep(0.35, 1.0, uProgress); }

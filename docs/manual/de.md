@@ -179,8 +179,8 @@ All das findest du im ausführlichen Editor. Im einfachen Editor tippst du zuers
 
    Vor die **Sonne** kannst du bei beiden Arten eine **Landschaft** setzen. **Schattenriss** zeichnet sie dunkel und klar,
    **Dunst** weich und heller. Darunter stellst du ihre Höhe und die Stärke des Dunstes ein. Bei **Einfach** steht das Bild
-   still, bei **Erweitert** bewegt sich die Landschaft, und du stellst ein, wie stark. Liegt das Handy flach, siehst du nur
-   die Sonne. Zur Wahl stehen:
+   still, bei **Erweitert** bewegt sich die Landschaft, und du stellst ein, wie stark. Am Tag hat die Landschaft eigene
+   Farben, die sich nach der Endfarbe des Lichts richten. Liegt das Handy flach, siehst du nur die Sonne. Zur Wahl stehen:
    - **Meer**: Wellen spiegeln das Licht, dazu ein Segelboot und eine ferne Küste.
    - **Wüste**: weite, runde Dünen mit einer kleinen Karawane. Bewegt zieht sie weiter, Sand weht über die Kämme, und später
      flimmert die Luft.

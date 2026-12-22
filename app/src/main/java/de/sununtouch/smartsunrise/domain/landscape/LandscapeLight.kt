@@ -8,7 +8,14 @@ import de.sununtouch.smartsunrise.domain.ShaderMath.mix
 import de.sununtouch.smartsunrise.domain.ShaderMath.noise
 import de.sununtouch.smartsunrise.domain.ShaderMath.smoothstep
 import kotlin.math.floor
-import kotlin.math.pow
+
+/**
+ * The color that a part of a landscape has by day in white light, from 0 to 1. The end color of the alarm still tints it.
+ * In a shader it stands for its color in that light, so that both ways of drawing share the numbers.
+ */
+internal class LandTone(val red: Float, val green: Float, val blue: Float) {
+    override fun toString(): String = "landTone(vec3($red, $green, $blue))"
+}
 
 /**
  * The light on a landscape at one moment of the sunrise, and the helpers of [LANDSCAPE_GLSL] on the processor: change both
@@ -49,9 +56,8 @@ internal class LandscapeLight(
     val startColor: FloatArray = channels(light.startColor)
     val endColor: FloatArray = channels(if (light.fadeBetweenColors) light.endColor else light.startColor)
 
-    /** The end color with more of its hue: the blue of distant hills. */
-    val coolTone: FloatArray = FloatArray(3) { endColor[it].pow(3.2f) }
-    val warmTone: FloatArray = FloatArray(3) { mix(startColor[it], endColor[it], 0.62f) }
+    /** How little of the colors of the land is left in the light of a colorful end color. */
+    private val colorful = smoothstep(0.2f, 0.9f, endColor.max() - endColor.min())
 
     /** How far the day has come for the land, see `landDaylight`. */
     val daylight: Float = smoothstep(0.35f, 1f, progress)
@@ -65,6 +71,11 @@ internal class LandscapeLight(
     fun skyAndSun(x: Float, y: Float, into: FloatArray) {
         sky(x, y, into)
         sun.withSun(frame, x, y - sunHeight, into)
+    }
+
+    /** The color of the land by day in the light of the end color, as `landTone`. */
+    fun tone(own: LandTone): FloatArray = floatArrayOf(own.red, own.green, own.blue).also {
+        for (channel in 0..2) it[channel] = mix(it[channel], 0.75f, colorful) * endColor[channel]
     }
 
     /** What far things fade into, as `landAir`. */
@@ -95,7 +106,22 @@ internal class LandscapeLight(
     /** How much of a pixel lies inside of a shape, [depth] deep below its edge, as `landCover`. */
     fun cover(depth: Float, blur: Float): Float = smoothstep(-pixel - blur, pixel, depth)
 
+    /**
+     * Hands [found] the blends of [color] with up to [share] of [other], one after the other in [into], for
+     * [LandscapePainter.extremes]. Two hues can give a darker blend than each of them, mostly close to the darker one, so
+     * the steps are the smallest near [color].
+     */
+    fun blends(color: FloatArray, other: FloatArray, share: Float, into: FloatArray, found: (FloatArray) -> Unit) {
+        for (step in 0..BLEND_STEPS) {
+            val part = share * step * step / (BLEND_STEPS * BLEND_STEPS)
+            for (channel in 0..2) into[channel] = mix(color[channel], other[channel], part)
+            found(into)
+        }
+    }
+
     companion object {
+        private const val BLEND_STEPS = 6
+
         /** Where the drift stands without motion, as `uLandDrift`. */
         const val STILL_DRIFT = 40f
 

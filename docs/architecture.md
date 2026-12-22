@@ -129,6 +129,8 @@ is the one of the shader without motion.
 
 - `LandscapeScene` holds the settings of one alarm for both. `LANDSCAPE_GLSL` and `LandscapeLight` are the shared tools, one
   function each for the same thing: the sky at a place, the air at the horizon, the color of a layer, mist, sharp edges.
+- **Colors by day** are a `LandTone` for each part of the land, read by the shader and by the painter. The end color of the
+  alarm tints them, and in a very colorful light it takes over, so that a green wood is not black in a red one.
 - **Only the chosen landscape is in the program.** `EffectScene.ownSource` lets a scene bring the source of its shader, here
   `ExtendedSunShader.sourceWith(land)`. Without a landscape the source is the one of the plain extended sun.
 - **Places** count in short sides of the screen from the middle of the edge that points down, whether the sun comes from

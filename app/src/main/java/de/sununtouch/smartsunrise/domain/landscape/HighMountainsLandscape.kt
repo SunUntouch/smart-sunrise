@@ -24,6 +24,11 @@ import kotlin.math.sqrt
  */
 internal object HighMountainsLandscape : LandscapeScenery {
 
+    // The colors by day. They stand before the shader, which reads them.
+    private val FOOTHILL = LandTone(0.40f, 0.62f, 0.40f)
+    private val ROCK = LandTone(0.58f, 0.57f, 0.62f)
+    private val SNOW = LandTone(0.72f, 0.76f, 0.88f)
+
     override val glsl = """
 // Noise from -0.5 to 0.5 with straight lines between its points, for broken edges.
 float highMountainsCrags(float x, float seed) {
@@ -154,7 +159,7 @@ vec3 land(vec2 p, vec3 color) {
             edge += unit * (1.0 - 2.0 * abs(fract(spruce) - 0.5)) * (0.02 + 0.035 * hash(vec2(floor(spruce), 90.0))) * mix(1.0, 0.7, uLandSoft);
         }
         float cover = landCover(edge, 0.0);
-        if (cover > 0.0) highMountainsBehind(landMist(landColor(landCoolTone(), 0.80 + 0.20 * n, p.x), p, depth, 0.30 * unit, -1.0), cover, shown, open);
+        if (cover > 0.0) highMountainsBehind(landMist(landColor($FOOTHILL, 0.80 + 0.20 * n, p.x), p, depth, 0.30 * unit, -1.0), cover, shown, open);
     }
     if (open <= 0.001) return shown + color * open;
 
@@ -162,7 +167,7 @@ vec3 land(vec2 p, vec3 color) {
     vec3 sun = landSunColor(), air = landAir(p.x);
     vec3 alpine = mix(uStartColor * min(max(max(sun.r, sun.g), sun.b), 0.75), sun, smoothstep(0.25, 0.8, uProgress));
     alpine = mix(alpine, air, 0.20 * uLandHaze + 0.15 * uLandSoft);
-    alpine = mix(alpine, landCoolTone(), 0.16 * landDaylight());
+    alpine = mix(alpine, $SNOW, 0.16 * landDaylight());
     vec3 cloud = mix(air, sun, 0.32 * smoothstep(0.2, 1.0, uProgress));
 
     for (int i = 1; i >= 0 && open > 0.001; i--) {
@@ -173,7 +178,7 @@ vec3 land(vec2 p, vec3 color) {
         float depth = (rock.edge - q.y) * unit;
         float cover = landCover(depth, 0.004 * uLandSoft);
         if (cover <= 0.0) continue;
-        vec3 face = mix(landColor(landCoolTone(), 0.18 + 0.44 * n, p.x), alpine, highMountainsLit(q, n, rock));
+        vec3 face = mix(landColor($ROCK, 0.18 + 0.44 * n, p.x), alpine, highMountainsLit(q, n, rock));
         highMountainsBehind(landMist(face, p, depth, 0.75 * unit, 1.0), cover, shown, open);
     }
     return shown + color * open;
@@ -197,6 +202,9 @@ vec3 land(vec2 p, vec3 color) {
 
     /** `land` without motion, under the same names. */
     private class Painter(private val light: LandscapeLight) : LandscapePainter {
+        private val foothillTone = light.tone(FOOTHILL)
+        private val rockTone = light.tone(ROCK)
+        private val snowTone = light.tone(SNOW)
         private val soft = light.soft
         private val unit = light.horizon / 0.62f
         private val unitAcross = min(sqrt(unit), 1f)
@@ -263,7 +271,7 @@ vec3 land(vec2 p, vec3 color) {
             }
             val cover = light.cover(edge, 0f)
             if (cover <= 0f) return
-            light.landColor(light.coolTone, 0.80f + 0.20f * n, x, layer)
+            light.landColor(foothillTone, 0.80f + 0.20f * n, x, layer)
             light.mist(layer, x, y, depth, 0.30f * unit, -1f)
             behind(cover)
         }
@@ -275,7 +283,7 @@ vec3 land(vec2 p, vec3 color) {
             val depth = (edge - qy) * unit
             val cover = light.cover(depth, 0.004f * soft)
             if (cover <= 0f) return
-            light.landColor(light.coolTone, 0.18f + 0.44f * n, x, layer)
+            light.landColor(rockTone, 0.18f + 0.44f * n, x, layer)
             val lit = litAt(n, qx, qy)
             for (channel in 0..2) layer[channel] = mix(layer[channel], alpine[channel], lit)
             light.mist(layer, x, y, depth, 0.75f * unit, 1f)
@@ -328,7 +336,7 @@ vec3 land(vec2 p, vec3 color) {
             light.air(x, air)
             for (channel in 0..2) {
                 val hazy = mix(dawn[channel], air[channel], 0.20f * light.haze + 0.15f * soft)
-                alpine[channel] = mix(hazy, light.coolTone[channel], 0.16f * light.daylight)
+                alpine[channel] = mix(hazy, snowTone[channel], 0.16f * light.daylight)
             }
         }
 
@@ -338,11 +346,11 @@ vec3 land(vec2 p, vec3 color) {
                 val x = light.width / 2 * step / (EXTREME_SIDES - 1)
                 alpineAt(x)
                 if (from < FOOTHILLS_TOP * unit + light.pixel) {
-                    for (near in floatArrayOf(0.80f, 1f)) foundInMist(near, 0f, x, found)
+                    for (near in floatArrayOf(0.80f, 1f)) foundInMist(foothillTone, near, 0f, x, found)
                 }
                 if (to < foot) continue
                 for (near in floatArrayOf(0.18f, 0.62f)) {
-                    for (share in 0..2) foundInMist(near, lit * share / 2, x, found)
+                    for (share in 0..2) foundInMist(rockTone, near, lit * share / 2, x, found)
                 }
                 // The clouds, and the snow in the wind.
                 val sunny = 0.32f * smoothstep(0.2f, 1f, light.progress)
@@ -353,13 +361,11 @@ vec3 land(vec2 p, vec3 color) {
             }
         }
 
-        /** Land with this much light on it: without mist, and in half and all of the mist there can be. */
-        private fun foundInMist(near: Float, lit: Float, x: Float, found: (FloatArray) -> Unit) {
-            light.landColor(light.coolTone, near, x, layer)
-            for (mist in 0..2) {
-                for (channel in 0..2) blend[channel] = mix(mix(layer[channel], alpine[channel], lit), air[channel], MOST_MIST * mist / 2)
-                found(blend)
-            }
+        /** Land with this much light on it: from without mist to all of the mist there can be. */
+        private fun foundInMist(tone: FloatArray, near: Float, lit: Float, x: Float, found: (FloatArray) -> Unit) {
+            light.landColor(tone, near, x, layer)
+            for (channel in 0..2) layer[channel] = mix(layer[channel], alpine[channel], lit)
+            light.blends(layer, air, MOST_MIST, blend, found)
         }
     }
 
