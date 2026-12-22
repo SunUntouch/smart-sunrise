@@ -142,8 +142,9 @@ internal class LightPlayRenderer(private val onFailure: (Throwable) -> Unit) : G
         // The light play may have been shown before, and may come back: its trails start anew then.
         releaseTargets()
         lastStepNanos = 0L
-        val program = programs.of(current.effect, current.effect) {
-            EffectShader.program(requireNotNull(EffectShader.of(current.effect)).source)
+        val ownSource = scene.ownSource
+        val program = programs.of(current.effect, ownSource ?: current.effect) {
+            EffectShader.program(ownSource ?: requireNotNull(EffectShader.of(current.effect)).source)
         }
         GLES30.glBindFramebuffer(GLES30.GL_FRAMEBUFFER, 0)
         GLES30.glViewport(0, 0, width, height)

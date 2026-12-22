@@ -12,6 +12,9 @@ import de.sununtouch.smartsunrise.alarm.RunPhase
 import de.sununtouch.smartsunrise.domain.DismissTask
 import de.sununtouch.smartsunrise.domain.DismissTaskKind
 import de.sununtouch.smartsunrise.domain.DismissTaskLevel
+import de.sununtouch.smartsunrise.domain.ExtendedEffects
+import de.sununtouch.smartsunrise.domain.Landscape
+import de.sununtouch.smartsunrise.domain.LandscapeStyle
 import de.sununtouch.smartsunrise.domain.RunStatusKind
 import de.sununtouch.smartsunrise.domain.ScreenLight
 import de.sununtouch.smartsunrise.domain.SunriseTimeline
@@ -49,9 +52,10 @@ class AlarmScreenScreenshotTest(variant: ScreenshotVariant) {
         canSnooze: Boolean,
         task: DismissTask = DismissTask(),
         name: String = "Arbeit",
+        light: ScreenLight = ScreenLight(),
     ): ActiveRun {
         val start = now.toInstant().minusMillis(lead.toMillis() * percent / 100)
-        val timeline = SunriseTimeline(ScreenLight(), start, start.plus(lead), brightnessSteps = 100)
+        val timeline = SunriseTimeline(light, start, start.plus(lead), brightnessSteps = 100)
         return ActiveRun(1, name, phase, canSnooze, timeline, task)
     }
 
@@ -61,9 +65,10 @@ class AlarmScreenScreenshotTest(variant: ScreenshotVariant) {
         statusKind: RunStatusKind?,
         isTaskShown: Boolean = false,
         isScreenReaderOn: Boolean = false,
+        settleMillis: Long = 0,
         statusText: @Composable () -> String? = { null },
     ) {
-        rule.capture(name, themed = false) {
+        rule.capture(name, themed = false, settleMillis = settleMillis) {
             SmartSunriseTheme(darkTheme = true, seedColor = ScreenshotRule.DEFAULT_SEED) {
                 val task = run.dismissTask.forScreenReader(isScreenReaderOn)
                 AlarmScreen(
@@ -129,6 +134,19 @@ class AlarmScreenScreenshotTest(variant: ScreenshotVariant) {
         capture("alarm-ringing", run(100, RunPhase.RINGING, canSnooze = true), RunStatusKind.RINGING) {
             stringResource(R.string.notification_run_ringing)
         }
+    }
+
+    /** The simple sun with its still landscape, whose picture is computed in the background (smart-sunrise#127). */
+    @Test
+    fun silhouetteOfTheSea() = captureSea("alarm-sea-silhouette-70", 70, RunPhase.LIGHT, LandscapeStyle.SILHOUETTE)
+
+    @Test
+    fun hazeOverTheSea() = captureSea("alarm-sea-haze-ringing", 100, RunPhase.RINGING, LandscapeStyle.HAZE)
+
+    private fun captureSea(name: String, percent: Int, phase: RunPhase, style: LandscapeStyle) {
+        val light = ScreenLight(extendedEffects = ExtendedEffects(sunLandscape = Landscape.SEA, sunLandscapeStyle = style))
+        val status = if (phase == RunPhase.RINGING) RunStatusKind.RINGING else RunStatusKind.LIGHT
+        capture(name, run(percent, phase, canSnooze = phase == RunPhase.RINGING, light = light), status, settleMillis = 1_500)
     }
 
     @Test

@@ -56,6 +56,12 @@ void main() {
 
 /** The settings of one alarm for an [EffectShader]. Made on the main thread, used on the GL thread. */
 internal interface EffectScene {
+    /**
+     * The source for these settings where it is not [EffectShader.source], with the same contract; null where it is. Each one
+     * is a program of its own, for a part of the picture that costs nothing while it is not chosen.
+     */
+    val ownSource: String? get() = null
+
     /** Sets the uniforms of the effect for the picture [frame]. Called for every picture, so it should not allocate. */
     fun write(frame: EffectFrame, uniforms: UniformWriter)
 

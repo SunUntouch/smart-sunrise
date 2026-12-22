@@ -3,12 +3,19 @@ package de.sununtouch.smartsunrise.ui.common
 import android.graphics.Paint
 import android.graphics.RadialGradient
 import android.graphics.Shader
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.drawscope.drawIntoCanvas
 import androidx.compose.ui.graphics.nativeCanvas
+import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.unit.IntSize
 import de.sununtouch.smartsunrise.domain.ScreenLight
 import de.sununtouch.smartsunrise.domain.SunFrame
 import de.sununtouch.smartsunrise.domain.SunScene
@@ -19,10 +26,12 @@ private const val SOLID_DISC_FRACTION = 0.85f
 /** A radial gradient needs a radius above zero. */
 private const val MIN_RADIUS = 1f
 
+private const val LAND_FADE_MILLIS = 300
+
 /** Removes the alpha value of a color, for the transparent edge of the disc. */
 private const val COLOR_MASK = 0x00FFFFFF
 
-/** Draws the rising sun. It is shared by the alarm screen and the previews in the editor. */
+/** Draws the rising sun and its landscape. It is shared by the alarm screen and the previews in the editor. */
 @Composable
 fun SunSceneCanvas(
     light: ScreenLight,
@@ -46,9 +55,20 @@ fun SunSceneCanvas(
 ) {
     val scene = remember(light) { SunScene(light) }
     val paint = remember { sceneryPaint() }
-    Canvas(modifier = modifier) {
-        val frame = scene.frameAt(progress(), size.width, size.height, flatness())
-        drawIntoCanvas { canvas -> drawSunFrame(canvas.nativeCanvas, size.width, size.height, frame, paint) }
+    val landPaint = remember { Paint(Paint.FILTER_BITMAP_FLAG) }
+    var canvasSize by remember { mutableStateOf(IntSize.Zero) }
+    val land = rememberStillLandscape(light, progress, canvasSize)
+    // The first picture of the land takes a moment, so it comes in softly.
+    val landShow = animateFloatAsState(if (land.value == null) 0f else 1f, tween(LAND_FADE_MILLIS), label = "land")
+    Canvas(modifier = modifier.onSizeChanged { canvasSize = it }) {
+        val moment = progress()
+        val flat = flatness()
+        val frame = scene.frameAt(moment, size.width, size.height, flat)
+        drawIntoCanvas { canvas ->
+            drawSunFrame(canvas.nativeCanvas, size.width, size.height, frame, paint)
+            // A phone lying flat has no horizon.
+            land.value?.draw(canvas.nativeCanvas, size.width, size.height, moment, landShow.value * (1f - flat), landPaint)
+        }
     }
 }
 

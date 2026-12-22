@@ -50,12 +50,16 @@ private const val PALETTE_SIZE = 256
 /** The soft shapes lose nothing by a smaller picture, which is computed far faster for a whole list. */
 private const val PIXELS_PER_COMPUTED_PIXEL = 3
 
+/** Finer, as a landscape has sharp edges. */
+private const val PIXELS_PER_LANDSCAPE_PIXEL = 2
+
 /**
  * Renders a still picture of an effect at the height of the sunrise, without Compose so that the alarm
  * cards and the widget can share it. It may take a moment, so it belongs on a background thread.
  *
  * @param seed Chooses the pattern of the plasma and the place of the fractal, to keep them the same on redraws.
  * @param mapColor Changes every color of plasma and fractal, such as the brightness limit of the sky; null for none.
+ * @param mapPicture Changes the pixels of a sun with a landscape as one picture, in place of [mapColor].
  */
 fun renderEffectStill(
     light: ScreenLight,
@@ -63,6 +67,7 @@ fun renderEffectStill(
     height: Int,
     seed: Int,
     mapColor: ((Int) -> Int)? = null,
+    mapPicture: ((IntArray) -> Unit)? = null,
 ): Bitmap {
     val bitmap = createBitmap(width, height)
     when (light.effect) {
@@ -80,16 +85,13 @@ fun renderEffectStill(
             }
             bitmap.setPixels(pixels, 0, width, 0, 0, width, height)
         }
-        SunriseEffect.RISING_SUN -> {
+        SunriseEffect.RISING_SUN -> if (light.hasLandscape) {
+            drawExtendedSun(bitmap, light, mapColor, mapPicture)
+        } else {
             val frame = SunScene(light).frameAt(SUN_STILL_PROGRESS, width.toFloat(), height.toFloat())
             drawSunFrame(Canvas(bitmap), width.toFloat(), height.toFloat(), frame, sceneryPaint())
         }
-        SunriseEffect.RISING_SUN_EXTENDED -> {
-            val pixels = IntArray(width * height)
-            ExtendedSunScene(light).fill(pixels, width, height, SUN_STILL_PROGRESS)
-            mapColor?.let { map -> for (index in pixels.indices) pixels[index] = map(pixels[index]) }
-            bitmap.setPixels(pixels, 0, width, 0, 0, width, height)
-        }
+        SunriseEffect.RISING_SUN_EXTENDED -> drawExtendedSun(bitmap, light, mapColor, mapPicture)
         // On the processor also for the extended one, as for the light play below.
         SunriseEffect.PLASMA, SunriseEffect.PLASMA_EXTENDED -> {
             val pixels = IntArray(width * height)
@@ -118,23 +120,48 @@ fun renderEffectStill(
     return bitmap
 }
 
+/** The sun pixel by pixel, with everything that lies on it and in front of it. */
+private fun drawExtendedSun(
+    bitmap: Bitmap,
+    light: ScreenLight,
+    mapColor: ((Int) -> Int)?,
+    mapPicture: ((IntArray) -> Unit)?,
+) {
+    val pixels = IntArray(bitmap.width * bitmap.height)
+    ExtendedSunScene(light).fill(pixels, bitmap.width, bitmap.height, SUN_STILL_PROGRESS)
+    if (light.hasLandscape && mapPicture != null) {
+        mapPicture(pixels)
+    } else {
+        mapColor?.let { map -> for (index in pixels.indices) pixels[index] = map(pixels[index]) }
+    }
+    bitmap.setPixels(pixels, 0, bitmap.width, 0, 0, bitmap.width, bitmap.height)
+}
+
 /**
  * A still picture of an effect that fills its place, for the background of an alarm card or the sky.
  *
  * @param mapColor See [renderEffectStill]. Pass a remembered function, as a new one renders the picture again.
+ * @param mapPicture See [renderEffectStill], remembered as well.
  */
 @Composable
-fun EffectStill(light: ScreenLight, seed: Int, modifier: Modifier = Modifier, mapColor: ((Int) -> Int)? = null) {
+fun EffectStill(
+    light: ScreenLight,
+    seed: Int,
+    modifier: Modifier = Modifier,
+    mapColor: ((Int) -> Int)? = null,
+    mapPicture: ((IntArray) -> Unit)? = null,
+) {
     var size by remember { mutableStateOf(IntSize.Zero) }
     val paint = remember { Paint(Paint.FILTER_BITMAP_FLAG or Paint.DITHER_FLAG) }
-    val still by produceState<Bitmap?>(null, light, seed, size, mapColor) {
+    val still by produceState<Bitmap?>(null, light, seed, size, mapColor, mapPicture) {
         if (size.width > 0 && size.height > 0) {
-            val width = (size.width / PIXELS_PER_COMPUTED_PIXEL).coerceAtLeast(1)
-            val height = (size.height / PIXELS_PER_COMPUTED_PIXEL).coerceAtLeast(1)
+            val scale = if (light.hasLandscape) PIXELS_PER_LANDSCAPE_PIXEL else PIXELS_PER_COMPUTED_PIXEL
+            val width = (size.width / scale).coerceAtLeast(1)
+            val height = (size.height / scale).coerceAtLeast(1)
             value = withContext(Dispatchers.Default) {
                 // Only decoration, so a lack of memory simply leaves the plain card behind it.
                 try {
-                    renderEffectStill(light, width, height, seed, mapColor)
+                    renderEffectStill(light, width, height, seed, mapColor, mapPicture)
                 } catch (_: OutOfMemoryError) {
                     null
                 }

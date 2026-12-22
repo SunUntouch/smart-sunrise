@@ -3,6 +3,8 @@ package de.sununtouch.smartsunrise.data
 import android.app.Application
 import de.sununtouch.smartsunrise.domain.Alarm
 import de.sununtouch.smartsunrise.domain.ExtendedEffects
+import de.sununtouch.smartsunrise.domain.Landscape
+import de.sununtouch.smartsunrise.domain.LandscapeStyle
 import de.sununtouch.smartsunrise.domain.ScreenLight
 import de.sununtouch.smartsunrise.domain.SunriseEffect
 import org.junit.Assert.assertEquals
@@ -24,6 +26,11 @@ class ExtendedEffectsJsonTest {
         sunRaysPercent = 11,
         sunShimmerPercent = 12,
         sunGlowPercent = 13,
+        sunLandscape = Landscape.SEA,
+        sunLandscapeStyle = LandscapeStyle.SILHOUETTE,
+        sunLandscapeHeightPercent = 44,
+        sunLandscapeHazePercent = 14,
+        sunLandscapeMotionPercent = 16,
         fractalDepthPercent = 85,
         gradientCloudsPercent = 15,
         gradientCloudSpeedPercent = 180,
@@ -39,7 +46,8 @@ class ExtendedEffectsJsonTest {
     fun `the defaults are written out too`() {
         assertEquals(
             """{"lastSimpleEffect":"PLASMA","plasmaSwirlPercent":40,"sunRaysPercent":40,"sunShimmerPercent":30,"sunGlowPercent":40,""" +
-                """"fractalDepthPercent":40,"gradientCloudsPercent":40,"gradientCloudSpeedPercent":100}""",
+                """"sunLandscape":"NONE","sunLandscapeStyle":"HAZE","sunLandscapeHeightPercent":29,"sunLandscapeHazePercent":50,""" +
+                """"sunLandscapeMotionPercent":50,"fractalDepthPercent":40,"gradientCloudsPercent":40,"gradientCloudSpeedPercent":100}""",
             ExtendedEffectsJson.encode(ExtendedEffects()),
         )
     }
@@ -86,6 +94,31 @@ class ExtendedEffectsJsonTest {
         assertEquals(
             ExtendedEffects(sunRaysPercent = 100, sunShimmerPercent = 0),
             ExtendedEffectsJson.decode("""{"plasmaSwirlPercent":40,"sunRaysPercent":200,"sunShimmerPercent":-1,"sunGlowPercent":"a"}"""),
+        )
+    }
+
+    /** Also one that has a name already but cannot be chosen, as nothing draws it yet. */
+    @Test
+    fun `an unknown landscape is none`() {
+        val unknown = listOf("MOON", "sea", "") + (Landscape.entries - Landscape.AVAILABLE.toSet()).map { it.name }
+        unknown.forEach { name ->
+            assertEquals(name, ExtendedEffects(), ExtendedEffectsJson.decode("""{"sunLandscape":"$name","sunLandscapeStyle":"$name"}"""))
+        }
+        assertEquals(ExtendedEffects(), ExtendedEffectsJson.decode("""{"sunLandscape":null,"sunLandscapeStyle":3}"""))
+    }
+
+    @Test
+    fun `the settings of a landscape out of range take the nearest value`() {
+        assertEquals(
+            ExtendedEffects(
+                sunLandscape = Landscape.SEA,
+                sunLandscapeHeightPercent = 12,
+                sunLandscapeHazePercent = 100,
+                sunLandscapeMotionPercent = 0,
+            ),
+            ExtendedEffectsJson.decode(
+                """{"sunLandscape":"SEA","sunLandscapeHeightPercent":0,"sunLandscapeHazePercent":101,"sunLandscapeMotionPercent":-1}""",
+            ),
         )
     }
 

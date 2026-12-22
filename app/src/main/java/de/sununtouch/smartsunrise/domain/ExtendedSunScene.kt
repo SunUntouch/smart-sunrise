@@ -1,5 +1,7 @@
 package de.sununtouch.smartsunrise.domain
 
+import de.sununtouch.smartsunrise.domain.landscape.LandscapeLayer
+import de.sununtouch.smartsunrise.domain.landscape.LandscapeScene
 import kotlin.math.PI
 import kotlin.math.atan2
 import kotlin.math.cos
@@ -25,6 +27,8 @@ import kotlin.math.sqrt
  * below the edge from lighting up the night.
  * @property gather The factor of the glow on all distances in the sky. It pulls the bright part of the sky together, or
  * spreads the dark part where that is at the sun, so that the light of the glow does not add up to a brighter picture.
+ * @property width How wide the screen is across [up].
+ * @property height How high the screen is along [up].
  */
 class ExtendedSunFrame(
     val sun: FloatArray,
@@ -34,30 +38,41 @@ class ExtendedSunFrame(
     val sky: FloatArray,
     val light: Float,
     val gather: Float,
-)
+    val width: Float,
+    val height: Float,
+) {
+    /** How high the center of the sun stands above the edge that points down, for the land in front of it. */
+    val sunHeight: Float = sun[0] * up[0] + sun[1] * up[1] + height / 2
+}
 
 /**
  * The extended sun ([SunriseEffect.RISING_SUN_EXTENDED]): place, size and colors of [SunScene], with rays, a shimmer of
- * hot air at the sun and a softer glow on top. With all three at 0 it is the picture of the simple sun.
+ * hot air at the sun and a softer glow on top. With all three at 0 it is the picture of the simple sun, and it always is for
+ * a light with the simple effect.
  *
  * No point is ever brighter than the sun itself or the sky right beside it. The rays are mostly made of what lies between
  * them, which gets darker, as a sky that is already bright has no room for more light.
  *
  * It gives the shader (`ExtendedSunShader`) its values, and computes the same picture without the pulse for stills: change
- * both together.
+ * both together. A landscape stands in front of it, see [LandscapeScene].
  */
 class ExtendedSunScene(private val light: ScreenLight) {
 
     private val scene = SunScene(light)
 
+    /** The landscape in front of the sun, null for none. */
+    internal val land: LandscapeScene? = LandscapeScene.of(light, sun = this)
+
+    private val own = if (light.effect.isExtended) 1f else 0f
+
     /** How strong the rays are, from 0 to 1. */
-    val rays: Float = light.extendedEffects.sunRaysPercent / 100f
+    val rays: Float = own * light.extendedEffects.sunRaysPercent / 100f
 
     /** How strongly the air shimmers, from 0 to 1. The root makes low settings visible and keeps the disc whole at high ones. */
-    val shimmer: Float = sqrt(light.extendedEffects.sunShimmerPercent / 100f)
+    val shimmer: Float = sqrt(own * light.extendedEffects.sunShimmerPercent / 100f)
 
     /** How far the sun glows into the sky, from 0 to 1. */
-    val glow: Float = light.extendedEffects.sunGlowPercent / 100f
+    val glow: Float = own * light.extendedEffects.sunGlowPercent / 100f
 
     /** How strong the light of the glow is right at the disc: less around the pale sun of [SunStyle.CLASSIC] on its dark sky. */
     val haloStrength: Float = glow * if (light.sunStyle == SunStyle.CLASSIC) CLASSIC_HALO else NATURAL_HALO
@@ -99,6 +114,8 @@ class ExtendedSunScene(private val light: ScreenLight) {
         var distance = aboveMiddle(frame, isSideways)
         if (onTheWay > 0f) distance += (aboveMiddle(frame(!isSideways), !isSideways) - distance) * onTheWay
 
+        fun turned(from: Float, to: Float) = from + (to - from) * onTheWay
+
         val angle = quarterTurns * (PI / 2).toFloat()
         val up = floatArrayOf(sin(angle), cos(angle))
         val sky = FloatArray(SKY_FRACTIONS.size * 3)
@@ -114,6 +131,8 @@ class ExtendedSunScene(private val light: ScreenLight) {
             sky = sky,
             light = lightAt(progress),
             gather = 1f + GATHER * glow * innerExcess(sky),
+            width = turned(if (isSideways) height else width, if (isSideways) width else height),
+            height = turned(if (isSideways) width else height, if (isSideways) height else width),
         )
     }
 
@@ -135,15 +154,25 @@ class ExtendedSunScene(private val light: ScreenLight) {
         for (index in phases.indices) phases[index] = ((loop * TURNS_PER_LOOP[index] + STARTS[index]) % 1.0 * 2 * PI).toFloat()
     }
 
-    /** Fills [pixels], [width] times [height] ARGB colors row by row from the top, without the pulse. */
+    /** Fills [pixels], [width] times [height] ARGB colors row by row from the top, without the pulse. A landscape stands still in it. */
     fun fill(pixels: IntArray, width: Int, height: Int, progress: Float, timeMillis: Long = 0L) {
         val frame = frameAt(progress, width.toFloat() / height)
         val phases = FloatArray(PHASE_COUNT).also { phasesAt(timeMillis, it) }
         val color = FloatArray(3)
         val shortSide = min(width, height).toFloat()
+        val painter = land?.painter(frame, progress, 1f / shortSide)
+        val layer = LandscapeLayer()
         for (row in 0 until height) {
             for (column in 0 until width) {
-                colorAt(frame, phases, (column + 0.5f - width / 2f) / shortSide, (height / 2f - row - 0.5f) / shortSide, color)
+                val x = (column + 0.5f - width / 2f) / shortSide
+                val y = (height / 2f - row - 0.5f) / shortSide
+                colorAt(frame, phases, x, y, color)
+                val aboveEdge = y + frame.height / 2
+                if (painter != null && aboveEdge < painter.top) {
+                    layer.start(color)
+                    painter.paint(x, aboveEdge, layer)
+                    layer.color.copyInto(color)
+                }
                 pixels[row * width + column] = argb(color)
             }
         }
@@ -200,13 +229,7 @@ class ExtendedSunScene(private val light: ScreenLight) {
         py += reach * 0.6f * shimmerY
         val distance = hypot(plainX, plainY)
 
-        // The sky.
-        val fraction = min(distance * frame.gather / frame.glowRadius, 1f)
-        for (channel in 0..2) {
-            var value = mix(frame.sky[channel], frame.sky[3 + channel], (fraction / 0.3f).coerceIn(0f, 1f))
-            value = mix(value, frame.sky[6 + channel], ((fraction - 0.3f) / 0.35f).coerceIn(0f, 1f))
-            color[channel] = mix(value, frame.sky[9 + channel], ((fraction - 0.65f) / 0.35f).coerceIn(0f, 1f))
-        }
+        skyAt(frame, plainX, plainY, color)
 
         // The rays.
         if (rays > 0f) {
@@ -221,8 +244,23 @@ class ExtendedSunScene(private val light: ScreenLight) {
             }
         }
 
-        // The glow, then the disc.
-        val sunDistance = hypot(px, py)
+        withSun(frame, px, py, color)
+    }
+
+    /** The sky at a place seen from the sun into [color], as `skyAt` in the shader. */
+    internal fun skyAt(frame: ExtendedSunFrame, x: Float, y: Float, color: FloatArray) {
+        val fraction = min(hypot(x, y) * frame.gather / frame.glowRadius, 1f)
+        for (channel in 0..2) {
+            var value = mix(frame.sky[channel], frame.sky[3 + channel], (fraction / 0.3f).coerceIn(0f, 1f))
+            value = mix(value, frame.sky[6 + channel], ((fraction - 0.3f) / 0.35f).coerceIn(0f, 1f))
+            color[channel] = mix(value, frame.sky[9 + channel], ((fraction - 0.65f) / 0.35f).coerceIn(0f, 1f))
+        }
+    }
+
+    /** Lays the glow and then the disc over [color], as `withSun` in the shader without the pulse. */
+    internal fun withSun(frame: ExtendedSunFrame, x: Float, y: Float, color: FloatArray) {
+        val radius = frame.sun[2]
+        val sunDistance = hypot(x, y)
         val halo = haloAt(frame.light, max(sunDistance - radius, 0f), pulse = 0f)
         val softness = DISC_SOFTNESS + GLOW_SOFTNESS * glow
         val disc = ((radius - sunDistance) / max(softness * radius, 1e-4f)).coerceIn(0f, 1f)
