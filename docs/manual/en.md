@@ -169,6 +169,11 @@ All of this is in the detailed editor. In the simple editor, tap **Show all sett
    - **Light play**: light flows out of the rising sun as rays, an aurora or clouds. **Journey** goes from the aurora
      over clouds to rays, **Layered** shows all three at once.
 
+   In front of the **Sun** you can place a **Landscape** in both kinds, at present the **Sea**. **Silhouette** draws it dark
+   and clear, **Haze** soft and brighter. Below that you set its height and the strength of the haze. With **Simple** the
+   picture stands still, with **Extended** the landscape moves, and you set how much. While the phone lies flat, you see only
+   the sun.
+
    The settings of the effect are below it. All extended effects share these: with **Pulse with the sound** (Off, Gentle,
    Medium, Strong) the light moves along with the alarm sound. You can raise **Resolution** and **Frame rate**, which
    costs more battery. If your phone cannot draw an extended effect, the alarm shows the simple variant of the same

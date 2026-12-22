@@ -177,6 +177,11 @@ All das findest du im ausführlichen Editor. Im einfachen Editor tippst du zuers
    - **Lichtspiel**: Licht strömt aus der aufgehenden Sonne, als Strahlen, Polarlicht oder Wolken. **Wandel** geht
      vom Polarlicht über Wolken zu Strahlen, **Überlagert** zeigt alle drei zugleich.
 
+   Vor die **Sonne** kannst du bei beiden Arten eine **Landschaft** setzen, zurzeit das **Meer**. **Schattenriss** zeichnet
+   sie dunkel und klar, **Dunst** weich und heller. Darunter stellst du ihre Höhe und die Stärke des Dunstes ein. Bei
+   **Einfach** steht das Bild still, bei **Erweitert** bewegt sich die Landschaft, und du stellst ein, wie stark. Liegt das
+   Handy flach, siehst du nur die Sonne.
+
    Darunter stehen die Einstellungen des Effekts. Für alle erweiterten Effekte gemeinsam gelten: Mit **Im Takt des Tons
    pulsieren** (Aus, Sanft, Mittel, Stark) bewegt sich das Licht mit dem Weckton. **Auflösung** und **Bildrate** kannst
    du erhöhen, das kostet aber mehr Akku. Kann dein Handy einen erweiterten Effekt nicht zeichnen, zeigt der Wecker die

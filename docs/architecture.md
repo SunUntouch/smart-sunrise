@@ -56,6 +56,7 @@ the screen, and the alarm screen and the preview share them.
 | Effect | Logic | Drawing | Saving power |
 | --- | --- | --- | --- |
 | Sun | `SunScene` | `SunSceneCanvas` | The frame rate follows the length of the sunrise |
+| Landscape of the simple sun | `StillLandscape` | `StillLandscapePictures`, laid over the sun by `SunSceneCanvas` | One picture of half the screen's size per step, 120 steps for the whole sunrise, computed off the main thread and faded into each other |
 | Plasma | `PlasmaScene`, `WavePalette` | `PlasmaCanvas` | A small picture scaled up, 15 frames per second on its own clock |
 | Fractal | `MandelbrotZoom`, `WavePalette` | `MandelbrotCanvas` | A new picture only every 20 s at normal speed, enlarged by the screen in between |
 | Extended sun | `SunScene`, `ExtendedSunScene` (values for the shader, stills, text colors) | `ExtendedSunShader`, one pass like the plasma | As the light play, without any buffer |
@@ -118,7 +119,37 @@ own picture: the system draws the surface outside of the layers of Compose, so n
 `ExtendedSunShader` builds its picture from the back to the front with one function per layer (`skyAt`, `withRays`,
 `withSun`), so that a layer in front of the sun can follow them and ask for the color of the sky at any place.
 
-`TestAlarmReceiver` in the debug build takes `--es breakShader <EFFECT>`, which makes the shaders of that effect fail to
+### Landscapes in front of the sun
+
+Both variants of the sun can rise behind a `Landscape`: the extended one moves it in its shader, the simple one shows it
+still. A landscape is one file in `domain/landscape` with a `LandscapeScenery`, which draws the same land twice: in GLSL and
+on the processor. `SeaLandscape` is the example. The processor draws the simple sun, the stills and the header; its picture
+is the one of the shader without motion.
+
+- `LandscapeScene` holds the settings of one alarm for both. `LANDSCAPE_GLSL` and `LandscapeLight` are the shared tools, one
+  function each for the same thing: the sky at a place, the air at the horizon, the color of a layer, mist, sharp edges.
+- **Only the chosen landscape is in the program.** `EffectScene.ownSource` lets a scene bring the source of its shader, here
+  `ExtendedSunShader.sourceWith(land)`. Without a landscape the source is the one of the plain extended sun.
+- **Places** count in short sides of the screen from the middle of the edge that points down, whether the sun comes from
+  below or from above. The land turns with a phone that stands on its side and fades out while the phone lies flat, as there
+  is no "down" then.
+- **Colors behind the texts** come from `SunBackdrop`, for the sun and its land. A landscape reports the darkest and
+  brightest colors it can show through `LandscapePainter.extremes`.
+- **A failure** of the picture of the simple sun, or too little memory, leaves the plain sun.
+
+To add a landscape (its value in `Landscape`, its name and its texts exist already):
+
+1. `domain/landscape/<Name>Landscape.kt`: an `internal object` with the GLSL and the painter. The contract is on
+   `LandscapeScenery`: only `mix` colors over the picture, nothing brighter than sun and sky, motion from `uLandDrift` alone,
+   names in GLSL that start with the name of the landscape.
+2. Its line in `LandscapeScenery.of`. From then on the editor offers it, and `LandscapeSceneryTest` checks it like the others:
+   dark at the start, no pixel brighter than the sun, enough light left, `foot`, `top` and `extremes` keep their word.
+3. Its line in the manual (`docs/manual/de.md`, `en.md`), in `docs/features.md` and in the changelog.
+
+The two versions are compared by eye or by a harness outside of the tests, which have no graphics chip.
+
+`TestAlarmReceiver` in the debug build takes `--es landscape <NAME>`, `landscapeStyle`, `landscapeHeight`, `landscapeHaze`
+and `landscapeMotion`. It also takes `--es breakShader <EFFECT>`, which makes the shaders of that effect fail to
 compile, to see its fallback on a device.
 
 ### Light play styles as snippets

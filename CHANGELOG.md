@@ -27,6 +27,9 @@ version scheme existed.
   sharp. The new setting Depth lets it go deeper at each place than the simple fractal.
 - Extended Fade: soft clouds drift slowly across the colors, with adjustable thickness and speed. Fine noise hides the
   steps between dark shades in the first minutes. With clouds at 0 % it looks like the simple Fade.
+- Landscapes for the Sun: it can rise over the sea, with waves that reflect its light, a sailing boat and a distant
+  coast, as a silhouette or in haze. Height and haze are adjustable. The simple Sun shows a still picture, in the extended
+  one the sea moves. Off by default.
 
 ### Changed
 
