@@ -1387,7 +1387,7 @@ private fun LandscapeControls(light: ScreenLight, onChange: (ScreenLight) -> Uni
     )
 }
 
-/** The settings of the simple fractal, which both variants share, with the depth in place of the quality. */
+/** The settings of the simple fractal, which both variants share, and the depth. */
 @Composable
 private fun ExtendedFractalControls(light: ScreenLight, onChange: (ScreenLight) -> Unit) {
     FractalZoomControls(light, onChange)
@@ -1400,7 +1400,7 @@ private fun ExtendedFractalControls(light: ScreenLight, onChange: (ScreenLight) 
         valueText = stringResource(R.string.value_percent, effects.fractalDepthPercent),
         onValueChange = { onChange(light.copy(extendedEffects = effects.copy(fractalDepthPercent = it))) },
     )
-    FractalRotationSwitch(light, onChange)
+    FractalQualityAndRotation(light, onChange)
 }
 
 /** The clouds of the extended gradient; the simple one has no settings to share. */
@@ -1438,8 +1438,8 @@ private fun LightPlayControls(light: ScreenLight, onChange: (ScreenLight) -> Uni
 }
 
 /**
- * What all extended effects share: the pulse with the sound (off by default), and the size and rate of the pictures. At
- * the end a note if this device cannot draw the chosen effect.
+ * What all extended effects share: the pulse with the sound (off by default), and the size (not for the fractal)
+ * and rate of the pictures. At the end a note if this device cannot draw the chosen effect.
  */
 @Composable
 private fun SharedExtendedControls(light: ScreenLight, onChange: (ScreenLight) -> Unit) {
@@ -1450,13 +1450,16 @@ private fun SharedExtendedControls(light: ScreenLight, onChange: (ScreenLight) -
         label = { stringResource(it.labelRes) },
         onSelect = { onChange(light.copy(lightPlayPulse = it)) },
     )
-    Text(stringResource(R.string.sunrise_light_play_scale), style = MaterialTheme.typography.bodyLarge)
-    ChoiceRow(
-        options = LightPlayScale.entries,
-        selected = light.lightPlayScale,
-        label = { stringResource(it.labelRes) },
-        onSelect = { onChange(light.copy(lightPlayScale = it)) },
-    )
+    // The fractal has its quality instead.
+    if (ShaderTuning.fixedShortSide(light) == null) {
+        Text(stringResource(R.string.sunrise_light_play_scale), style = MaterialTheme.typography.bodyLarge)
+        ChoiceRow(
+            options = LightPlayScale.entries,
+            selected = light.lightPlayScale,
+            label = { stringResource(it.labelRes) },
+            onSelect = { onChange(light.copy(lightPlayScale = it)) },
+        )
+    }
     Text(stringResource(R.string.sunrise_light_play_frame_rate), style = MaterialTheme.typography.bodyLarge)
     ChoiceRow(
         options = ShaderTuning.FRAME_RATES,
@@ -1473,7 +1476,11 @@ private fun SharedExtendedControls(light: ScreenLight, onChange: (ScreenLight) -
 @Composable
 private fun FractalControls(light: ScreenLight, onChange: (ScreenLight) -> Unit) {
     FractalZoomControls(light, onChange)
-    // Only here, as the extended fractal has the resolution of all extended effects.
+    FractalQualityAndRotation(light, onChange)
+}
+
+@Composable
+private fun FractalQualityAndRotation(light: ScreenLight, onChange: (ScreenLight) -> Unit) {
     Text(stringResource(R.string.sunrise_fractal_quality), style = MaterialTheme.typography.bodyLarge)
     ChoiceRow(
         options = FractalQuality.entries,
@@ -1481,11 +1488,6 @@ private fun FractalControls(light: ScreenLight, onChange: (ScreenLight) -> Unit)
         label = { stringResource(it.labelRes) },
         onSelect = { onChange(light.copy(fractalQuality = it)) },
     )
-    FractalRotationSwitch(light, onChange)
-}
-
-@Composable
-private fun FractalRotationSwitch(light: ScreenLight, onChange: (ScreenLight) -> Unit) {
     LabeledSwitch(
         label = stringResource(R.string.sunrise_fractal_rotation),
         checked = light.fractalRotation,

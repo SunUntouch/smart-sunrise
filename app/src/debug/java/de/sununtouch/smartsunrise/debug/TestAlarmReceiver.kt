@@ -6,6 +6,7 @@ import android.content.Intent
 import android.util.Log
 import de.sununtouch.smartsunrise.SmartSunriseApplication
 import de.sununtouch.smartsunrise.alarm.DarkStart
+import de.sununtouch.smartsunrise.alarm.SunriseService
 import de.sununtouch.smartsunrise.domain.Alarm
 import de.sununtouch.smartsunrise.domain.AlarmSound
 import de.sununtouch.smartsunrise.domain.AlarmVibration
@@ -51,9 +52,18 @@ import java.time.temporal.ChronoUnit
  * to the next day. Without `screenIn` or `ledIn` that light stays off. A sound before the alarm needs `leadSoundIn`
  * and `leadSoundMinutes`, and fades only with `leadSoundFrom`. The run stays in the alarm list switched off, so it has
  * to be deleted by hand.
+ *
+ * `--ez stop true` stops the alarm that runs instead, like Stop on the alarm screen. Ending the app by force does not: the
+ * run then rings again as a missed one at the next start.
  */
 class TestAlarmReceiver : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent) {
+        if (intent.getBooleanExtra("stop", false)) {
+            // Without a run the app may be in the background, where Android forbids to start the service.
+            runCatching { context.startService(SunriseService.stopIntent(context, null)) }
+                .onFailure { Log.w(TAG, "Nothing to stop", it) }
+            return
+        }
         val container = (context.applicationContext as SmartSunriseApplication).container
         val received = ZonedDateTime.now()
         val asked = received.plusSeconds(intent.getIntExtra("wakeIn", 30).toLong())

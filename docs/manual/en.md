@@ -169,14 +169,25 @@ All of this is in the detailed editor. In the simple editor, tap **Show all sett
    - **Light play**: light flows out of the rising sun as rays, an aurora or clouds. **Journey** goes from the aurora
      over clouds to rays, **Layered** shows all three at once.
 
-   In front of the **Sun** you can place a **Landscape** in both kinds, at present the **Sea**. **Silhouette** draws it dark
-   and clear, **Haze** soft and brighter. Below that you set its height and the strength of the haze. With **Simple** the
-   picture stands still, with **Extended** the landscape moves, and you set how much. While the phone lies flat, you see only
-   the sun.
+   In front of the **Sun** you can place a **Landscape** in both kinds. **Silhouette** draws it dark and clear, **Haze** soft
+   and brighter. Below that you set its height and the strength of the haze. With **Simple** the picture stands still, with
+   **Extended** the landscape moves, and you set how much. While the phone lies flat, you see only the sun. You can choose:
+   - **Sea**: waves reflect the light, with a sailing boat and a distant coast.
+   - **Desert**: broad, round dunes with a small caravan. In motion it walks on, sand blows over the crests, and later the
+     hot air shimmers.
+   - **Forest**: a clearing among spruces. In motion the tops sway, mist drifts by, and a few dim fireflies glow at the start.
+   - **Lake**: hills and sky are mirrored in the water, with reeds and a swan. In motion small waves run, the swan
+     glides past, and mist drifts along the hills.
+   - **City**: rows of houses with dimly lit windows until the day has come. In motion they go on and off one by one, and
+     smoke rises.
+   - **Low mountains**: wooded ridges with haze in the valleys. In motion, strands of mist drift through, and two buzzards
+     circle.
+   - **High mountains**: the first light glows on the summits and moves down into the valley. In motion, clouds drift between
+     the ranges, and snow blows off the left summit.
 
    The settings of the effect are below it. All extended effects share these: with **Pulse with the sound** (Off, Gentle,
-   Medium, Strong) the light moves along with the alarm sound. You can raise **Resolution** and **Frame rate**, which
-   costs more battery. If your phone cannot draw an extended effect, the alarm shows the simple variant of the same
+   Medium, Strong) the light moves along with the alarm sound. You can raise **Resolution** (for the
+   fractal **Quality**) and **Frame rate**, which costs more battery. If your phone cannot draw an extended effect, the alarm shows the simple variant of the same
    effect, for the light play the plasma.
 5. Tap a round color button to choose a color on the color wheel. With **Fade between two colors** switched on, the
    light moves from the start color to the end color.

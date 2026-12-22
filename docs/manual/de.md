@@ -177,14 +177,27 @@ All das findest du im ausführlichen Editor. Im einfachen Editor tippst du zuers
    - **Lichtspiel**: Licht strömt aus der aufgehenden Sonne, als Strahlen, Polarlicht oder Wolken. **Wandel** geht
      vom Polarlicht über Wolken zu Strahlen, **Überlagert** zeigt alle drei zugleich.
 
-   Vor die **Sonne** kannst du bei beiden Arten eine **Landschaft** setzen, zurzeit das **Meer**. **Schattenriss** zeichnet
-   sie dunkel und klar, **Dunst** weich und heller. Darunter stellst du ihre Höhe und die Stärke des Dunstes ein. Bei
-   **Einfach** steht das Bild still, bei **Erweitert** bewegt sich die Landschaft, und du stellst ein, wie stark. Liegt das
-   Handy flach, siehst du nur die Sonne.
+   Vor die **Sonne** kannst du bei beiden Arten eine **Landschaft** setzen. **Schattenriss** zeichnet sie dunkel und klar,
+   **Dunst** weich und heller. Darunter stellst du ihre Höhe und die Stärke des Dunstes ein. Bei **Einfach** steht das Bild
+   still, bei **Erweitert** bewegt sich die Landschaft, und du stellst ein, wie stark. Liegt das Handy flach, siehst du nur
+   die Sonne. Zur Wahl stehen:
+   - **Meer**: Wellen spiegeln das Licht, dazu ein Segelboot und eine ferne Küste.
+   - **Wüste**: weite, runde Dünen mit einer kleinen Karawane. Bewegt zieht sie weiter, Sand weht über die Kämme, und später
+     flimmert die Luft.
+   - **Wald**: eine Lichtung mit Fichten. Bewegt wiegen sich die Wipfel, Nebel zieht, und am Anfang leuchten ein paar
+     gedämpfte Glühwürmchen.
+   - **See**: Hügel und Himmel spiegeln sich im Wasser, mit Schilf und einem Schwan. Bewegt laufen kleine Wellen, der
+     Schwan gleitet vorbei, und Nebel zieht an den Hügeln entlang.
+   - **Stadt**: Häuserreihen, in denen gedämpft Fenster leuchten, bis es Tag wird. Bewegt gehen sie einzeln an und aus, und
+     Rauch steigt auf.
+   - **Mittelgebirge**: bewaldete Bergrücken mit Dunst in den Tälern. Bewegt ziehen Nebelschwaden hindurch, und zwei
+     Bussarde kreisen.
+   - **Hochgebirge**: Das erste Licht glüht auf den Gipfeln und wandert ins Tal. Bewegt ziehen Wolken zwischen den
+     Bergketten, und vom linken Gipfel weht Schnee.
 
    Darunter stehen die Einstellungen des Effekts. Für alle erweiterten Effekte gemeinsam gelten: Mit **Im Takt des Tons
-   pulsieren** (Aus, Sanft, Mittel, Stark) bewegt sich das Licht mit dem Weckton. **Auflösung** und **Bildrate** kannst
-   du erhöhen, das kostet aber mehr Akku. Kann dein Handy einen erweiterten Effekt nicht zeichnen, zeigt der Wecker die
+   pulsieren** (Aus, Sanft, Mittel, Stark) bewegt sich das Licht mit dem Weckton. **Auflösung** (beim
+   Fraktal **Qualität**) und **Bildrate** kannst du erhöhen, das kostet aber mehr Akku. Kann dein Handy einen erweiterten Effekt nicht zeichnen, zeigt der Wecker die
    einfache Art desselben Effekts, beim Lichtspiel das Plasma.
 5. Tippe auf einen runden Farbknopf, um eine Farbe im Farbkreis zu wählen. Ist **Zwischen zwei Farben überblenden**
    eingeschaltet, wandert das Licht von der Startfarbe zur Endfarbe.

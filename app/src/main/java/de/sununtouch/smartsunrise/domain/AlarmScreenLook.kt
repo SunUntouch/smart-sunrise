@@ -74,18 +74,21 @@ data class AlarmScreenColors(
          * The colors for a light that shows [textBackgrounds] somewhere behind the clock, date, name and status, and
          * [buttonBackgrounds] behind the buttons, such as the sky and the sun disc. [textSky] and [buttonSky] are the sky
          * at the middle of each, which the veils take and which the status bar follows.
+         *
+         * @param nightBackgrounds The colors that have to be dark for the content to be dimmed.
          */
         fun of(
             textBackgrounds: Collection<Int>,
             buttonBackgrounds: Collection<Int>,
             textSky: Int,
             buttonSky: Int,
+            nightBackgrounds: Collection<Int> = textBackgrounds + buttonBackgrounds + textSky + buttonSky,
         ): AlarmScreenColors {
             val textBehind = (textBackgrounds + textSky).map { it or BLACK }
             val buttonBehind = (buttonBackgrounds + buttonSky).map { it or BLACK }
             val textScrim = textSky or BLACK
             val buttonScrim = buttonSky or BLACK
-            val isNight = (textBehind + buttonBehind).all { ReadableColor.luminance(it) < NIGHT_LUMINANCE }
+            val isNight = nightBackgrounds.all { ReadableColor.luminance(it) < NIGHT_LUMINANCE }
 
             val text = readable(textBehind, textScrim, ContrastRule.TEXT)
             val outline = readable(buttonBehind, buttonScrim, ContrastRule.GRAPHIC)

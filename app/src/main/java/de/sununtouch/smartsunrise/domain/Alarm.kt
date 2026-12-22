@@ -232,7 +232,7 @@ data class AlarmVibration(
  * @property fractalSpeedPercent Speed of the zoom in the range 50..500, for [SunriseEffect.MANDELBROT].
  * @property fractalRingsPercent How fine the rings of color are in the range 50..200, for
  * [SunriseEffect.MANDELBROT].
- * @property fractalQuality How sharp the pictures are, for [SunriseEffect.MANDELBROT].
+ * @property fractalQuality How sharp the pictures are, for both variants of the fractal.
  * @property fractalRotation Whether the picture slowly turns, for [SunriseEffect.MANDELBROT].
  * @property fractalStartLevel How deep the zoom starts at each place, in doublings of the zoom, for
  * [SunriseEffect.MANDELBROT].
@@ -253,7 +253,8 @@ data class AlarmVibration(
  * @property lightPlayStyle What the light adds to its picture, for [SunriseEffect.LIGHT_PLAY].
  * @property lightPlayPulse How strongly the light pulses with the playing sound of the alarm, shared by all extended
  * effects like the two below, which came with the light play. Off by default, as a new optional feature.
- * @property lightPlayScale How large the computed picture is, for all extended effects.
+ * @property lightPlayScale How large the computed picture is, for all extended effects but the fractal, which
+ * has its [fractalQuality].
  * @property lightPlayFramesPerSecond How often the light is drawn, one of [ShaderTuning.FRAME_RATES], for all extended
  * effects.
  * @property extendedEffects What only the extended effects have, and the landscape of the sun, see [ExtendedEffects].

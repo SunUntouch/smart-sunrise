@@ -115,6 +115,7 @@ class AlarmActivity : ComponentActivity() {
             val runningAlarmId by runStore.runningAlarmId.collectAsState()
             val runningAlarm by runStore.runningAlarm.collectAsState()
             val isTaskRequested by runStore.isTaskRequested.collectAsState()
+            val isSounding by runStore.isAlarmSounding.collectAsState()
             val isScreenReaderOn = rememberIsScreenReaderOn()
             BackHandler { /* Only the buttons end an alarm, so it cannot be stopped by accident. */ }
             // A stop from a notification, another app or the watch asks for the task here.
@@ -185,6 +186,7 @@ class AlarmActivity : ComponentActivity() {
                                 // A screen that only came up for the task closes then, instead of staying on in the dark.
                                 SunriseService.sendAction(this, SunriseService.ACTION_TASK_CANCELLED)
                             },
+                            isSounding = isSounding,
                         )
                     }
                 }

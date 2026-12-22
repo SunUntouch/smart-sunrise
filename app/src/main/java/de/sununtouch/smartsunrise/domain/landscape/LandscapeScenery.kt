@@ -31,12 +31,12 @@ internal interface LandscapeScenery {
         fun of(landscape: Landscape): LandscapeScenery? = when (landscape) {
             Landscape.NONE -> null
             Landscape.SEA -> SeaLandscape
-            Landscape.LOW_MOUNTAINS -> null
-            Landscape.HIGH_MOUNTAINS -> null
-            Landscape.DESERT -> null
-            Landscape.FOREST -> null
-            Landscape.LAKE -> null
-            Landscape.CITY -> null
+            Landscape.LOW_MOUNTAINS -> LowMountainsLandscape
+            Landscape.HIGH_MOUNTAINS -> HighMountainsLandscape
+            Landscape.DESERT -> DesertLandscape
+            Landscape.FOREST -> ForestLandscape
+            Landscape.LAKE -> LakeLandscape
+            Landscape.CITY -> CityLandscape
         }
     }
 }

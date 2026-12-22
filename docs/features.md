@@ -50,7 +50,7 @@ All effects can fade between two colors. Switching between simple and extended k
 - Direction: from below or from above
 - Size: constant, growing or shrinking, with its sizes
 - Transition: the width of the glow
-- Landscape in front of the sun: none (default) or sea. Its style is haze, which leaves more light, or silhouette; its height
+- Landscape in front of the sun: none (default), sea, desert, forest, lake, city, low mountains or high mountains. Its style is haze, which leaves more light, or silhouette; its height
   goes from 12 to 45 % of the screen (29 % by default) and the haze from 0 to 100 % (50 %). It stands still with the
   simple sun and moves with the extended one, 0 to 100 % (50 %). A phone that lies flat shows the sun without it
 - Extended only: rays (40 % by default), shimmer of hot air at the sun (30 %) and glow, how softly the sun blends into the
@@ -68,7 +68,7 @@ All effects can fade between two colors. Switching between simple and extended k
 - Speed: 50 to 500 %
 - Start depth: 0 to 10
 - Jumps per place: 2 to 10
-- Quality: 320, 640 or 960 pixels on the short side of the screen, medium by default (simple only)
+- Quality: 320, 640 or 960 pixels on the short side of the screen, medium by default
 - Automatic rotation
 - Extended only: depth, 0 to 100 %, 40 % by default. At 0 % the zoom goes as deep as the simple one.
 
@@ -82,7 +82,7 @@ All effects can fade between two colors. Switching between simple and extended k
 - Pulse with the sound: off, gentle, medium or strong. The light follows the loudness of the alarm sound and of the
   sound before the alarm, off by default. The app works out the loudness from the sound file ahead of time, so it
   needs no microphone.
-- Resolution (1/8, 1/4 or 1/2 of the screen, 1/8 by default) and frame rate (20, 24, 30 or 60 per second, 24 by
+- Resolution (1/8, 1/4 or 1/2 of the screen, 1/8 by default; the fractal has its quality instead) and frame rate (20, 24, 30 or 60 per second, 24 by
   default): more costs battery, the soft light rarely shows a difference.
 - Phones without OpenGL ES 3.0 show the simple variant of the effect instead, the plasma for the light play.
 

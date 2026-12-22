@@ -27,14 +27,15 @@ uniform float uLandDrift;
 // The size of one pixel, for smooth edges.
 float landPixel;
 
+// Not with fract: once compiled, it can disagree with floor on a whole number, which shows as a wrong column of pixels.
 float landNoise1(float x, float seed) {
-    float i = floor(x), f = fract(x);
+    float i = floor(x), f = x - i;
     return mix(hash(vec2(i, seed)), hash(vec2(i + 1.0, seed)), f * f * (3.0 - 2.0 * f));
 }
 
 // The noise of the shaders with its slope: the value from 0 to 1, then how fast it grows along x and y.
 vec3 landNoiseSlope(vec2 p) {
-    vec2 i = floor(p), f = fract(p);
+    vec2 i = floor(p), f = p - i;
     vec2 u = f * f * (3.0 - 2.0 * f), du = 6.0 * f * (1.0 - f);
     float a = hash(i), b = hash(i + vec2(1.0, 0.0)), c = hash(i + vec2(0.0, 1.0)), d = hash(i + vec2(1.0, 1.0));
     float twist = a - b - c + d;
