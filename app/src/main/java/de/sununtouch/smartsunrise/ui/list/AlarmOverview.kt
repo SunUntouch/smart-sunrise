@@ -479,7 +479,8 @@ private fun HorizonBand(
 ) {
     val density = LocalDensity.current
     val light = hero?.alarm?.nextRunLight()?.takeIf { it.enabled }
-    val hasSun = light?.effect?.simpleVariant == SunriseEffect.RISING_SUN
+    // The small sun beside the texts; one with a landscape stands behind them.
+    val hasSun = light?.effect?.simpleVariant == SunriseEffect.RISING_SUN && !light.hasLandscape
     var bandCoordinates by remember { mutableStateOf<LayoutCoordinates?>(null) }
     var sunTop by remember { mutableStateOf(DEFAULT_SUN_TOP) }
     LaunchedEffect(showsHero) {

@@ -17,6 +17,8 @@ import de.sununtouch.smartsunrise.domain.AlarmSort
 import de.sununtouch.smartsunrise.domain.RunStatus
 import de.sununtouch.smartsunrise.domain.RunStatusKind
 import de.sununtouch.smartsunrise.domain.RunningAlarm
+import de.sununtouch.smartsunrise.domain.ExtendedEffects
+import de.sununtouch.smartsunrise.domain.Landscape
 import de.sununtouch.smartsunrise.domain.ScreenLight
 import de.sununtouch.smartsunrise.domain.SunriseEffect
 import de.sununtouch.smartsunrise.ui.common.AppNavigationBar
@@ -106,6 +108,13 @@ class OverviewScreenshotTest(variant: ScreenshotVariant) {
     fun cloudyGradient() {
         val alarm = alarms[0].copy(screenLight = ScreenLight(effect = SunriseEffect.GRADIENT_EXTENDED))
         rule.capture("overview-cloudy-gradient", settleMillis = SETTLE) { Overview(listOf(alarm) + alarms.drop(1), next = alarm) }
+    }
+
+    @Test
+    fun landscape() {
+        val light = ScreenLight(extendedEffects = ExtendedEffects(sunLandscape = Landscape.SEA))
+        val alarm = alarms[0].copy(screenLight = light)
+        rule.capture("overview-landscape", settleMillis = SETTLE) { Overview(listOf(alarm) + alarms.drop(1), next = alarm) }
     }
 
     @Test

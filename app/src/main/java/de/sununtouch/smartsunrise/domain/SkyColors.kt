@@ -91,6 +91,27 @@ data class SkyColors(
         fun limit(color: Int, dark: Boolean): Int =
             if (dark) darkenTo(color, DARK_MAX_LUMINANCE) else lightenTo(color, LIGHT_MIN_LUMINANCE)
 
+        /**
+         * Limits the brightness of a whole picture like [limit], but mixes all of its [pixels] by the same share, the one its
+         * brightest (dark theme) or darkest pixel needs. So a sun stays brighter than the sky around it, where [limit] would
+         * bring both to the same brightness.
+         */
+        fun limitPicture(pixels: IntArray, dark: Boolean) {
+            if (pixels.isEmpty()) return
+            val worst = if (dark) pixels.maxBy(ReadableColor::luminance) else pixels.minBy(ReadableColor::luminance)
+            val target = if (dark) BLACK else WHITE
+            val share = if (isWithinLimit(worst, dark)) return else smallestShare(worst, target) { isWithinLimit(it, dark) }
+            for (index in pixels.indices) {
+                // The limit once more, as rounding may take a pixel just over it.
+                pixels[index] = limit(ReadableColor.mix(pixels[index] or BLACK, target, share), dark)
+            }
+        }
+
+        private fun isWithinLimit(color: Int, dark: Boolean): Boolean {
+            val luminance = ReadableColor.luminance(color)
+            return if (dark) luminance <= DARK_MAX_LUMINANCE else luminance >= LIGHT_MIN_LUMINANCE
+        }
+
         private fun darkenTo(color: Int, maxLuminance: Double): Int {
             val opaque = color or BLACK
             if (ReadableColor.luminance(opaque) <= maxLuminance) return opaque
@@ -104,15 +125,19 @@ data class SkyColors(
         }
 
         /** Searches the smallest share of [target] in [color] that [isEnough], as the luminance changes steadily. */
-        private fun smallestMix(color: Int, target: Int, isEnough: (Int) -> Boolean): Int {
+        private fun smallestShare(color: Int, target: Int, isEnough: (Int) -> Boolean): Double {
             var low = 0.0
             var high = 1.0
             repeat(SEARCH_STEPS) {
                 val middle = (low + high) / 2
                 if (isEnough(ReadableColor.mix(color, target, middle))) high = middle else low = middle
             }
+            return high
+        }
+
+        private fun smallestMix(color: Int, target: Int, isEnough: (Int) -> Boolean): Int {
             // Rounding of the channels may land just beside the limit, so step on until it holds.
-            var share = high
+            var share = smallestShare(color, target, isEnough)
             var result = ReadableColor.mix(color, target, share)
             while (!isEnough(result) && share < 1.0) {
                 share = (share + 1.0 / 255).coerceAtMost(1.0)

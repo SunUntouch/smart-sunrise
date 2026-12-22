@@ -93,6 +93,7 @@ fun Sky(
     val colors = remember(start, end, surface, dark) { SkyColors.of(start, end, surface, dark) }
     val contentColor = skyContentColor(light)
     val limitColor: (Int) -> Int = remember(dark) { { color -> SkyColors.limit(color, dark) } }
+    val limitPicture: (IntArray) -> Unit = remember(dark) { { pixels -> SkyColors.limitPicture(pixels, dark) } }
     val limitedLight = remember(light, limitColor) {
         light?.copy(
             startColor = SkyColors.limit(light.startColor, dark),
@@ -117,8 +118,13 @@ fun Sky(
         val effectModifier = Modifier.matchParentSize().keepTallest(tallest)
         when (limitedLight?.effect) {
             SunriseEffect.GRADIENT, null -> Unit
-            // The same small sun for both variants: rays would lie behind the texts of the header.
-            SunriseEffect.RISING_SUN, SunriseEffect.RISING_SUN_EXTENDED -> SunDisc(colors, sunSize, sunTop, sunEnd, animated)
+            // The same small sun for both variants: rays would lie behind the texts of the header. With a landscape it is a
+            // still, as the land belongs below its own sun.
+            SunriseEffect.RISING_SUN, SunriseEffect.RISING_SUN_EXTENDED -> if (limitedLight.hasLandscape) {
+                EffectStill(limitedLight, seed, effectModifier, limitColor, limitPicture)
+            } else {
+                SunDisc(colors, sunSize, sunTop, sunEnd, animated)
+            }
             SunriseEffect.PLASMA -> if (animated) {
                 PlasmaCanvas(limitedLight, SKY_EFFECT_PROGRESS, seed, effectModifier, limitColor)
             } else {

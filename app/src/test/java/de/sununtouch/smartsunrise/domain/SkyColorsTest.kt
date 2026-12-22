@@ -1,5 +1,6 @@
 package de.sununtouch.smartsunrise.domain
 
+import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -142,5 +143,26 @@ class SkyColorsTest {
                 }
             }
         }
+    }
+
+    @Test
+    fun `a limited picture keeps the order of its brightness`() {
+        val picture = intArrayOf(0xFF201008.toInt(), 0xFFA08070.toInt(), 0xFFF0D0C0.toInt(), 0xFFFFFFFF.toInt())
+        for (dark in listOf(true, false)) {
+            val limited = picture.copyOf().also { SkyColors.limitPicture(it, dark) }
+            val luminances = limited.map { ReadableColor.luminance(it) }
+            assertTrue("dark $dark: $luminances", luminances.zipWithNext().all { (first, second) -> first < second })
+            if (dark) {
+                assertTrue(luminances.last() <= SkyColors.DARK_MAX_LUMINANCE)
+            } else {
+                assertTrue(luminances.first() >= SkyColors.LIGHT_MIN_LUMINANCE)
+            }
+        }
+    }
+
+    @Test
+    fun `a picture within the limit stays as it is`() {
+        val picture = intArrayOf(0xFF201008.toInt(), 0xFF302010.toInt())
+        assertArrayEquals(picture, picture.copyOf().also { SkyColors.limitPicture(it, dark = true) })
     }
 }
