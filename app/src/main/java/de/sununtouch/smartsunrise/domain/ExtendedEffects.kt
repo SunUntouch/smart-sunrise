@@ -11,14 +11,18 @@ package de.sununtouch.smartsunrise.domain
  * simple variant.
  * @property plasmaSwirlPercent How strongly the clouds swirl into each other in the range [PERCENT_RANGE], for
  * [SunriseEffect.PLASMA_EXTENDED]. At 0 the picture is the one of the simple plasma.
+ * @property fractalDepthPercent How much deeper than the simple fractal the zoom goes at each place in the range
+ * [PERCENT_RANGE], for [SunriseEffect.MANDELBROT_EXTENDED]. At 0 it goes as deep as the simple one.
  */
 data class ExtendedEffects(
     val lastSimpleEffect: SunriseEffect = SunriseEffect.PLASMA,
     val plasmaSwirlPercent: Int = 40,
+    val fractalDepthPercent: Int = 40,
 ) {
     init {
         require(!lastSimpleEffect.isExtended) { "lastSimpleEffect is an extended effect: $lastSimpleEffect" }
         require(plasmaSwirlPercent in PERCENT_RANGE) { "plasmaSwirlPercent out of range: $plasmaSwirlPercent" }
+        require(fractalDepthPercent in PERCENT_RANGE) { "fractalDepthPercent out of range: $fractalDepthPercent" }
     }
 
     companion object {

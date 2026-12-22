@@ -69,9 +69,14 @@ class EditorScreenshotTest(variant: ScreenshotVariant) {
 
     /** The settings of the effects as in the preview, extended (smart-sunrise#114). */
     @Test
-    fun extendedEffect() {
-        rule.capture("editor-extended-effect") {
-            var light by remember { mutableStateOf(ScreenLight(effect = SunriseEffect.PLASMA_EXTENDED)) }
+    fun extendedEffect() = captureControls("editor-extended-effect", SunriseEffect.PLASMA_EXTENDED)
+
+    @Test
+    fun extendedFractal() = captureControls("editor-extended-fractal", SunriseEffect.MANDELBROT_EXTENDED)
+
+    private fun captureControls(name: String, effect: SunriseEffect) {
+        rule.capture(name) {
+            var light by remember { mutableStateOf(ScreenLight(effect = effect)) }
             Surface {
                 Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     SunriseControls(light, onChange = { light = it })

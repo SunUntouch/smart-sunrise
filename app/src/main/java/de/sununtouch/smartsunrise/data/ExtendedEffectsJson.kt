@@ -32,6 +32,7 @@ internal object ExtendedEffectsJson {
     fun toJson(effects: ExtendedEffects): JSONObject = JSONObject()
         .put("lastSimpleEffect", effects.lastSimpleEffect.name)
         .put("plasmaSwirlPercent", effects.plasmaSwirlPercent)
+        .put("fractalDepthPercent", effects.fractalDepthPercent)
 
     /** Reads what [toJson] wrote; null, for a text from before the extended effects, gives the defaults. */
     fun fromJson(json: JSONObject?): ExtendedEffects {
@@ -41,6 +42,7 @@ internal object ExtendedEffectsJson {
             lastSimpleEffect = SunriseEffect.SIMPLE.firstOrNull { it.name == json.optString("lastSimpleEffect") }
                 ?: default.lastSimpleEffect,
             plasmaSwirlPercent = json.intIn(ExtendedEffects.PERCENT_RANGE, "plasmaSwirlPercent", default.plasmaSwirlPercent),
+            fractalDepthPercent = json.intIn(ExtendedEffects.PERCENT_RANGE, "fractalDepthPercent", default.fractalDepthPercent),
         )
     }
 

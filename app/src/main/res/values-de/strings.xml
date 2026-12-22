@@ -58,6 +58,7 @@
     <string name="sunrise_fractal_rings">Farbringe</string>
     <string name="sunrise_fractal_start_level">Starttiefe</string>
     <string name="sunrise_fractal_jumps">Sprünge pro Stelle</string>
+    <string name="sunrise_fractal_depth">Tiefe</string>
     <string name="sunrise_variation">Abwechslung von Tag zu Tag</string>
     <string name="sunrise_variation_none">Aus</string>
     <string name="sunrise_variation_rotate">Rotieren</string>

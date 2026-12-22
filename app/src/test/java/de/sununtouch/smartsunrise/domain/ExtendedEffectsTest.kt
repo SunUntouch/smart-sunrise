@@ -13,7 +13,7 @@ class ExtendedEffectsTest {
     @Test
     fun `the effects keep their names and order`() {
         assertEquals(
-            listOf("GRADIENT", "RISING_SUN", "PLASMA", "MANDELBROT", "LIGHT_PLAY", "PLASMA_EXTENDED"),
+            listOf("GRADIENT", "RISING_SUN", "PLASMA", "MANDELBROT", "LIGHT_PLAY", "PLASMA_EXTENDED", "MANDELBROT_EXTENDED"),
             SunriseEffect.entries.map { it.name },
         )
     }
@@ -34,6 +34,7 @@ class ExtendedEffectsTest {
         }
         SunriseEffect.SIMPLE.forEach { assertEquals(it, it.simpleVariant) }
         assertEquals(SunriseEffect.PLASMA_EXTENDED, SunriseEffect.PLASMA.extendedVariant)
+        assertEquals(SunriseEffect.MANDELBROT_EXTENDED, SunriseEffect.MANDELBROT.extendedVariant)
         assertNull("the light play has no simple variant", SunriseEffect.LIGHT_PLAY.simpleVariant)
     }
 
@@ -41,6 +42,7 @@ class ExtendedEffectsTest {
     fun `the fallback is always a simple effect, the same one where there is one`() {
         assertTrue(SunriseEffect.entries.none { it.fallback.isExtended })
         assertEquals(SunriseEffect.PLASMA, SunriseEffect.PLASMA_EXTENDED.fallback)
+        assertEquals(SunriseEffect.MANDELBROT, SunriseEffect.MANDELBROT_EXTENDED.fallback)
         assertEquals(SunriseEffect.PLASMA, SunriseEffect.LIGHT_PLAY.fallback)
         SunriseEffect.SIMPLE.forEach { assertEquals(it, it.fallback) }
     }
@@ -62,9 +64,9 @@ class ExtendedEffectsTest {
 
     @Test
     fun `an effect without an extended variant goes to the extended plasma`() {
-        val fractal = ScreenLight(effect = SunriseEffect.MANDELBROT)
-        // Holds until the fractal gets an extended variant of its own.
-        assertEquals(SunriseEffect.PLASMA_EXTENDED, fractal.withVariant(isExtended = true).effect)
+        SunriseEffect.SIMPLE.filter { it.extendedVariant == null }.forEach { effect ->
+            assertEquals(SunriseEffect.PLASMA_EXTENDED, ScreenLight(effect = effect).withVariant(isExtended = true).effect)
+        }
     }
 
     @Test

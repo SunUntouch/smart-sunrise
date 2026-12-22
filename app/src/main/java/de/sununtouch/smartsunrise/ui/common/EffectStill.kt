@@ -75,7 +75,8 @@ fun renderEffectStill(
             PlasmaScene(light, seed, mapColor).fill(pixels, width, height, WAVE_STILL_PROGRESS, timeMillis = 0L, lightLevel = 1f)
             bitmap.setPixels(pixels, 0, width, 0, 0, width, height)
         }
-        SunriseEffect.MANDELBROT -> {
+        // The live zoom of the extended one passes the same view, as long as it goes that deep.
+        SunriseEffect.MANDELBROT, SunriseEffect.MANDELBROT_EXTENDED -> {
             val waves = FloatArray(width * height)
             val zoom = MandelbrotZoom(seed, light.fractalRingsPercent, light.fractalJumps, light.fractalStartLevel)
             val start = zoom.viewAt(0)

@@ -60,6 +60,7 @@
     <string name="sunrise_fractal_rings">Rings of color</string>
     <string name="sunrise_fractal_start_level">Start depth</string>
     <string name="sunrise_fractal_jumps">Jumps per place</string>
+    <string name="sunrise_fractal_depth">Depth</string>
     <string name="sunrise_variation">Variety from day to day</string>
     <string name="sunrise_variation_none">Off</string>
     <string name="sunrise_variation_rotate">Rotate</string>
