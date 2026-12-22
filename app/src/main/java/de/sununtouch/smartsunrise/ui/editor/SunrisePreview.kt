@@ -210,7 +210,7 @@ private fun TimeLapseContent(
     val currentEffect by rememberUpdatedState(drawnLight.effect)
     val previewPictures by rememberUpdatedState(light.fractalJumps * PREVIEW_FRACTAL_PLACES)
     // Follows the phone like the alarm screen does, so that the preview shows what the alarm would show.
-    val isFlat = rememberDevicePose(enabled = drawnLight.effect == SunriseEffect.RISING_SUN).isFlat
+    val isFlat = rememberDevicePose(enabled = drawnLight.effect.simpleVariant == SunriseEffect.RISING_SUN).isFlat
     val flatness by animateFloatAsState(if (isFlat) 1f else 0f, tween(POSE_FADE_MILLIS), label = "flatness")
     // Saved, as turning the phone must not reset what has just been chosen here.
     var showControls by rememberSaveable { mutableStateOf(false) }
@@ -264,7 +264,7 @@ private fun TimeLapseContent(
         Box(modifier = Modifier.fillMaxSize()) {
             if (drawnLight.effect.isExtended) {
                 // The real renderer, as a still would not show what these effects are about.
-                LightPlay(drawnLight, { progress }, effectSeed, Modifier.fillMaxSize())
+                LightPlay(drawnLight, { progress }, effectSeed, Modifier.fillMaxSize(), flatness = { flatness })
             } else if (drawnLight.effect == SunriseEffect.RISING_SUN) {
                 SunSceneCanvas(drawnLight, progress, flatness, Modifier.fillMaxSize())
             } else if (drawnLight.effect == SunriseEffect.PLASMA) {
@@ -604,7 +604,7 @@ private fun FloatingSunControls(
                 .verticalScroll(scrollState)
                 .padding(start = 16.dp, end = 16.dp, bottom = 16.dp),
         ) {
-            if (light.effect == SunriseEffect.RISING_SUN) {
+            if (light.effect.simpleVariant == SunriseEffect.RISING_SUN) {
                 Text(
                     text = stringResource(if (isFlat) R.string.sunrise_preview_flat else R.string.sunrise_preview_upright),
                     style = MaterialTheme.typography.bodyMedium,

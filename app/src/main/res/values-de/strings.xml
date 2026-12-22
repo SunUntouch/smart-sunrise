@@ -89,6 +89,9 @@
     <string name="sunrise_time_lapse_duration">Dauer der Vorschau</string>
     <string name="value_seconds">%d Sek.</string>
     <string name="sunrise_glow">Übergang</string>
+    <string name="sunrise_sun_rays">Strahlen</string>
+    <string name="sunrise_sun_shimmer">Flimmern</string>
+    <string name="sunrise_sun_glow">Leuchten</string>
     <string name="sunrise_time_lapse">Anpassen und Vorschau</string>
     <string name="sunrise_preview_upright">Aufgestellt</string>
     <string name="sunrise_preview_flat">Flach liegend</string>

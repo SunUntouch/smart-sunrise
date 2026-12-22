@@ -18,7 +18,13 @@ import java.time.LocalTime
 @Config(sdk = [36], application = Application::class)
 class ExtendedEffectsJsonTest {
 
-    private val changed = ExtendedEffects(lastSimpleEffect = SunriseEffect.MANDELBROT, plasmaSwirlPercent = 73)
+    private val changed = ExtendedEffects(
+        lastSimpleEffect = SunriseEffect.MANDELBROT,
+        plasmaSwirlPercent = 73,
+        sunRaysPercent = 11,
+        sunShimmerPercent = 12,
+        sunGlowPercent = 13,
+    )
 
     @Test
     fun `every setting survives writing and reading`() {
@@ -29,7 +35,7 @@ class ExtendedEffectsJsonTest {
     @Test
     fun `the defaults are written out too`() {
         assertEquals(
-            """{"lastSimpleEffect":"PLASMA","plasmaSwirlPercent":40}""",
+            """{"lastSimpleEffect":"PLASMA","plasmaSwirlPercent":40,"sunRaysPercent":40,"sunShimmerPercent":30,"sunGlowPercent":40}""",
             ExtendedEffectsJson.encode(ExtendedEffects()),
         )
     }
@@ -63,6 +69,14 @@ class ExtendedEffectsJsonTest {
         assertEquals(100, swirl("101"))
         assertEquals(100, swirl("1e300"))
         assertEquals(0, swirl("-5"))
+    }
+
+    @Test
+    fun `the settings of the sun are read each on its own`() {
+        assertEquals(
+            ExtendedEffects(sunRaysPercent = 100, sunShimmerPercent = 0),
+            ExtendedEffectsJson.decode("""{"plasmaSwirlPercent":40,"sunRaysPercent":200,"sunShimmerPercent":-1,"sunGlowPercent":"a"}"""),
+        )
     }
 
     @Test

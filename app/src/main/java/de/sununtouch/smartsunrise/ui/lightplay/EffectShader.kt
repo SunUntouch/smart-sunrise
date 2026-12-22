@@ -32,6 +32,7 @@ internal interface EffectShader {
         /** The shader of [effect], or null for the light play and the simple effects. */
         fun of(effect: SunriseEffect): EffectShader? = when (effect) {
             SunriseEffect.PLASMA_EXTENDED -> PlasmaShader
+            SunriseEffect.RISING_SUN_EXTENDED -> ExtendedSunShader
             SunriseEffect.LIGHT_PLAY,
             SunriseEffect.GRADIENT, SunriseEffect.RISING_SUN, SunriseEffect.PLASMA, SunriseEffect.MANDELBROT,
             -> null

@@ -71,6 +71,7 @@ import de.sununtouch.smartsunrise.alarm.ActiveRun
 import de.sununtouch.smartsunrise.alarm.RunPhase
 import de.sununtouch.smartsunrise.domain.AlarmScreenColors
 import de.sununtouch.smartsunrise.domain.DismissTask
+import de.sununtouch.smartsunrise.domain.ExtendedSunScene
 import de.sununtouch.smartsunrise.domain.LightPlayScene
 import de.sununtouch.smartsunrise.domain.RunStatusKind
 import de.sununtouch.smartsunrise.domain.ScreenLight
@@ -93,6 +94,7 @@ import java.time.format.DateTimeFormatter
 import java.time.format.FormatStyle
 import java.time.temporal.ChronoUnit
 import kotlin.math.abs
+import kotlin.math.min
 import kotlin.random.Random
 
 /**
@@ -166,7 +168,8 @@ internal fun AlarmScreen(
     val shownLight = remember(timeline?.light, isEffectAvailable) {
         timeline?.light?.let { LightPlaySupport.shownLight(it, isEffectAvailable) }
     }
-    val sunLight = shownLight?.takeIf { it.effect == SunriseEffect.RISING_SUN }
+    // The sun, simple or extended.
+    val sunLight = shownLight?.takeIf { it.effect.simpleVariant == SunriseEffect.RISING_SUN }
     val plasmaLight = shownLight?.takeIf { it.effect == SunriseEffect.PLASMA }
     val fractalLight = shownLight?.takeIf { it.effect == SunriseEffect.MANDELBROT }
     val extendedLight = shownLight?.takeIf { it.effect.isExtended }
@@ -192,6 +195,13 @@ internal fun AlarmScreen(
         animationSpec = tween(POSE_FADE_MILLIS),
         label = "flatness",
     )
+    // An extended effect has a surface that no layer can turn, so the sun itself goes around to its new edge, the short way.
+    // When the system turns the screen, the sun already stands where it belongs.
+    val sunQuarterTurns = key(displayTurns) {
+        val turned = remember { intArrayOf(quarterTurnsOfSun) }
+        turned[0] = SunTurn.shortWay(turned[0], quarterTurnsOfSun)
+        animateFloatAsState(turned[0].toFloat(), tween(POSE_FADE_MILLIS), label = "sunQuarterTurns")
+    }
     // Without a sunrise the frame is null, and the screen is black at its normal brightness.
     val gradientColor = remember { derivedStateOf { frameState.value?.let { Color(it.color) } ?: Color.Black } }
     val clockText = remember { derivedStateOf { minute.value.format(DateTimeFormatter.ofLocalizedTime(FormatStyle.SHORT)) } }
@@ -204,6 +214,17 @@ internal fun AlarmScreen(
             // Drawn with the color of the moment, which only draws the screen again when the color changes.
             .drawBehind { drawRect(gradientColor.value) },
     ) {
+        if (extendedLight != null) {
+            LightPlay(
+                extendedLight,
+                { progress.floatValue },
+                effectSeed,
+                Modifier.fillMaxSize(),
+                run.pulseSoundUris,
+                flatness = { flatness.value },
+                quarterTurns = { sunQuarterTurns.value },
+            )
+        }
         Crossfade(
             targetState = quarterTurnsOfSun,
             animationSpec = tween(POSE_FADE_MILLIS),
@@ -230,15 +251,21 @@ internal fun AlarmScreen(
                 val colors = when {
                     sunLight != null -> {
                         val scene = remember(sunLight) { SunScene(sunLight) }
+                        val extendedScene = remember(sunLight) {
+                            if (sunLight.effect.isExtended) ExtendedSunScene(sunLight) else null
+                        }
                         // Keyed on the progress state too: a new timeline brings a new one, and the old one stays still.
                         remember(scene, progress, widthPx, heightPx, isLandscape) {
                             derivedStateOf {
                                 val texts = textBounds ?: fallbackBounds(isLandscape, isText = true, widthPx, heightPx)
                                 val buttons = buttonBounds ?: fallbackBounds(isLandscape, isText = false, widthPx, heightPx)
                                 val sunFrame = scene.frameAt(progress.floatValue, widthPx, heightPx, flatness.value)
+                                fun colorsBehind(area: Rect) = extendedScene?.colorsBehind(
+                                    sunFrame, progress.floatValue, min(widthPx, heightPx), area.left, area.top, area.right, area.bottom,
+                                ) ?: scene.colorsBehind(sunFrame, area.left, area.top, area.right, area.bottom)
                                 AlarmScreenColors.of(
-                                    textBackgrounds = scene.colorsBehind(sunFrame, texts.left, texts.top, texts.right, texts.bottom),
-                                    buttonBackgrounds = scene.colorsBehind(sunFrame, buttons.left, buttons.top, buttons.right, buttons.bottom),
+                                    textBackgrounds = colorsBehind(texts),
+                                    buttonBackgrounds = colorsBehind(buttons),
                                     textSky = scene.skyColorAt(sunFrame, texts.center.x, texts.center.y),
                                     buttonSky = scene.skyColorAt(sunFrame, buttons.center.x, buttons.center.y),
                                 )
@@ -259,7 +286,7 @@ internal fun AlarmScreen(
                     snapshotFlow { colors.value.darkStatusIcons }.collect { currentOnStatusIconsDark(it) }
                 }
 
-                if (sunLight != null) {
+                if (sunLight != null && extendedLight == null) {
                     SunSceneCanvas(sunLight, progress = { progress.floatValue }, flatness = { flatness.value }, Modifier.fillMaxSize())
                 }
                 if (plasmaLight != null) {
@@ -267,9 +294,6 @@ internal fun AlarmScreen(
                 }
                 if (fractalLight != null) {
                     MandelbrotLayer(fractalLight, { progress.floatValue }, effectSeed)
-                }
-                if (extendedLight != null) {
-                    LightPlay(extendedLight, { progress.floatValue }, effectSeed, Modifier.fillMaxSize(), run.pulseSoundUris)
                 }
                 if (!isTaskShown) {
                     AlarmContent(

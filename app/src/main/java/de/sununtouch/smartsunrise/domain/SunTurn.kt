@@ -48,5 +48,11 @@ class SunTurn {
 
         /** The quarter turns that bring the content to [edge] on a screen the system has turned by [displayTurns]. */
         fun turnsFor(edge: ScreenEdge, displayTurns: Int): Int = Math.floorMod(edge.quarterTurns - displayTurns, QUARTER_TURNS)
+
+        /**
+         * The quarter turns nearest to [from] that end at the same edge as [to], for a sun that goes there the short way
+         * around the screen. They may be negative or more than a full turn.
+         */
+        fun shortWay(from: Int, to: Int): Int = from + Math.floorMod(to - from + 1, QUARTER_TURNS) - 1
     }
 }

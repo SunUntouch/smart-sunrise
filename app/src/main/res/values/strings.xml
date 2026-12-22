@@ -91,6 +91,9 @@
     <string name="sunrise_time_lapse_duration">Duration of the preview</string>
     <string name="value_seconds">%d s</string>
     <string name="sunrise_glow">Transition</string>
+    <string name="sunrise_sun_rays">Rays</string>
+    <string name="sunrise_sun_shimmer">Shimmer</string>
+    <string name="sunrise_sun_glow">Glow</string>
     <string name="sunrise_time_lapse">Adjust and preview</string>
     <string name="sunrise_preview_upright">Upright</string>
     <string name="sunrise_preview_flat">Lying flat</string>
