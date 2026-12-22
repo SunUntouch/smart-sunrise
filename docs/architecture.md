@@ -86,7 +86,8 @@ together. New values go **at the end**: the rotation goes through the values in 
 picks from `SunriseEffect.AUTOMATIC`, a fixed list. Tests pin both, so that existing alarms keep their look.
 
 **One renderer.** `LightPlayRenderer` on its `LightPlaySurface` draws every extended effect. Resolution, frame rate and
-pulse are the `lightPlay...` settings of `ScreenLight`, shared by all of them. The light play feeds its pictures back (see
+pulse are the `lightPlay...` settings of `ScreenLight`, shared by all of them; only the fractal takes its resolution from
+its quality (`ShaderTuning.pictureSize`), as fine lines need more pixels than soft light. The light play feeds its pictures back (see
 below); any other effect is an `EffectShader`, which computes each picture on its own in one pass.
 
 **Fallback.** Without OpenGL ES 3.0 or after a failure, `LightPlaySupport.shownLight` puts `SunriseEffect.fallback` in the

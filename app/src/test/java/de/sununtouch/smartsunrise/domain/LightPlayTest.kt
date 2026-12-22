@@ -3,6 +3,7 @@ package de.sununtouch.smartsunrise.domain
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import kotlin.math.exp
 
 class LightPlayTest {
 
@@ -67,6 +68,17 @@ class LightPlayTest {
     }
 
     @Test
+    fun `the extended fractal has the quality of the simple one, never more than the view`() {
+        val fractal = ScreenLight(effect = SunriseEffect.MANDELBROT_EXTENDED)
+        assertEquals(640 to 1422, ShaderTuning.pictureSize(1440, 3200, fractal))
+        assertEquals(2133 to 960, ShaderTuning.pictureSize(3200, 1440, fractal.copy(fractalQuality = FractalQuality.HIGH)))
+        assertEquals(300 to 650, ShaderTuning.pictureSize(300, 650, fractal))
+        assertEquals(1 to 1, ShaderTuning.pictureSize(0, 0, fractal))
+        val plasma = fractal.copy(effect = SunriseEffect.PLASMA_EXTENDED)
+        assertEquals(180 to 400, ShaderTuning.pictureSize(1440, 3200, plasma))
+    }
+
+    @Test
     fun `the frame delay lands close to the wanted rate`() {
         // 24 fps on 60 Hz: 41.7 ms less half a refresh of 8.3 ms.
         assertEquals(33L, ShaderTuning.frameDelayMillis(24, 60f))
@@ -84,8 +96,8 @@ class LightPlayTest {
     @Test
     fun `the still gets brighter as the sun rises`() {
         val scene = LightPlayScene(ScreenLight(effect = SunriseEffect.LIGHT_PLAY))
-        val early = luminance(scene.typicalColorAt(0f))
-        val late = luminance(scene.typicalColorAt(1f))
+        val early = luminance(scene.skyColorAt(0.5f, 0f))
+        val late = luminance(scene.skyColorAt(0.5f, 1f))
 
         assertTrue("dark at the start: $early", early < 0.05)
         assertTrue("lit at the end: $late", late > early * 3)
@@ -108,6 +120,59 @@ class LightPlayTest {
             LightPlayScene(ScreenLight(lightPlayStyle = style)).fill(pixels, 12, 20, progress = 0.6f)
             assertTrue(style.name, pixels.all { it ushr 24 == 0xFF })
         }
+    }
+
+    /**
+     * The brightest light the feedback of the shader left behind in a minute, at places of a screen with an aspect of
+     * 0.45 in the middle of the sunrise. Worked out with the formulas of `LightPlayShaders`, with the loudness of steady
+     * music for the pulse (smart-sunrise#130), for the rays at both sizes of [LightPlayScale] on a phone. In white, the
+     * light is the same in all channels.
+     */
+    @Test
+    fun `the colors behind a text reach what the feedback gathers`() {
+        val white = ScreenLight(startColor = 0xFFFFFFFF.toInt(), endColor = 0xFFFFFFFF.toInt())
+        // Style, height of the place above the bottom, pulse, light.
+        val measured = listOf(
+            Measured(LightPlayStyle.RAYS, 0.44f, LightPlayPulse.OFF, 0.95f),
+            Measured(LightPlayStyle.RAYS, 0.54f, LightPlayPulse.OFF, 0.81f),
+            Measured(LightPlayStyle.RAYS, 0.59f, LightPlayPulse.OFF, 0.64f),
+            Measured(LightPlayStyle.RAYS, 0.69f, LightPlayPulse.OFF, 0.27f),
+            Measured(LightPlayStyle.RAYS, 0.79f, LightPlayPulse.OFF, 0.15f),
+            Measured(LightPlayStyle.RAYS, 0.64f, LightPlayPulse.GENTLE, 0.93f),
+            Measured(LightPlayStyle.RAYS, 0.74f, LightPlayPulse.GENTLE, 0.65f),
+            Measured(LightPlayStyle.RAYS, 0.74f, LightPlayPulse.STRONG, 0.82f),
+            Measured(LightPlayStyle.CLOUDS, 0.92f, LightPlayPulse.OFF, 0.40f),
+            Measured(LightPlayStyle.CLOUDS, 0.93f, LightPlayPulse.GENTLE, 0.95f),
+        )
+        for ((style, y, pulse, light) in measured) {
+            val scene = LightPlayScene(white.copy(effect = SunriseEffect.LIGHT_PLAY, lightPlayStyle = style))
+            val top = 1000f * (1f - y)
+            val brightest = scene.colorsBehind(0.5f, 460f, 1000f, 229f, top, 231f, top, pulse.amplitude).maxOf { it and 0xFF }
+            // The sky only adds to the light, so the light alone is the least that has to come out.
+            val live = (1f - exp(-1.4f * light)) * 255f
+            assertTrue("$style at $y with $pulse: $brightest, live $live", brightest >= live - 1f)
+        }
+    }
+
+    private data class Measured(val style: LightPlayStyle, val y: Float, val pulse: LightPlayPulse, val light: Float)
+
+    /** The curtain rises out of the band it is drawn in, into the texts, and further with the beat. */
+    @Test
+    fun `the aurora counts above its band as well`() {
+        val scene = LightPlayScene(ScreenLight(effect = SunriseEffect.LIGHT_PLAY, lightPlayStyle = LightPlayStyle.AURORA))
+        fun greenAt(y: Float, pulse: LightPlayPulse) =
+            scene.colorsBehind(0f, 460f, 1000f, 229f, 1000f * (1f - y), 231f, 1000f * (1f - y), pulse.amplitude)
+                .maxOf { (it shr 8) and 0xFF }
+        // Green has 0.85 of the light, which the feedback left at 0.3 without and at 1.0 with the gentle pulse.
+        assertTrue(greenAt(0.76f, LightPlayPulse.OFF) >= (1f - exp(-1.4f * 0.3f * 0.85f)) * 255f)
+        assertTrue(greenAt(0.76f, LightPlayPulse.GENTLE) >= (1f - exp(-1.4f * 0.85f)) * 255f)
+        assertTrue("it ends below the top", greenAt(0.95f, LightPlayPulse.OFF) < 10)
+    }
+
+    @Test
+    fun `a screen without a size still has a color`() {
+        val scene = LightPlayScene(ScreenLight(effect = SunriseEffect.LIGHT_PLAY))
+        assertEquals(1, scene.colorsBehind(0.5f, 0f, 0f, 0f, 0f, 0f, 0f).size)
     }
 
     private fun luminance(argb: Int): Double = ReadableColor.luminance(argb)

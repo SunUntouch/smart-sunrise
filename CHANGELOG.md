@@ -18,13 +18,15 @@ version scheme existed.
   Phones without OpenGL ES 3.0 show the plasma instead.
 - Extended effects: "Adjust" now starts with a choice of Simple or Extended, with a list of the effects below it. The
   first extended effect beside the light play is Plasma, drawn on the graphics chip, with an adjustable swirl and the
-  pulse, resolution and frame rate that all extended effects share. A phone that cannot draw an extended effect shows its
-  simple variant. Rotating lists simple and extended effects separately; existing alarms keep their look.
+  pulse, resolution (but for the fractal) and frame rate that all extended effects share. A phone that cannot draw an
+  extended effect shows its simple variant. Rotating lists simple and extended effects separately; existing alarms
+  keep their look.
 - Extended Sun: the rising sun with rays, shimmering air and a softer glow, each adjustable from 0 to 100 %, and
   the pulse with the alarm sound. Style, direction, size and transition are those of the simple sun, and it follows a
   phone that lies flat or stands on its side as well.
 - Extended Fractal: the zoom is computed anew for every picture on the graphics chip, so that it moves evenly and stays
-  sharp. The new setting Depth lets it go deeper at each place than the simple fractal.
+  sharp. The new setting Depth lets it go deeper at each place than the simple fractal. How fine the picture is follows
+  the quality, as with the simple fractal.
 - Extended Fade: soft clouds drift slowly across the colors, with adjustable thickness and speed. Fine noise hides the
   steps between dark shades in the first minutes. With clouds at 0 % it looks like the simple Fade.
 - Landscapes for the Sun: it can rise over the sea, a desert, a forest, a lake, a city, low mountains or high mountains,
@@ -41,9 +43,9 @@ version scheme existed.
 
 - Saving an alarm in the editor, or changing it through the remote control, only writes what was changed there. A skip or
   a switch from the list or a notification while the editor was open is no longer undone
-- On the alarm screen with the plasma or the fractal, simple or extended, the texts and the outlined buttons stay
-  readable where a darker or brighter part of the picture passes behind them: where needed, they get a veil, as with
-  the sun
+- On the alarm screen with the light play, the plasma or the fractal, simple or extended, the texts and the outlined
+  buttons stay readable where a darker or brighter part of the picture passes behind them: where needed, they get a
+  veil, as with the sun
 - The veil behind the texts of the alarm screen fades out softly instead of ending in a box, also with the sun
 
 ## [1.1.0] - 2026-12-22

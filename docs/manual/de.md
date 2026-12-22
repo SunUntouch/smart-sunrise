@@ -196,8 +196,8 @@ All das findest du im ausführlichen Editor. Im einfachen Editor tippst du zuers
      Bergketten, und vom linken Gipfel weht Schnee.
 
    Darunter stehen die Einstellungen des Effekts. Für alle erweiterten Effekte gemeinsam gelten: Mit **Im Takt des Tons
-   pulsieren** (Aus, Sanft, Mittel, Stark) bewegt sich das Licht mit dem Weckton. **Auflösung** und **Bildrate** kannst
-   du erhöhen, das kostet aber mehr Akku. Kann dein Handy einen erweiterten Effekt nicht zeichnen, zeigt der Wecker die
+   pulsieren** (Aus, Sanft, Mittel, Stark) bewegt sich das Licht mit dem Weckton. **Auflösung** (beim
+   Fraktal **Qualität**) und **Bildrate** kannst du erhöhen, das kostet aber mehr Akku. Kann dein Handy einen erweiterten Effekt nicht zeichnen, zeigt der Wecker die
    einfache Art desselben Effekts, beim Lichtspiel das Plasma.
 5. Tippe auf einen runden Farbknopf, um eine Farbe im Farbkreis zu wählen. Ist **Zwischen zwei Farben überblenden**
    eingeschaltet, wandert das Licht von der Startfarbe zur Endfarbe.

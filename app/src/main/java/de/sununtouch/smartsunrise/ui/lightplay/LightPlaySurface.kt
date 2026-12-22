@@ -58,8 +58,8 @@ internal object LightPlaySupport {
 
 /**
  * The view that draws the extended effects. It asks for a frame at the frame rate of the alarm instead of once per display
- * refresh, as the renderer only draws when asked, and lets the display enlarge a small surface (the scale of the
- * alarm), which costs nothing. Both halve the power against a full-size picture at the display
+ * refresh, as the renderer only draws when asked, and lets the display enlarge a small surface (see
+ * [ShaderTuning.pictureSize]), which costs nothing. Both halve the power against a full-size picture at the display
  * rate many times over (measured in smart-sunrise#104).
  *
  * The owner calls [resume] and [pause] with the lifecycle; while paused, or once off the window, nothing is drawn and
@@ -90,7 +90,7 @@ internal class LightPlaySurface(context: Context) : GLSurfaceView(context) {
 
     private var moves = true
     private var framesPerSecond = ShaderTuning.DEFAULT_FRAMES_PER_SECOND
-    private var scale = ShaderTuning.DEFAULT_SCALE.factor
+    private var sizedFor = ScreenLight()
     private var isResumed = false
     private var isPacing = false
     private var syncedSound: PlayingSounds.Playing? = null
@@ -143,10 +143,9 @@ internal class LightPlaySurface(context: Context) : GLSurfaceView(context) {
             pulseAmplitude = light.lightPlayPulse.amplitude,
             framesPerSecond = rate,
         )
-        if (scale != light.lightPlayScale.factor) {
-            scale = light.lightPlayScale.factor
-            applyFixedSize()
-        }
+        val before = sizedFor
+        sizedFor = light
+        if (ShaderTuning.pictureSize(width, height, before) != ShaderTuning.pictureSize(width, height, light)) applyFixedSize()
         if (this.moves != moves || framesPerSecond != rate) {
             this.moves = moves
             framesPerSecond = rate
@@ -220,7 +219,7 @@ internal class LightPlaySurface(context: Context) : GLSurfaceView(context) {
     /** Lets the surface itself have the small size; the display compositor enlarges it to the view. */
     private fun applyFixedSize() {
         if (width <= 0 || height <= 0) return
-        val (pictureWidth, pictureHeight) = ShaderTuning.pictureSize(width, height, scale)
+        val (pictureWidth, pictureHeight) = ShaderTuning.pictureSize(width, height, sizedFor)
         holder.setFixedSize(pictureWidth, pictureHeight)
     }
 
