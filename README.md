@@ -130,7 +130,7 @@ Checks, version numbers, database changes, testing on a device and release signi
 
 ## Contributing
 
-Bugs and ideas are welcome as issues; pull requests are not accepted, see [CONTRIBUTING.md](CONTRIBUTING.md) (English and German). Security problems are reported as described in [SECURITY.md](SECURITY.md). User-facing changes are listed in the [Changelog](CHANGELOG.md).
+Bugs and ideas are welcome as issues; pull requests are not accepted, see [CONTRIBUTING.md](CONTRIBUTING.md) (English and German). Translations into more languages are planned, see [Translating](CONTRIBUTING.md#translating). Security problems are reported as described in [SECURITY.md](SECURITY.md). User-facing changes are listed in the [Changelog](CHANGELOG.md).
 
 ## The story behind it
 
