@@ -31,7 +31,7 @@ internal interface LandscapeScenery {
         fun of(landscape: Landscape): LandscapeScenery? = when (landscape) {
             Landscape.NONE -> null
             Landscape.SEA -> SeaLandscape
-            Landscape.LOW_MOUNTAINS -> null
+            Landscape.LOW_MOUNTAINS -> LowMountainsLandscape
             Landscape.HIGH_MOUNTAINS -> null
             Landscape.DESERT -> null
             Landscape.FOREST -> null
