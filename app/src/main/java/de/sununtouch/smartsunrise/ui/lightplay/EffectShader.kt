@@ -34,6 +34,7 @@ internal interface EffectShader {
             SunriseEffect.PLASMA_EXTENDED -> PlasmaShader
             SunriseEffect.RISING_SUN_EXTENDED -> ExtendedSunShader
             SunriseEffect.MANDELBROT_EXTENDED -> MandelbrotShader
+            SunriseEffect.GRADIENT_EXTENDED -> GradientShader
             SunriseEffect.LIGHT_PLAY,
             SunriseEffect.GRADIENT, SunriseEffect.RISING_SUN, SunriseEffect.PLASMA, SunriseEffect.MANDELBROT,
             -> null

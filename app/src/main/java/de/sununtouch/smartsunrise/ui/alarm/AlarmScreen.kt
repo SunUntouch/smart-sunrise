@@ -72,6 +72,7 @@ import de.sununtouch.smartsunrise.alarm.RunPhase
 import de.sununtouch.smartsunrise.domain.AlarmScreenColors
 import de.sununtouch.smartsunrise.domain.DismissTask
 import de.sununtouch.smartsunrise.domain.ExtendedSunScene
+import de.sununtouch.smartsunrise.domain.GradientScene
 import de.sununtouch.smartsunrise.domain.LightPlayScene
 import de.sununtouch.smartsunrise.domain.RunStatusKind
 import de.sununtouch.smartsunrise.domain.ScreenLight
@@ -174,6 +175,7 @@ internal fun AlarmScreen(
     val fractalLight = shownLight?.takeIf { it.effect == SunriseEffect.MANDELBROT }
     val extendedLight = shownLight?.takeIf { it.effect.isExtended }
     val lightPlayLight = shownLight?.takeIf { it.effect == SunriseEffect.LIGHT_PLAY }
+    val cloudyLight = shownLight?.takeIf { it.effect == SunriseEffect.GRADIENT_EXTENDED }
     // The effects in the colors of waves, simple or extended.
     val waveLight = shownLight?.takeIf {
         it.effect.simpleVariant == SunriseEffect.PLASMA || it.effect.simpleVariant == SunriseEffect.MANDELBROT
@@ -279,6 +281,15 @@ internal fun AlarmScreen(
                     lightPlayLight != null -> remember(lightPlayLight, progress) {
                         val scene = LightPlayScene(lightPlayLight)
                         derivedStateOf { scene.typicalColorAt(progress.floatValue).let { AlarmScreenColors.of(it, it) } }
+                    }
+                    cloudyLight != null -> remember(cloudyLight, progress) {
+                        val scene = GradientScene(cloudyLight)
+                        derivedStateOf {
+                            // The clouds drift, so any of their colors can come behind each text.
+                            val behind = scene.colorsAt(progress.floatValue)
+                            val typical = scene.typicalColorAt(progress.floatValue)
+                            AlarmScreenColors.of(behind, behind, typical, typical)
+                        }
                     }
                     else -> remember { derivedStateOf { gradientColor.value.toArgb().let { AlarmScreenColors.of(it, it) } } }
                 }

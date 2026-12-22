@@ -76,6 +76,8 @@
     <string name="sunrise_plasma_size">Größe der Wolken</string>
     <string name="sunrise_plasma_speed">Tempo</string>
     <string name="sunrise_plasma_swirl">Verwirbelung</string>
+    <string name="sunrise_gradient_clouds">Wolken</string>
+    <string name="sunrise_gradient_cloud_speed">Tempo der Wolken</string>
     <string name="sunrise_style_natural">Natürlich</string>
     <string name="sunrise_style_classic">Gradient</string>
     <string name="sunrise_adjust">Anpassen</string>

@@ -25,6 +25,8 @@ class ExtendedEffectsJsonTest {
         sunShimmerPercent = 12,
         sunGlowPercent = 13,
         fractalDepthPercent = 85,
+        gradientCloudsPercent = 15,
+        gradientCloudSpeedPercent = 180,
     )
 
     @Test
@@ -37,7 +39,7 @@ class ExtendedEffectsJsonTest {
     fun `the defaults are written out too`() {
         assertEquals(
             """{"lastSimpleEffect":"PLASMA","plasmaSwirlPercent":40,"sunRaysPercent":40,"sunShimmerPercent":30,"sunGlowPercent":40,""" +
-                """"fractalDepthPercent":40}""",
+                """"fractalDepthPercent":40,"gradientCloudsPercent":40,"gradientCloudSpeedPercent":100}""",
             ExtendedEffectsJson.encode(ExtendedEffects()),
         )
     }
@@ -72,6 +74,10 @@ class ExtendedEffectsJsonTest {
         assertEquals(100, swirl("101"))
         assertEquals(100, swirl("1e300"))
         assertEquals(0, swirl("-5"))
+        assertEquals(
+            ExtendedEffects(gradientCloudsPercent = 100, gradientCloudSpeedPercent = 50),
+            ExtendedEffectsJson.decode("""{"gradientCloudsPercent":700,"gradientCloudSpeedPercent":0}"""),
+        )
         assertEquals(100, ExtendedEffectsJson.decode("""{"fractalDepthPercent":900}""").fractalDepthPercent)
     }
 

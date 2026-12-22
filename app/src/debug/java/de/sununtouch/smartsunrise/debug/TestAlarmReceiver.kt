@@ -110,6 +110,11 @@ class TestAlarmReceiver : BroadcastReceiver() {
                         sunGlowPercent = intent.getIntExtra("sunGlow", light.extendedEffects.sunGlowPercent),
                         plasmaSwirlPercent = intent.getIntExtra("plasmaSwirl", light.extendedEffects.plasmaSwirlPercent),
                         fractalDepthPercent = intent.getIntExtra("fractalDepth", light.extendedEffects.fractalDepthPercent),
+                        // For example --es effect GRADIENT_EXTENDED --ei gradientClouds 80 --ei gradientCloudSpeed 200.
+                        gradientCloudsPercent =
+                            intent.getIntExtra("gradientClouds", light.extendedEffects.gradientCloudsPercent),
+                        gradientCloudSpeedPercent =
+                            intent.getIntExtra("gradientCloudSpeed", light.extendedEffects.gradientCloudSpeedPercent),
                     ),
                 )
             },

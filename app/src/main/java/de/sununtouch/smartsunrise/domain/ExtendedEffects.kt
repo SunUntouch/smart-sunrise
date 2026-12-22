@@ -17,6 +17,9 @@ package de.sununtouch.smartsunrise.domain
  * whose [ScreenLight.glowPercent] is the width of the sky around it.
  * @property fractalDepthPercent How much deeper than the simple fractal the zoom goes at each place in the range
  * [PERCENT_RANGE], for [SunriseEffect.MANDELBROT_EXTENDED]. At 0 it goes as deep as the simple one.
+ * @property gradientCloudsPercent How thick the clouds are in the range [PERCENT_RANGE], for
+ * [SunriseEffect.GRADIENT_EXTENDED]. At 0 the picture is the one of the simple gradient.
+ * @property gradientCloudSpeedPercent How fast they drift in the range [GRADIENT_CLOUD_SPEED_RANGE].
  */
 data class ExtendedEffects(
     val lastSimpleEffect: SunriseEffect = SunriseEffect.PLASMA,
@@ -25,6 +28,8 @@ data class ExtendedEffects(
     val sunShimmerPercent: Int = 30,
     val sunGlowPercent: Int = 40,
     val fractalDepthPercent: Int = 40,
+    val gradientCloudsPercent: Int = 40,
+    val gradientCloudSpeedPercent: Int = 100,
 ) {
     init {
         require(!lastSimpleEffect.isExtended) { "lastSimpleEffect is an extended effect: $lastSimpleEffect" }
@@ -33,10 +38,17 @@ data class ExtendedEffects(
         require(sunShimmerPercent in PERCENT_RANGE) { "sunShimmerPercent out of range: $sunShimmerPercent" }
         require(sunGlowPercent in PERCENT_RANGE) { "sunGlowPercent out of range: $sunGlowPercent" }
         require(fractalDepthPercent in PERCENT_RANGE) { "fractalDepthPercent out of range: $fractalDepthPercent" }
+        require(gradientCloudsPercent in PERCENT_RANGE) { "gradientCloudsPercent out of range: $gradientCloudsPercent" }
+        require(gradientCloudSpeedPercent in GRADIENT_CLOUD_SPEED_RANGE) {
+            "gradientCloudSpeedPercent out of range: $gradientCloudSpeedPercent"
+        }
     }
 
     companion object {
         /** The range of a setting that goes from none to full. */
         val PERCENT_RANGE: IntRange = 0..100
+
+        /** The range of [gradientCloudSpeedPercent], the one of the simple plasma. */
+        val GRADIENT_CLOUD_SPEED_RANGE: IntRange = 50..200
     }
 }

@@ -1224,6 +1224,7 @@ internal fun SunriseControls(light: ScreenLight, onChange: (ScreenLight) -> Unit
         SunriseEffect.PLASMA_EXTENDED -> ExtendedPlasmaControls(light, onChange)
         SunriseEffect.RISING_SUN_EXTENDED -> ExtendedSunControls(light, onChange)
         SunriseEffect.MANDELBROT_EXTENDED -> ExtendedFractalControls(light, onChange)
+        SunriseEffect.GRADIENT_EXTENDED -> ExtendedGradientControls(light, onChange)
     }
     if (light.effect.isExtended) SharedExtendedControls(light, onChange)
     EditorDivider()
@@ -1346,6 +1347,28 @@ private fun ExtendedFractalControls(light: ScreenLight, onChange: (ScreenLight) 
         onValueChange = { onChange(light.copy(extendedEffects = effects.copy(fractalDepthPercent = it))) },
     )
     FractalRotationSwitch(light, onChange)
+}
+
+/** The clouds of the extended gradient; the simple one has no settings to share. */
+@Composable
+private fun ExtendedGradientControls(light: ScreenLight, onChange: (ScreenLight) -> Unit) {
+    val effects = light.extendedEffects
+    LabeledSlider(
+        label = stringResource(R.string.sunrise_gradient_clouds),
+        value = effects.gradientCloudsPercent,
+        range = ExtendedEffects.PERCENT_RANGE,
+        marks = SliderMarks.of(ExtendedEffects().gradientCloudsPercent, minor = SliderMarks.PERCENT_QUARTERS),
+        valueText = stringResource(R.string.value_percent, effects.gradientCloudsPercent),
+        onValueChange = { onChange(light.copy(extendedEffects = effects.copy(gradientCloudsPercent = it))) },
+    )
+    LabeledSlider(
+        label = stringResource(R.string.sunrise_gradient_cloud_speed),
+        value = effects.gradientCloudSpeedPercent,
+        range = ExtendedEffects.GRADIENT_CLOUD_SPEED_RANGE,
+        marks = SliderMarks.of(ExtendedEffects().gradientCloudSpeedPercent, minor = listOf(150)),
+        valueText = stringResource(R.string.value_percent, effects.gradientCloudSpeedPercent),
+        onValueChange = { onChange(light.copy(extendedEffects = effects.copy(gradientCloudSpeedPercent = it))) },
+    )
 }
 
 /** The style of the light play, a dropdown, as five names do not fit side by side. */
@@ -1578,7 +1601,7 @@ internal fun SunriseEffect.fullLabel(): String {
 /** The name of the effect beside "Simple" or "Extended"; see [fullLabel] for a name on its own. */
 internal val SunriseEffect.labelRes: Int
     get() = when (this) {
-        SunriseEffect.GRADIENT -> R.string.sunrise_effect_gradient
+        SunriseEffect.GRADIENT, SunriseEffect.GRADIENT_EXTENDED -> R.string.sunrise_effect_gradient
         SunriseEffect.RISING_SUN, SunriseEffect.RISING_SUN_EXTENDED -> R.string.sunrise_effect_sun
         SunriseEffect.PLASMA, SunriseEffect.PLASMA_EXTENDED -> R.string.sunrise_effect_plasma
         SunriseEffect.MANDELBROT, SunriseEffect.MANDELBROT_EXTENDED -> R.string.sunrise_effect_fractal

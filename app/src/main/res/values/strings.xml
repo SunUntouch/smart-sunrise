@@ -78,6 +78,8 @@
     <string name="sunrise_plasma_size">Size of the clouds</string>
     <string name="sunrise_plasma_speed">Speed</string>
     <string name="sunrise_plasma_swirl">Swirl</string>
+    <string name="sunrise_gradient_clouds">Clouds</string>
+    <string name="sunrise_gradient_cloud_speed">Speed of the clouds</string>
     <string name="sunrise_style_natural">Natural</string>
     <string name="sunrise_style_classic">Gradient</string>
     <string name="sunrise_adjust">Adjust</string>

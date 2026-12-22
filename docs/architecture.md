@@ -153,6 +153,8 @@ broken snippet never leaves the alarm dark.
   alone, and rotation only stores the effect and day of the last run.
 - **`ExtendedEffectsJson`** stores the settings of the extended effects, see
   [Simple and extended effects](#simple-and-extended-effects).
+- **`ShaderMath`** has the noise of the shaders on the processor, for the stills of the light play and of the extended
+  gradient.
 - **`DayLooksJson`** stores the looks of the weekdays. An entry it cannot read falls back to the common look, as it
   must not stop an alarm.
 - **`TonalPalette`** finds the shades of the theme by perceived lightness. Tones at least 50 apart reach a contrast

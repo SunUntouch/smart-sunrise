@@ -406,6 +406,9 @@ enum class SunriseEffect {
 
     /** The zoom of [MANDELBROT], computed anew for every picture on the graphics chip, and deeper. */
     MANDELBROT_EXTENDED,
+
+    /** The colors of [GRADIENT] with soft clouds that drift across them, drawn on the graphics chip. */
+    GRADIENT_EXTENDED,
     ;
 
     /** Whether the effect is drawn on the graphics chip. */
@@ -419,6 +422,7 @@ enum class SunriseEffect {
             PLASMA_EXTENDED -> PLASMA
             RISING_SUN_EXTENDED -> RISING_SUN
             MANDELBROT_EXTENDED -> MANDELBROT
+            GRADIENT_EXTENDED -> GRADIENT
             LIGHT_PLAY -> null
         }
 
@@ -442,7 +446,8 @@ enum class SunriseEffect {
         val SIMPLE: List<SunriseEffect> = listOf(GRADIENT, RISING_SUN, PLASMA, MANDELBROT)
 
         /** The extended effects in the order the settings list them: like [SIMPLE], then those without a simple variant. */
-        val EXTENDED: List<SunriseEffect> = listOf(RISING_SUN_EXTENDED, PLASMA_EXTENDED, MANDELBROT_EXTENDED, LIGHT_PLAY)
+        val EXTENDED: List<SunriseEffect> =
+            listOf(GRADIENT_EXTENDED, RISING_SUN_EXTENDED, PLASMA_EXTENDED, MANDELBROT_EXTENDED, LIGHT_PLAY)
     }
 }
 

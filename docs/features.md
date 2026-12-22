@@ -29,6 +29,7 @@ Each alarm has its own effect. **Simple** effects are computed by the processor,
 
 | Extended | What it shows |
 | --- | --- |
+| **Fade** | The same colors, with soft clouds that drift slowly across them |
 | **Sun** | The same sun with rays, shimmering air and a softer glow |
 | **Plasma** | The same clouds, swirled into each other |
 | **Fractal** | The same zoom, computed anew for every picture and deeper |
@@ -38,6 +39,10 @@ All effects can fade between two colors. Switching between simple and extended k
 
 <details>
 <summary><strong>Settings of each effect</strong></summary>
+
+**Fade**
+
+- Extended only: clouds, 0 to 100 %, 40 % by default, and their speed, 50 to 200 %
 
 **Sun**
 

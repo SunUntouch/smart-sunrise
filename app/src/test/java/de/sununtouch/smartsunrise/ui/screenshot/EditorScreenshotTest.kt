@@ -85,6 +85,19 @@ class EditorScreenshotTest(variant: ScreenshotVariant) {
         }
     }
 
+    /** The clouds of the extended gradient (smart-sunrise#120). */
+    @Test
+    fun extendedGradient() {
+        rule.capture("editor-extended-gradient") {
+            var light by remember { mutableStateOf(ScreenLight(effect = SunriseEffect.GRADIENT_EXTENDED)) }
+            Surface {
+                Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    SunriseControls(light, onChange = { light = it })
+                }
+            }
+        }
+    }
+
     /** The effects to rotate through, in their two groups. */
     @Test
     fun rotation() {

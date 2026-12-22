@@ -160,6 +160,8 @@ All of this is in the detailed editor. In the simple editor, tap **Show all sett
    - **Fractal**: an endless zoom into a colorful pattern.
 
    **Extended** has:
+   - **Fade**: the same colors, with soft clouds drifting slowly across them. **Clouds** sets how thick they are,
+     **Speed of the clouds** how fast they drift.
    - **Sun**: the same sun with **Rays**, **Shimmer** like hot air at its edge, and **Glow**, which makes the edge softer.
      Set each to 0 % to leave it out.
    - **Plasma**: the same clouds of color, swirled into each other. **Swirl** sets how strongly.

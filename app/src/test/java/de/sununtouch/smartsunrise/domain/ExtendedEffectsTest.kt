@@ -15,7 +15,7 @@ class ExtendedEffectsTest {
         assertEquals(
             listOf(
                 "GRADIENT", "RISING_SUN", "PLASMA", "MANDELBROT", "LIGHT_PLAY",
-                "PLASMA_EXTENDED", "RISING_SUN_EXTENDED", "MANDELBROT_EXTENDED",
+                "PLASMA_EXTENDED", "RISING_SUN_EXTENDED", "MANDELBROT_EXTENDED", "GRADIENT_EXTENDED",
             ),
             SunriseEffect.entries.map { it.name },
         )
@@ -39,6 +39,7 @@ class ExtendedEffectsTest {
         assertEquals(SunriseEffect.PLASMA_EXTENDED, SunriseEffect.PLASMA.extendedVariant)
         assertEquals(SunriseEffect.RISING_SUN_EXTENDED, SunriseEffect.RISING_SUN.extendedVariant)
         assertEquals(SunriseEffect.MANDELBROT_EXTENDED, SunriseEffect.MANDELBROT.extendedVariant)
+        assertEquals(SunriseEffect.GRADIENT_EXTENDED, SunriseEffect.GRADIENT.extendedVariant)
         assertNull("the light play has no simple variant", SunriseEffect.LIGHT_PLAY.simpleVariant)
     }
 
@@ -47,6 +48,7 @@ class ExtendedEffectsTest {
         assertTrue(SunriseEffect.entries.none { it.fallback.isExtended })
         assertEquals(SunriseEffect.PLASMA, SunriseEffect.PLASMA_EXTENDED.fallback)
         assertEquals(SunriseEffect.MANDELBROT, SunriseEffect.MANDELBROT_EXTENDED.fallback)
+        assertEquals(SunriseEffect.GRADIENT, SunriseEffect.GRADIENT_EXTENDED.fallback)
         assertEquals(SunriseEffect.PLASMA, SunriseEffect.LIGHT_PLAY.fallback)
         SunriseEffect.SIMPLE.forEach { assertEquals(it, it.fallback) }
     }

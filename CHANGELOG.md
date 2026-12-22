@@ -20,11 +20,13 @@ version scheme existed.
   first extended effect beside the light play is Plasma, drawn on the graphics chip, with an adjustable swirl and the
   pulse, resolution and frame rate that all extended effects share. A phone that cannot draw an extended effect shows its
   simple variant. Rotating lists simple and extended effects separately; existing alarms keep their look.
-- Extended effect Sun: the rising sun with rays, shimmering air and a softer glow, each adjustable from 0 to 100 %, and
+- Extended Sun: the rising sun with rays, shimmering air and a softer glow, each adjustable from 0 to 100 %, and
   the pulse with the alarm sound. Style, direction, size and transition are those of the simple sun, and it follows a
   phone that lies flat or stands on its side as well.
-- Extended fractal: the zoom is computed anew for every picture on the graphics chip, so that it moves evenly and stays
+- Extended Fractal: the zoom is computed anew for every picture on the graphics chip, so that it moves evenly and stays
   sharp. The new setting Depth lets it go deeper at each place than the simple fractal.
+- Extended Fade: soft clouds drift slowly across the colors, with adjustable thickness and speed. Fine noise hides the
+  steps between dark shades in the first minutes. With clouds at 0 % it looks like the simple Fade.
 
 ### Changed
 
