@@ -49,7 +49,27 @@ class SunBackdrop(light: ScreenLight) {
                 // While the land fades away for a flat phone, the sky shines through all of it.
                 val skyEnd = if (landShow < 1f) bottom else min(bottom, foot)
                 if (top < skyEnd) addAll(skyBehind(left, top, right, skyEnd))
-                land.extremes(heightOf(bottom), min(heightOf(top), land.top)) { add(argb(it)) }
+                // A landscape names hundreds of blends. Only the two at the ends decide, and the texts look at each one often.
+                var darkest = 0
+                var brightest = 0
+                var least = Double.MAX_VALUE
+                var most = -1.0
+                land.extremes(heightOf(bottom), min(heightOf(top), land.top)) { found ->
+                    val color = argb(found)
+                    val luminance = ReadableColor.luminance(color)
+                    if (luminance < least) {
+                        least = luminance
+                        darkest = color
+                    }
+                    if (luminance > most) {
+                        most = luminance
+                        brightest = color
+                    }
+                }
+                if (most >= 0) {
+                    add(darkest)
+                    add(brightest)
+                }
             }
         }
 
