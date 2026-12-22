@@ -82,6 +82,39 @@ class EffectShaderTest {
         assertFalse(phases.contentEquals(written(light, seed = 6, timeMillis = now).getValue("uPlasmaPhases")))
     }
 
+    private val gradient = ScreenLight(effect = SunriseEffect.GRADIENT_EXTENDED)
+
+    @Test
+    fun `the gradient passes on its settings`() {
+        val thick = written(gradient.copy(extendedEffects = ExtendedEffects(gradientCloudsPercent = 100)))
+        val clear = written(gradient.copy(extendedEffects = ExtendedEffects(gradientCloudsPercent = 0), fadeBetweenColors = false))
+
+        assertEquals(0.5f, thick.getValue("uGradientDepth").single(), 0f)
+        assertEquals(1f, thick.getValue("uGradientFade").single(), 0f)
+        assertEquals(0f, clear.getValue("uGradientDepth").single(), 0f)
+        assertEquals(0f, clear.getValue("uGradientFade").single(), 0f)
+    }
+
+    @Test
+    fun `the clouds of the gradient drift slowly and stay where the noise is exact`() {
+        val now = 1_797_000_000_000L
+        val fast = gradient.copy(extendedEffects = ExtendedEffects(gradientCloudSpeedPercent = 200))
+        fun offsets(light: ScreenLight, seed: Int, millis: Long) =
+            written(light, seed, now + millis).getValue("uGradientOffsets")
+        // Over the place where the noise starts anew, the short way round.
+        fun way(light: ScreenLight, millis: Long): List<Float> = offsets(light, 5, 0).zip(offsets(light, 5, millis).toList()) { from, to ->
+            (to - from + 1.5f * 289f).mod(289f) - 289f / 2
+        }
+
+        repeat(50) { hour ->
+            assertTrue(offsets(gradient, seed = 5, millis = hour * 3_600_000L).all { it in 0f..289f })
+        }
+        assertTrue(way(gradient, 1_000L).all { kotlin.math.abs(it) < 0.1f })
+        assertFalse(way(gradient, 1_000L).all { it == 0f })
+        way(gradient, 60_000L).zip(way(fast, 60_000L)).forEach { (normal, doubled) -> assertEquals(2 * normal, doubled, 1e-3f) }
+        assertFalse(offsets(gradient, 5, 0).contentEquals(offsets(gradient, 6, 0)))
+    }
+
     @Test
     fun `a setting out of range in the database does not end in an endless size`() {
         val scale = written(ScreenLight(effect = SunriseEffect.PLASMA_EXTENDED, plasmaSizePercent = 0)).getValue("uPlasmaScale")

@@ -19,6 +19,7 @@ import androidx.compose.ui.graphics.nativeCanvas
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.unit.IntSize
 import androidx.core.graphics.createBitmap
+import de.sununtouch.smartsunrise.domain.GradientScene
 import de.sununtouch.smartsunrise.domain.LightPlayScene
 import de.sununtouch.smartsunrise.domain.MandelbrotZoom
 import de.sununtouch.smartsunrise.domain.PlasmaScene
@@ -34,6 +35,10 @@ private const val SUN_STILL_PROGRESS = 0.8f
 
 /** The middle of the sunrise, where plasma and fractal show both colors. By the end, the second one is all there is. */
 private const val WAVE_STILL_PROGRESS = 0.55f
+/** The extended gradient shows an early moment at the top and a late one at the lower edge. */
+private const val GRADIENT_STILL_TOP = 0.3f
+private const val GRADIENT_STILL_HORIZON = 0.8f
+
 /** The light play shows its sun well up, with the sky already lit. */
 private const val LIGHT_PLAY_STILL_PROGRESS = 0.6f
 
@@ -64,6 +69,15 @@ fun renderEffectStill(
             val end = if (light.fadeBetweenColors) light.endColor else light.startColor
             val shader = LinearGradient(0f, 0f, width.toFloat(), 0f, light.startColor, end, Shader.TileMode.CLAMP)
             Canvas(bitmap).drawPaint(Paint(Paint.DITHER_FLAG).apply { this.shader = shader })
+        }
+        // One moment of the alarm screen has a single color behind the clouds, so this shows the sunrise from an early sky
+        // at the top to a late one at the horizon.
+        SunriseEffect.GRADIENT_EXTENDED -> {
+            val pixels = IntArray(width * height)
+            GradientScene(light, seed, mapColor).fill(pixels, width, height, timeMillis = 0L) { heightShare ->
+                GRADIENT_STILL_HORIZON + (GRADIENT_STILL_TOP - GRADIENT_STILL_HORIZON) * heightShare
+            }
+            bitmap.setPixels(pixels, 0, width, 0, 0, width, height)
         }
         SunriseEffect.RISING_SUN -> {
             val frame = SunScene(light).frameAt(SUN_STILL_PROGRESS, width.toFloat(), height.toFloat())

@@ -103,6 +103,12 @@ class OverviewScreenshotTest(variant: ScreenshotVariant) {
     }
 
     @Test
+    fun cloudyGradient() {
+        val alarm = alarms[0].copy(screenLight = ScreenLight(effect = SunriseEffect.GRADIENT_EXTENDED))
+        rule.capture("overview-cloudy-gradient", settleMillis = SETTLE) { Overview(listOf(alarm) + alarms.drop(1), next = alarm) }
+    }
+
+    @Test
     fun fractal() {
         rule.capture("overview-fractal", settleMillis = SETTLE) { Overview(alarms, next = alarms[2]) }
     }

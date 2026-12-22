@@ -78,6 +78,10 @@ class EffectFallbackTest {
         assertEquals(light, LightPlaySupport.shownLight(light, available = true))
         assertEquals(light.copy(effect = SunriseEffect.PLASMA), LightPlaySupport.shownLight(light, available = false))
         assertEquals(
+            SunriseEffect.GRADIENT,
+            LightPlaySupport.shownLight(light.copy(effect = SunriseEffect.GRADIENT_EXTENDED), available = false).effect,
+        )
+        assertEquals(
             SunriseEffect.PLASMA,
             LightPlaySupport.shownLight(light.copy(effect = SunriseEffect.LIGHT_PLAY), available = false).effect,
         )

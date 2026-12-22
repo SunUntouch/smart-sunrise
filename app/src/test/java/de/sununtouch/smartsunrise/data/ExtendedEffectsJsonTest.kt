@@ -18,7 +18,12 @@ import java.time.LocalTime
 @Config(sdk = [36], application = Application::class)
 class ExtendedEffectsJsonTest {
 
-    private val changed = ExtendedEffects(lastSimpleEffect = SunriseEffect.MANDELBROT, plasmaSwirlPercent = 73)
+    private val changed = ExtendedEffects(
+        lastSimpleEffect = SunriseEffect.MANDELBROT,
+        plasmaSwirlPercent = 73,
+        gradientCloudsPercent = 15,
+        gradientCloudSpeedPercent = 180,
+    )
 
     @Test
     fun `every setting survives writing and reading`() {
@@ -29,7 +34,8 @@ class ExtendedEffectsJsonTest {
     @Test
     fun `the defaults are written out too`() {
         assertEquals(
-            """{"lastSimpleEffect":"PLASMA","plasmaSwirlPercent":40}""",
+            """{"lastSimpleEffect":"PLASMA","plasmaSwirlPercent":40,"gradientCloudsPercent":40,""" +
+                """"gradientCloudSpeedPercent":100}""",
             ExtendedEffectsJson.encode(ExtendedEffects()),
         )
     }
@@ -63,6 +69,10 @@ class ExtendedEffectsJsonTest {
         assertEquals(100, swirl("101"))
         assertEquals(100, swirl("1e300"))
         assertEquals(0, swirl("-5"))
+        assertEquals(
+            ExtendedEffects(gradientCloudsPercent = 100, gradientCloudSpeedPercent = 50),
+            ExtendedEffectsJson.decode("""{"gradientCloudsPercent":700,"gradientCloudSpeedPercent":0}"""),
+        )
     }
 
     @Test

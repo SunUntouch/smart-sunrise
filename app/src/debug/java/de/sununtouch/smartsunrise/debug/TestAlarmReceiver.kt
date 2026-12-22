@@ -101,6 +101,11 @@ class TestAlarmReceiver : BroadcastReceiver() {
                     plasmaSpeedPercent = intent.getIntExtra("plasmaSpeed", light.plasmaSpeedPercent),
                     extendedEffects = light.extendedEffects.copy(
                         plasmaSwirlPercent = intent.getIntExtra("plasmaSwirl", light.extendedEffects.plasmaSwirlPercent),
+                        // For example --es effect GRADIENT_EXTENDED --ei gradientClouds 80 --ei gradientCloudSpeed 200.
+                        gradientCloudsPercent =
+                            intent.getIntExtra("gradientClouds", light.extendedEffects.gradientCloudsPercent),
+                        gradientCloudSpeedPercent =
+                            intent.getIntExtra("gradientCloudSpeed", light.extendedEffects.gradientCloudSpeedPercent),
                     ),
                 )
             },

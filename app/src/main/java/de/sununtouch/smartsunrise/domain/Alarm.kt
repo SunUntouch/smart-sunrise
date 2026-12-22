@@ -400,6 +400,9 @@ enum class SunriseEffect {
 
     /** The clouds of [PLASMA], swirled into each other, drawn on the graphics chip. */
     PLASMA_EXTENDED,
+
+    /** The colors of [GRADIENT] with soft clouds that drift across them, drawn on the graphics chip. */
+    GRADIENT_EXTENDED,
     ;
 
     /** Whether the effect is drawn on the graphics chip. */
@@ -411,6 +414,7 @@ enum class SunriseEffect {
         get() = when (this) {
             GRADIENT, RISING_SUN, PLASMA, MANDELBROT -> this
             PLASMA_EXTENDED -> PLASMA
+            GRADIENT_EXTENDED -> GRADIENT
             LIGHT_PLAY -> null
         }
 
@@ -434,7 +438,7 @@ enum class SunriseEffect {
         val SIMPLE: List<SunriseEffect> = listOf(GRADIENT, RISING_SUN, PLASMA, MANDELBROT)
 
         /** The extended effects in the order the settings list them: like [SIMPLE], then those without a simple variant. */
-        val EXTENDED: List<SunriseEffect> = listOf(PLASMA_EXTENDED, LIGHT_PLAY)
+        val EXTENDED: List<SunriseEffect> = listOf(GRADIENT_EXTENDED, PLASMA_EXTENDED, LIGHT_PLAY)
     }
 }
 
