@@ -84,8 +84,8 @@ class LightPlayTest {
     @Test
     fun `the still gets brighter as the sun rises`() {
         val scene = LightPlayScene(ScreenLight(effect = SunriseEffect.LIGHT_PLAY))
-        val early = luminance(scene.typicalColorAt(0f))
-        val late = luminance(scene.typicalColorAt(1f))
+        val early = luminance(scene.skyColorAt(0.5f, 0f))
+        val late = luminance(scene.skyColorAt(0.5f, 1f))
 
         assertTrue("dark at the start: $early", early < 0.05)
         assertTrue("lit at the end: $late", late > early * 3)

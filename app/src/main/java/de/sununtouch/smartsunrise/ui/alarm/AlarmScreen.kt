@@ -282,9 +282,21 @@ internal fun AlarmScreen(
                             AlarmScreenColors.of(behind, behind, typical, typical)
                         }
                     }
-                    lightPlayLight != null -> remember(lightPlayLight, progress) {
+                    lightPlayLight != null -> remember(lightPlayLight, progress, widthPx, heightPx, isLandscape) {
                         val scene = LightPlayScene(lightPlayLight)
-                        derivedStateOf { scene.typicalColorAt(progress.floatValue).let { AlarmScreenColors.of(it, it) } }
+                        derivedStateOf {
+                            val texts = textBounds ?: fallbackBounds(isLandscape, isText = true, widthPx, heightPx)
+                            val buttons = buttonBounds ?: fallbackBounds(isLandscape, isText = false, widthPx, heightPx)
+                            val now = progress.floatValue
+                            fun colorsBehind(area: Rect) =
+                                scene.colorsBehind(now, widthPx, heightPx, area.left, area.top, area.right, area.bottom)
+                            AlarmScreenColors.of(
+                                textBackgrounds = colorsBehind(texts),
+                                buttonBackgrounds = colorsBehind(buttons),
+                                textSky = scene.skyColorAt(1f - texts.center.y / heightPx, now),
+                                buttonSky = scene.skyColorAt(1f - buttons.center.y / heightPx, now),
+                            )
+                        }
                     }
                     cloudyLight != null -> remember(cloudyLight, progress) {
                         val scene = GradientScene(cloudyLight)

@@ -176,27 +176,34 @@ class LightPlayScene(private val light: ScreenLight) {
      * The color at [x] (0 left .. 1 right) and [y] (0 bottom .. 1 top) of a picture of [aspect] = width / height, at a
      * [progress] of the sunrise from 0 to 1, as ARGB.
      */
-    fun colorAt(x: Float, y: Float, progress: Float, aspect: Float): Int {
+    fun colorAt(x: Float, y: Float, progress: Float, aspect: Float): Int =
+        colorAt(x, y, progress, aspect, STILL_LIGHT, isPeak = false)
+
+    /**
+     * The color with the light of the style raised by [strength]. With [isPeak] every ray, streak and cloud is right here, as
+     * they all move through each place sooner or later.
+     */
+    private fun colorAt(x: Float, y: Float, progress: Float, aspect: Float, strength: Float, isPeak: Boolean): Int {
         val p = progress.coerceIn(0f, 1f)
         val sunX = (x - SUN_X) * aspect
         val sunY = y - sunHeight(p)
         val distance = sqrt(sunX * sunX + sunY * sunY)
         val sun = sunColor(p)
-        fun raysWithHalo() = rays(sunX, sunY, distance, sun) + sun * (smoothstep(HALO_OUTER, HALO_INNER, distance) * HALO)
+        fun raysWithHalo() = rays(sunX, sunY, distance, sun, isPeak) + sun * (smoothstep(HALO_OUTER, HALO_INNER, distance) * HALO)
         val added = when (light.lightPlayStyle) {
             LightPlayStyle.RAYS -> raysWithHalo()
-            LightPlayStyle.AURORA -> aurora(x, y, p, aspect, sun)
-            LightPlayStyle.CLOUDS -> clouds(x, y, p, aspect, distance, sun)
+            LightPlayStyle.AURORA -> aurora(x, y, p, aspect, sun, isPeak)
+            LightPlayStyle.CLOUDS -> clouds(x, y, p, aspect, distance, sun, isPeak)
             LightPlayStyle.JOURNEY -> {
                 val weights = journeyWeights(p)
-                raysWithHalo() * weights[0] + aurora(x, y, p, aspect, sun) * weights[1] +
-                    clouds(x, y, p, aspect, distance, sun) * weights[2]
+                raysWithHalo() * weights[0] + aurora(x, y, p, aspect, sun, isPeak) * weights[1] +
+                    clouds(x, y, p, aspect, distance, sun, isPeak) * weights[2]
             }
             LightPlayStyle.LAYERED ->
-                (raysWithHalo() + aurora(x, y, p, aspect, sun) + clouds(x, y, p, aspect, distance, sun)) * LAYER_SHARE
+                (raysWithHalo() + aurora(x, y, p, aspect, sun, isPeak) + clouds(x, y, p, aspect, distance, sun, isPeak)) * LAYER_SHARE
         }
         val disc = smoothstep(DISC_OUTER, DISC_INNER, distance)
-        return finish(sky(y, p) + added * STILL_LIGHT + sun * (DISC_LIGHT * disc)).toArgb()
+        return finish(sky(y, p) + added * strength + sun * (DISC_LIGHT * disc)).toArgb()
     }
 
     /** Fills [pixels], [width] times [height] ARGB colors row by row from the top, with the picture at [progress]. */
@@ -210,11 +217,44 @@ class LightPlayScene(private val light: ScreenLight) {
         }
     }
 
+    /** The sky at a height [y] from 0 (bottom) to 1 (top), without the light that moves through it. */
+    fun skyColorAt(y: Float, progress: Float): Int = finish(sky(y, progress.coerceIn(0f, 1f))).toArgb()
+
     /**
-     * The color behind the middle of the screen, where the texts are, as the text on top of it has to suit it. The
-     * light that moves through it is left out, as it comes and goes.
+     * The colors that can lie behind the rectangle from ([left], [top]) to ([right], [bottom]), in pixels from the top left
+     * of a picture of [width] times [height]: the bare sky, the strongest light of the style on it, and the sun disc where
+     * it reaches in. Only the extremes are returned, the darkest and brightest one and those of each channel, as all
+     * others lie between them.
      */
-    fun typicalColorAt(progress: Float): Int = finish(sky(TYPICAL_HEIGHT, progress.coerceIn(0f, 1f))).toArgb()
+    fun colorsBehind(
+        progress: Float,
+        width: Float,
+        height: Float,
+        left: Float,
+        top: Float,
+        right: Float,
+        bottom: Float,
+    ): Set<Int> {
+        val aspect = width / height
+        val rows = List(BEHIND_ROWS + 1) { 1f - (top + (bottom - top) * it / BEHIND_ROWS) / height }
+        val columns = List(BEHIND_COLUMNS + 1) { (left + (right - left) * it / BEHIND_COLUMNS) / width }
+        val colors = buildList {
+            fun addPlace(x: Float, y: Float) {
+                add(colorAt(x, y, progress, aspect, strength = 0f, isPeak = true))
+                add(colorAt(x, y, progress, aspect, STILL_LIGHT, isPeak = true))
+            }
+            for (y in rows) for (x in columns) addPlace(x, y)
+            // The place nearest to the sun, so that a disc between the others counts as well.
+            addPlace(SUN_X.coerceIn(columns.first(), columns.last()), sunHeight(progress).coerceIn(rows.last(), rows.first()))
+        }
+        val measures = listOf<(Int) -> Double>(
+            { ReadableColor.luminance(it) },
+            { ((it shr 16) and 0xFF).toDouble() },
+            { ((it shr 8) and 0xFF).toDouble() },
+            { (it and 0xFF).toDouble() },
+        )
+        return measures.flatMapTo(mutableSetOf()) { measure -> listOf(colors.minBy(measure), colors.maxBy(measure)) }
+    }
 
     /** The sun climbs from near the lower edge to below the middle over the sunrise. */
     private fun sunHeight(progress: Float) = mix(SUN_LOW, SUN_HIGH, progress)
@@ -235,22 +275,29 @@ class LightPlayScene(private val light: ScreenLight) {
         return low.mix(top, smoothstep(0f, 0.9f, y)) * (0.2f + 0.8f * progress)
     }
 
-    private fun rays(sunX: Float, sunY: Float, distance: Float, sun: Rgb): Rgb {
+    private fun rays(sunX: Float, sunY: Float, distance: Float, sun: Rgb, isPeak: Boolean): Rgb {
         val angle = atan2(sunY, sunX)
-        val ray = (0.5f + 0.5f * sin(angle * 9f + 2f * sin(distance * 14f))).pow(12) *
+        val beam = if (isPeak) 1f else (0.5f + 0.5f * sin(angle * 9f + 2f * sin(distance * 14f))).pow(12)
+        val ray = beam *
             smoothstep(0.06f, 0.09f, distance) * smoothstep(0.55f, 0.1f, distance)
         return sun * (ray * 0.03f)
     }
 
-    private fun aurora(x: Float, y: Float, progress: Float, aspect: Float, sun: Rgb): Rgb {
-        val height = 0.62f + 0.14f * (noise(x * 2.5f, 0f) - 0.5f)
+    private fun aurora(x: Float, y: Float, progress: Float, aspect: Float, sun: Rgb, isPeak: Boolean): Rgb {
+        val height = if (isPeak) y.coerceIn(0.55f, 0.69f) else 0.62f + 0.14f * (noise(x * 2.5f, 0f) - 0.5f)
         val band = exp(-((y - height) * 20f).pow(2))
-        val streaks = 0.2f + 0.8f * noise(x * aspect * 18f, 0f)
+        val streaks = if (isPeak) 1f else 0.2f + 0.8f * noise(x * aspect * 18f, 0f)
         val night = AURORA_GREEN.mix(AURORA_VIOLET, smoothstep(height - 0.05f, height + 0.12f, y))
         return night.mix(sun, smoothstep(0.3f, 0.9f, progress)) * (band * streaks * 0.04f)
     }
 
-    private fun clouds(x: Float, y: Float, progress: Float, aspect: Float, distance: Float, sun: Rgb): Rgb {
+    private fun clouds(x: Float, y: Float, progress: Float, aspect: Float, distance: Float, sun: Rgb, isPeak: Boolean): Rgb {
+        val cloud = if (isPeak) 1f else cloudAt(x, y, aspect)
+        val lit = (0.25f + 0.75f / (1f + 6f * distance)) * (0.3f + 0.7f * progress)
+        return sun * (cloud * lit * 0.075f)
+    }
+
+    private fun cloudAt(x: Float, y: Float, aspect: Float): Float {
         // Wider than high, with a swirl of the shape itself (domain warp), as in the shader at time 0.
         var qx = x * aspect * 2.2f
         var qy = y * 4f
@@ -269,9 +316,7 @@ class LightPlayScene(private val light: ScreenLight) {
             qy = turnedY * 2.1f + 3.7f
             amplitude *= 0.45f
         }
-        val cloud = smoothstep(0.42f, 0.74f, n / CLOUD_AMPLITUDE_SUM)
-        val lit = (0.25f + 0.75f / (1f + 6f * distance)) * (0.3f + 0.7f * progress)
-        return sun * (cloud * lit * 0.075f)
+        return smoothstep(0.42f, 0.74f, n / CLOUD_AMPLITUDE_SUM)
     }
 
     /** Soft tone mapping, which keeps added light from clipping. */
@@ -312,7 +357,6 @@ class LightPlayScene(private val light: ScreenLight) {
         const val THIRD = 0.33f
         const val START_SHADE = 0.55f
         const val LOW_SKY_SHADE = 0.85f
-        const val TYPICAL_HEIGHT = 0.5f
         const val HALO = 0.025f
         const val HALO_INNER = 0.05f
         const val HALO_OUTER = 0.11f
@@ -325,6 +369,10 @@ class LightPlayScene(private val light: ScreenLight) {
         const val STILL_LIGHT = 12f
 
         const val CLOUD_OCTAVES = 4
+
+        /** The grid of [colorsBehind]. */
+        const val BEHIND_ROWS = 8
+        const val BEHIND_COLUMNS = 6
 
         /** 0.5 + 0.225 + 0.10125 + 0.0455625: the sum of the octave amplitudes, so the clouds run from 0 to 1. */
         const val CLOUD_AMPLITUDE_SUM = 0.8718125f

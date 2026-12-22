@@ -97,6 +97,37 @@ class AlarmScreenLookTest {
     }
 
     @Test
+    fun `the light play keeps the limits wherever its light and its sun pass`() {
+        val texts = Box(60f, 60f, 300f, 230f)
+        val buttons = Box(24f, 560f, 336f, 756f)
+        for ((name, light) in lights) for (style in LightPlayStyle.entries) {
+            val scene = LightPlayScene(light.copy(effect = SunriseEffect.LIGHT_PLAY, lightPlayStyle = style))
+            for (percent in 0..100 step 4) {
+                val progress = percent / 100f
+                fun behind(box: Box) = scene.colorsBehind(progress, 360f, 780f, box.left, box.top, box.right, box.bottom)
+                fun sky(box: Box) = scene.skyColorAt(1f - (box.top + box.bottom) / 2 / 780f, progress)
+                val colors = AlarmScreenColors.of(behind(texts), behind(buttons), sky(texts), sky(buttons))
+                fun assertReadable(box: Box, content: Int, scrim: Int, alpha: Float, limit: Double) {
+                    var y = box.top
+                    while (y <= box.bottom) {
+                        var x = box.left
+                        while (x <= box.right) {
+                            val pixel = scene.colorAt(x / 360f, 1f - y / 780f, progress, 360f / 780f)
+                            val veiled = listOf(ContrastRule.composite(scrim, alpha.toDouble(), pixel))
+                            assertTrue("$name $style $percent % at $x, $y", ContrastRule.worstContrast(content, veiled) >= limit)
+                            x += 12f
+                        }
+                        y += 7f
+                    }
+                }
+                assertReadable(texts, colors.time, colors.textScrim, colors.textScrimAlpha, ContrastRule.TEXT)
+                assertReadable(texts, colors.secondary, colors.textScrim, colors.textScrimAlpha, ContrastRule.TEXT)
+                assertReadable(buttons, colors.outline, colors.buttonScrim, colors.buttonScrimAlpha, ContrastRule.GRAPHIC)
+            }
+        }
+    }
+
+    @Test
     fun `any color keeps the limits`() {
         val random = Random(55)
         repeat(5_000) {
