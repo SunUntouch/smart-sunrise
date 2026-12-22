@@ -69,9 +69,11 @@ class ExtendedEffectsTest {
     }
 
     @Test
-    fun `an effect without an extended variant goes to the extended plasma`() {
-        SunriseEffect.SIMPLE.filter { it.extendedVariant == null }.forEach { effect ->
-            assertEquals(SunriseEffect.PLASMA_EXTENDED, ScreenLight(effect = effect).withVariant(isExtended = true).effect)
+    fun `every simple effect has an extended variant, which the switch leads to`() {
+        SunriseEffect.SIMPLE.forEach { effect ->
+            val extended = ScreenLight(effect = effect).withVariant(isExtended = true).effect
+            assertTrue(extended.isExtended)
+            assertEquals(effect, extended.simpleVariant)
         }
     }
 

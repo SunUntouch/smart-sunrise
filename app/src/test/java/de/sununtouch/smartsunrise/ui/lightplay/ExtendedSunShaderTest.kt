@@ -30,6 +30,10 @@ class ExtendedSunShaderTest {
         override fun floats(name: String, values: FloatArray) {
             this.values[name] = values
         }
+
+        override fun vectors(name: String, values: FloatArray) {
+            this.values[name] = values
+        }
     }
 
     private fun EffectScene.written(frame: EffectFrame) = Recorder().also { write(frame, it) }.values

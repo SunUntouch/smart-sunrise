@@ -326,18 +326,13 @@ data class ScreenLight(
     )
 
     /**
-     * This light with the extended variant of its effect, or with the simple one. The effect stays the same where it has
-     * both; else it becomes the extended plasma, or on the way back the last chosen simple effect. That one also comes
-     * back when the extended plasma only stood in for it, so that a look at the extended effects changes nothing.
+     * This light with the extended variant of its effect, or with the simple one. The light play has no simple variant: the
+     * way back from it leads to the last chosen simple effect.
      */
-    fun withVariant(isExtended: Boolean): ScreenLight {
-        val last = extendedEffects.lastSimpleEffect
-        return when {
-            effect.isExtended == isExtended -> this
-            isExtended -> withEffect(effect.extendedVariant ?: SunriseEffect.PLASMA_EXTENDED)
-            effect == SunriseEffect.PLASMA_EXTENDED && last.extendedVariant == null -> withEffect(last)
-            else -> withEffect(effect.simpleVariant ?: last)
-        }
+    fun withVariant(isExtended: Boolean): ScreenLight = when {
+        effect.isExtended == isExtended -> this
+        isExtended -> withEffect(effect.extendedVariant ?: SunriseEffect.PLASMA_EXTENDED)
+        else -> withEffect(effect.simpleVariant ?: extendedEffects.lastSimpleEffect)
     }
 
     /** Gives all [days] the same look, for setting several weekdays at once. */
