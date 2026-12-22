@@ -54,7 +54,9 @@ val appVersionCode: Int = run {
  */
 val shippedLanguages: List<String> = run {
     val config = layout.projectDirectory.file("src/main/res/xml/locales_config.xml")
-    Regex("""<locale\s+android:name="([^"]+)"""").findAll(providers.fileContents(config).asText.get())
+    // A language in a comment is held back, for Android as well.
+    val text = providers.fileContents(config).asText.get().replace(Regex("(?s)<!--.*?-->"), "")
+    Regex("""<locale\s+android:name\s*=\s*["']([^"']+)["']""").findAll(text)
         .map { it.groupValues[1] }
         // The filter wants a tag with a region or a script in the form of the folder names, such as b+pt+BR for pt-BR.
         .map { tag -> if ('-' in tag) "b+" + tag.replace('-', '+') else tag }

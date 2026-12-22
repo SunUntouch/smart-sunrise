@@ -17,6 +17,12 @@ version scheme existed.
   sound in three strengths (off by default, no microphone needed); resolution and frame rate can be set per alarm.
   Phones without OpenGL ES 3.0 show the plasma instead.
 
+### Changed
+
+- The app and the bridge contain only the languages they are translated into. The few texts that came from libraries in
+  other languages are now in English like the rest, and a phone set to another language first and German second should
+  show German
+
 ### Fixed
 
 - Saving an alarm in the editor, or changing it through the remote control, only writes what was changed there. A skip or

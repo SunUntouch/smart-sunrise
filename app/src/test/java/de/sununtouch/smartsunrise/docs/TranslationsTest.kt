@@ -42,7 +42,7 @@ class TranslationsTest {
 
         private fun read(folder: File): List<Text> {
             val file = File(folder, STRINGS)
-            val strings = elements(file, "string").filter { it.getAttribute("translatable") != "false" }
+            val strings = (elements(file, "string") + elements(file, "string-array")).filter { it.getAttribute("translatable") != "false" }
                 .map { Text(it.getAttribute("name"), null, it.textContent) }
             val plurals = elements(file, "plurals").flatMap { plural ->
                 val items = plural.getElementsByTagName("item")
@@ -92,11 +92,13 @@ class TranslationsTest {
     fun `every translation has the placeholders of the English text`() {
         val wrong = problems { english, text ->
             val expected = placeholders(english.value)
+            // Without placeholders the text is shown as it is, so "100 % sicher" or "100%ig" are fine.
+            if (expected.isEmpty()) return@problems POSITIONAL in text.value
             val found = placeholders(text.value)
             // A quantity such as "one" may spell its number out ("one lap"), but "other" needs all of them.
             val fits = if (text.quantity == null || text.quantity == OTHER) found == expected else expected.containsAll(found)
             // Only a text with placeholders is formatted, and a lone percent sign breaks that.
-            !fits || expected.isNotEmpty() && '%' in PLACEHOLDER.replace(text.value.replace("%%", ""), "")
+            !fits || '%' in PLACEHOLDER.replace(text.value.replace("%%", ""), "")
         }
         assertEquals("texts with other placeholders than in English", emptyList<String>(), wrong)
     }
@@ -138,6 +140,7 @@ class TranslationsTest {
     private companion object {
         const val STRINGS = "strings.xml"
         const val OTHER = "other"
+        val POSITIONAL = Regex("""%\d+\$""")
         val PLACEHOLDER = Regex("""%(?:(\d+)\$)?[-#+0,(]*\d*(?:\.\d+)?([a-zA-Z])""")
     }
 }

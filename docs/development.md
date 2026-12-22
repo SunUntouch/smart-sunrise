@@ -80,7 +80,7 @@ git fetch github pull/<number>/head:weblate
 2. **Files:** only translated texts may have changed, so this has to print nothing:
 
    ```
-   git diff --name-only main...weblate | grep -vP '^(app|bridge)/(src/main/res/values-(?!de/)[^/]+/strings\.xml|fastlane/metadata/android/(?!de-DE/|en-US/)[^/]+/(title|short_description|full_description)\.txt)$'
+   git diff --name-only --no-renames main...weblate | grep -vP '^(app|bridge)/(src/main/res/values-(?!de/)[^/]+/strings\.xml|fastlane/metadata/android/(?!de-DE/|en-US/)[^/]+/(title|short_description|full_description)\.txt)$'
    ```
 
 3. **Content:** read through `git diff main...weblate`, above all for links, names and instructions that are not in the
