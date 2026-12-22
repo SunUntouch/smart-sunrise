@@ -35,8 +35,8 @@ internal interface LandscapeScenery {
             Landscape.HIGH_MOUNTAINS -> null
             Landscape.DESERT -> DesertLandscape
             Landscape.FOREST -> ForestLandscape
-            Landscape.LAKE -> null
-            Landscape.CITY -> null
+            Landscape.LAKE -> LakeLandscape
+            Landscape.CITY -> CityLandscape
         }
     }
 }
