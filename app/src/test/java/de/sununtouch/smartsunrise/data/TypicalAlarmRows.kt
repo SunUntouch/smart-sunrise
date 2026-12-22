@@ -93,7 +93,8 @@ object TypicalAlarmRows {
         "screenLightPlayScale" to "HALF",
         "screenLightPlayFramesPerSecond" to 30,
         "screenExtendedEffects" to """{"lastSimpleEffect":"MANDELBROT","plasmaSwirlPercent":80,"sunRaysPercent":70,""" +
-            """"sunShimmerPercent":20,"sunGlowPercent":60,"fractalDepthPercent":65,"gradientCloudsPercent":70,""" +
+            """"sunShimmerPercent":20,"sunGlowPercent":60,"sunLandscape":"SEA","sunLandscapeStyle":"SILHOUETTE",""" +
+            """"sunLandscapeHeightPercent":35,"sunLandscapeHazePercent":20,"sunLandscapeMotionPercent":80,"fractalDepthPercent":65,"gradientCloudsPercent":70,""" +
             """"gradientCloudSpeedPercent":150}""",
     )
 

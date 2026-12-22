@@ -1,8 +1,8 @@
 package de.sununtouch.smartsunrise.domain
 
 /**
- * The settings that only the extended effects have (smart-sunrise#114), next to what they share with their simple
- * variants and with each other (pulse, resolution and frame rate, see [ScreenLight]).
+ * The settings that the extended effects have (smart-sunrise#114), next to what they share with their simple
+ * variants and with each other (pulse, resolution and frame rate, see [ScreenLight]). The landscape is here as well, although the simple sun shows it too.
  *
  * All of it is stored as one JSON text (`ExtendedEffectsJson`), so that a new setting needs no new version of the
  * database: add a property with its default and range here, and its key there.
@@ -15,6 +15,13 @@ package de.sununtouch.smartsunrise.domain
  * @property sunShimmerPercent How strongly the hot air shimmers at that sun.
  * @property sunGlowPercent How softly that sun glows into the sky. At 0 for all three it is the picture of the simple sun,
  * whose [ScreenLight.glowPercent] is the width of the sky around it.
+ * @property sunLandscape The land in front of the sun. Both the simple and the extended sun have it, with the settings below.
+ * @property sunLandscapeStyle How it is drawn.
+ * @property sunLandscapeHeightPercent Its height as a share of the height of the screen, in the range
+ * [LANDSCAPE_HEIGHT_RANGE].
+ * @property sunLandscapeHazePercent How thick the haze over it is, in the range [PERCENT_RANGE].
+ * @property sunLandscapeMotionPercent How much it moves at the extended sun, in the range [PERCENT_RANGE]. At 0 it stands
+ * still, as it always does at the simple sun.
  * @property fractalDepthPercent How much deeper than the simple fractal the zoom goes at each place in the range
  * [PERCENT_RANGE], for [SunriseEffect.MANDELBROT_EXTENDED]. At 0 it goes as deep as the simple one.
  * @property gradientCloudsPercent How thick the clouds are in the range [PERCENT_RANGE], for
@@ -27,6 +34,11 @@ data class ExtendedEffects(
     val sunRaysPercent: Int = 40,
     val sunShimmerPercent: Int = 30,
     val sunGlowPercent: Int = 40,
+    val sunLandscape: Landscape = Landscape.NONE,
+    val sunLandscapeStyle: LandscapeStyle = LandscapeStyle.HAZE,
+    val sunLandscapeHeightPercent: Int = 29,
+    val sunLandscapeHazePercent: Int = 50,
+    val sunLandscapeMotionPercent: Int = 50,
     val fractalDepthPercent: Int = 40,
     val gradientCloudsPercent: Int = 40,
     val gradientCloudSpeedPercent: Int = 100,
@@ -37,6 +49,13 @@ data class ExtendedEffects(
         require(sunRaysPercent in PERCENT_RANGE) { "sunRaysPercent out of range: $sunRaysPercent" }
         require(sunShimmerPercent in PERCENT_RANGE) { "sunShimmerPercent out of range: $sunShimmerPercent" }
         require(sunGlowPercent in PERCENT_RANGE) { "sunGlowPercent out of range: $sunGlowPercent" }
+        require(sunLandscapeHeightPercent in LANDSCAPE_HEIGHT_RANGE) {
+            "sunLandscapeHeightPercent out of range: $sunLandscapeHeightPercent"
+        }
+        require(sunLandscapeHazePercent in PERCENT_RANGE) { "sunLandscapeHazePercent out of range: $sunLandscapeHazePercent" }
+        require(sunLandscapeMotionPercent in PERCENT_RANGE) {
+            "sunLandscapeMotionPercent out of range: $sunLandscapeMotionPercent"
+        }
         require(fractalDepthPercent in PERCENT_RANGE) { "fractalDepthPercent out of range: $fractalDepthPercent" }
         require(gradientCloudsPercent in PERCENT_RANGE) { "gradientCloudsPercent out of range: $gradientCloudsPercent" }
         require(gradientCloudSpeedPercent in GRADIENT_CLOUD_SPEED_RANGE) {
@@ -47,6 +66,9 @@ data class ExtendedEffects(
     companion object {
         /** The range of a setting that goes from none to full. */
         val PERCENT_RANGE: IntRange = 0..100
+
+        /** The range of [sunLandscapeHeightPercent]: lower there is no room for the land, higher it hides the sun too long. */
+        val LANDSCAPE_HEIGHT_RANGE: IntRange = 12..45
 
         /** The range of [gradientCloudSpeedPercent], the one of the simple plasma. */
         val GRADIENT_CLOUD_SPEED_RANGE: IntRange = 50..200

@@ -1,6 +1,8 @@
 package de.sununtouch.smartsunrise.data
 
 import de.sununtouch.smartsunrise.domain.ExtendedEffects
+import de.sununtouch.smartsunrise.domain.Landscape
+import de.sununtouch.smartsunrise.domain.LandscapeStyle
 import de.sununtouch.smartsunrise.domain.SunriseEffect
 import org.json.JSONException
 import org.json.JSONObject
@@ -35,6 +37,11 @@ internal object ExtendedEffectsJson {
         .put("sunRaysPercent", effects.sunRaysPercent)
         .put("sunShimmerPercent", effects.sunShimmerPercent)
         .put("sunGlowPercent", effects.sunGlowPercent)
+        .put("sunLandscape", effects.sunLandscape.name)
+        .put("sunLandscapeStyle", effects.sunLandscapeStyle.name)
+        .put("sunLandscapeHeightPercent", effects.sunLandscapeHeightPercent)
+        .put("sunLandscapeHazePercent", effects.sunLandscapeHazePercent)
+        .put("sunLandscapeMotionPercent", effects.sunLandscapeMotionPercent)
         .put("fractalDepthPercent", effects.fractalDepthPercent)
         .put("gradientCloudsPercent", effects.gradientCloudsPercent)
         .put("gradientCloudSpeedPercent", effects.gradientCloudSpeedPercent)
@@ -50,6 +57,17 @@ internal object ExtendedEffectsJson {
             sunRaysPercent = json.intIn(ExtendedEffects.PERCENT_RANGE, "sunRaysPercent", default.sunRaysPercent),
             sunShimmerPercent = json.intIn(ExtendedEffects.PERCENT_RANGE, "sunShimmerPercent", default.sunShimmerPercent),
             sunGlowPercent = json.intIn(ExtendedEffects.PERCENT_RANGE, "sunGlowPercent", default.sunGlowPercent),
+            // A landscape of a newer version, or one that nothing draws yet, shows the plain sun.
+            sunLandscape = Landscape.AVAILABLE.firstOrNull { it.name == json.optString("sunLandscape") } ?: Landscape.NONE,
+            sunLandscapeStyle = LandscapeStyle.entries.firstOrNull { it.name == json.optString("sunLandscapeStyle") }
+                ?: default.sunLandscapeStyle,
+            sunLandscapeHeightPercent = json.intIn(
+                ExtendedEffects.LANDSCAPE_HEIGHT_RANGE, "sunLandscapeHeightPercent", default.sunLandscapeHeightPercent,
+            ),
+            sunLandscapeHazePercent =
+                json.intIn(ExtendedEffects.PERCENT_RANGE, "sunLandscapeHazePercent", default.sunLandscapeHazePercent),
+            sunLandscapeMotionPercent =
+                json.intIn(ExtendedEffects.PERCENT_RANGE, "sunLandscapeMotionPercent", default.sunLandscapeMotionPercent),
             fractalDepthPercent = json.intIn(ExtendedEffects.PERCENT_RANGE, "fractalDepthPercent", default.fractalDepthPercent),
             gradientCloudsPercent =
                 json.intIn(ExtendedEffects.PERCENT_RANGE, "gradientCloudsPercent", default.gradientCloudsPercent),

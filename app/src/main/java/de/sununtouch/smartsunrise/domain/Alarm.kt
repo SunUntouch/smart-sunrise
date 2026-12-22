@@ -256,7 +256,7 @@ data class AlarmVibration(
  * @property lightPlayScale How large the computed picture is, for all extended effects.
  * @property lightPlayFramesPerSecond How often the light is drawn, one of [ShaderTuning.FRAME_RATES], for all extended
  * effects.
- * @property extendedEffects What only the extended effects have, see [ExtendedEffects].
+ * @property extendedEffects What only the extended effects have, and the landscape of the sun, see [ExtendedEffects].
  */
 data class ScreenLight(
     val enabled: Boolean = true,
@@ -292,6 +292,10 @@ data class ScreenLight(
     val extendedEffects: ExtendedEffects = ExtendedEffects(),
     val dayLooks: Map<DayOfWeek, ScreenLight> = emptyMap(),
 ) {
+    /** Whether the light shows a sun, simple or extended, with a landscape in front of it. */
+    val hasLandscape: Boolean
+        get() = effect.simpleVariant == SunriseEffect.RISING_SUN && extendedEffects.sunLandscape != Landscape.NONE
+
     /**
      * The look of one weekday, ready to be shown and edited. The switch, the brightness and the lead time
      * are the same for all days. On that day's look, [variation] only tells whether the day is random.
