@@ -38,6 +38,8 @@ version scheme existed.
 
 - Saving an alarm in the editor, or changing it through the remote control, only writes what was changed there. A skip or
   a switch from the list or a notification while the editor was open is no longer undone
+- On the alarm screen with the plasma or the fractal, simple or extended, the texts and the outlined buttons stay
+  readable where a dark part of the picture passes behind them: where needed, they get a soft veil, as with the sun
 
 ## [1.1.0] - 2026-12-22
 

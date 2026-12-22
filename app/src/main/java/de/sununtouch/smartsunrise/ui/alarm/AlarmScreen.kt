@@ -276,7 +276,12 @@ internal fun AlarmScreen(
                     }
                     waveLight != null -> remember(waveLight, progress) {
                         val palette = WavePalette(waveLight)
-                        derivedStateOf { palette.typicalColorAt(progress.floatValue).let { AlarmScreenColors.of(it, it) } }
+                        derivedStateOf {
+                            // The waves move, so valleys as well as crests come behind each text.
+                            val behind = palette.colorsAt(progress.floatValue)
+                            val typical = palette.typicalColorAt(progress.floatValue)
+                            AlarmScreenColors.of(behind, behind, typical, typical)
+                        }
                     }
                     lightPlayLight != null -> remember(lightPlayLight, progress) {
                         val scene = LightPlayScene(lightPlayLight)
@@ -511,7 +516,7 @@ private fun AlarmContent(
     val nameStyle = type.body.copy(fontSize = 24.sp, lineHeight = 24.sp * 1.3f, shadow = shadow)
     val statusStyle = type.body.copy(fontSize = 16.sp, lineHeight = 16.sp * 1.3f, shadow = shadow)
 
-    // The veil stays transparent unless the sun disc passes behind the texts, see AlarmScreenColors.
+    // The veil stays transparent unless what passes behind the texts is too different, see AlarmScreenColors.
     val texts = @Composable { timeTop: Dp ->
         Column(
             horizontalAlignment = Alignment.CenterHorizontally,
