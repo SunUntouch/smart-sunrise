@@ -16,6 +16,7 @@ import org.robolectric.RobolectricTestRunner
 import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
 import org.robolectric.shadows.ShadowSettings
+import java.time.Instant
 
 /** The optional start of the light without a bright moment (smart-sunrise#132). */
 @RunWith(RobolectricTestRunner::class)
@@ -59,5 +60,17 @@ class DarkStartTest {
         DarkStart.brokenStep = DarkStart.Step.OPEN
         assertFalse(darkStart.openScreen())
         assertNull(shadowOf(application).nextStartedActivity)
+        DarkStart.brokenStep = DarkStart.Step.TURN_ON
+        assertFalse(darkStart.turnDisplayOn())
+        assertNull(shadowOf(application).nextStartedActivity)
+    }
+
+    @Test
+    fun `an alarm that rings at once does not start dark`() {
+        val now = Instant.parse("2026-12-23T06:00:00Z")
+        assertFalse("it is late", DarkStart.hasTime(now, now.minusSeconds(60)))
+        assertFalse("no light before it", DarkStart.hasTime(now, now))
+        assertFalse(DarkStart.hasTime(now, now.plusSeconds(2)))
+        assertTrue(DarkStart.hasTime(now, now.plusSeconds(60)))
     }
 }

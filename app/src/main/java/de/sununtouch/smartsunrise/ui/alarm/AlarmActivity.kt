@@ -58,9 +58,10 @@ class AlarmActivity : ComponentActivity() {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
             window.isNavigationBarContrastEnforced = false
         }
-        showOverLockScreen(turnsDisplayOn = !intent.getBooleanExtra(EXTRA_KEEPS_DISPLAY_OFF, false))
-        hideAlarmSystemBars()
         val isRebuilt = savedInstanceState != null
+        // A rebuilt screen still has its first intent, but the dark start is long over then.
+        showOverLockScreen(turnsDisplayOn = isRebuilt || !intent.getBooleanExtra(EXTRA_KEEPS_DISPLAY_OFF, false))
+        hideAlarmSystemBars()
         isTaskShown.value = if (isRebuilt) {
             savedInstanceState.getBoolean(STATE_TASK_SHOWN)
         } else {

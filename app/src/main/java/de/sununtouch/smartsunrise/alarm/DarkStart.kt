@@ -4,9 +4,10 @@ import android.content.Context
 import android.content.Intent
 import android.os.PowerManager
 import android.provider.Settings
-import androidx.annotation.VisibleForTesting
 import de.sununtouch.smartsunrise.data.AppLog
 import de.sununtouch.smartsunrise.ui.alarm.AlarmActivity
+import java.time.Duration
+import java.time.Instant
 
 /**
  * Opens the alarm screen on a sleeping device without the moment at the brightness of the system (smart-sunrise#132).
@@ -20,9 +21,13 @@ import de.sununtouch.smartsunrise.ui.alarm.AlarmActivity
  */
 class DarkStart(private val context: Context) {
 
-    /** Whether it can be tried now: only with the permission, and only while the display is off. */
-    fun isPossible(): Boolean =
+    /** Whether it can be tried now: only with the permission, and only while the display is off. Never throws. */
+    fun isPossible(): Boolean = try {
         isAllowed(context) && !context.getSystemService(PowerManager::class.java).isInteractive
+    } catch (e: RuntimeException) {
+        AppLog.w(TAG, "Could not ask whether the screen may start dark", e)
+        false
+    }
 
     /** Opens the alarm screen behind the dark display. Returns false if Android refuses, and never throws. */
     fun openScreen(): Boolean = brokenStep != Step.OPEN && start(AlarmActivity.EXTRA_KEEPS_DISPLAY_OFF)
@@ -53,8 +58,16 @@ class DarkStart(private val context: Context) {
 
         const val CHECK_MILLIS = 50L
 
-        /** For tests of the fallback: this step does nothing. */
-        @VisibleForTesting
+        /** Both steps and the alert of a failed start fit in here, with time to spare. */
+        private val TIME_NEEDED = Duration.ofSeconds(5)
+
+        /**
+         * Whether all of it is over before the alarm rings at [wakeAt]. An alarm without a light before it, one that
+         * starts late and one after a snooze ring at once, and there the alert has to open the screen as ever.
+         */
+        fun hasTime(now: Instant, wakeAt: Instant): Boolean = !wakeAt.isBefore(now.plus(TIME_NEEDED))
+
+        /** Only set by the test alarms of the debug build, to see the fallback: this step does nothing. */
         @Volatile
         var brokenStep: Step? = null
 

@@ -349,9 +349,9 @@ class SunriseService : Service() {
      *
      * @return Whether that is under way. If not, the caller has to show the alert.
      */
-    private fun openScreenDark(): Boolean {
+    private fun openScreenDark(wakeAt: Instant): Boolean {
         val darkStart = DarkStart(this)
-        if (!darkStart.isPossible() || !darkStart.openScreen()) return false
+        if (!DarkStart.hasTime(Instant.now(), wakeAt) || !darkStart.isPossible() || !darkStart.openScreen()) return false
         // Beside the run, which goes on to wait for the wake-up time.
         scope.launch(runJob!!) {
             delay(DarkStart.LOCK_SCREEN_MILLIS)
@@ -628,7 +628,7 @@ class SunriseService : Service() {
         delayUntil(run.wake.screenStartAt ?: run.wake.wakeAt)
         alertCanSnooze = false
         if (!isScreenEnded) {
-            if (!startsDark || !openScreenDark()) showAlert()
+            if (!startsDark || !openScreenDark(run.wake.wakeAt)) showAlert()
             watchAlarmScreen()
         }
 
@@ -843,7 +843,8 @@ class SunriseService : Service() {
      * using the unlocked device is left alone and still has the heads-up notification.
      */
     private fun reopenCoveredAlarmScreen() {
-        if (container.alarmRunStore.isAlarmScreenVisible.value) return
+        // A screen behind a display that is off does not count, as after a dark start that got stuck.
+        if (isAlarmScreenInView()) return
 
         if (isDeviceInUse()) {
             // The user left the alarm screen to use the device, so the alert can move into the status bar now.
