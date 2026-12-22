@@ -17,6 +17,11 @@ version scheme existed.
   sound in three strengths (off by default, no microphone needed); resolution and frame rate can be set per alarm.
   Phones without OpenGL ES 3.0 show the plasma instead.
 
+### Fixed
+
+- Saving an alarm in the editor, or changing it through the remote control, only writes what was changed there. A skip or
+  a switch from the list or a notification while the editor was open is no longer undone
+
 ## [1.1.0] - 2026-12-22
 
 ### Added

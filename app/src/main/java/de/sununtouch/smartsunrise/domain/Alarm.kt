@@ -86,6 +86,43 @@ data class Alarm(
         lock = AlarmLock.NONE,
     )
 
+    /**
+     * This alarm with every field in which [edited] differs from [base], and all others as they are here. For saving an
+     * editor that started from [base] onto the alarm as it is stored by then, so that the editor changes only what was
+     * changed in it, and a skip or a switch from elsewhere in the meantime stays (smart-sunrise#110). A field changed in
+     * both places takes the value of [edited], as the last one saved. Nested settings count as one field each. The ID
+     * stays the one of this alarm.
+     */
+    fun withChangesOf(base: Alarm, edited: Alarm): Alarm {
+        fun <T> pick(field: Alarm.() -> T): T = if (edited.field() != base.field()) edited.field() else field()
+        return copy(
+            name = pick { name },
+            time = pick { time },
+            repeatDays = pick { repeatDays },
+            enabled = pick { enabled },
+            snoozeMinutes = pick { snoozeMinutes },
+            sound = pick { sound },
+            vibration = pick { vibration },
+            screenLight = pick { screenLight },
+            ledLight = pick { ledLight },
+            leadSound = pick { leadSound },
+            snoozedUntil = pick { snoozedUntil },
+            plannedWakeAt = pick { plannedWakeAt },
+            ringing = pick { ringing },
+            unansweredRuns = pick { unansweredRuns },
+            deleteAfterRinging = pick { deleteAfterRinging },
+            lastRotationEffect = pick { lastRotationEffect },
+            lastRotationDay = pick { lastRotationDay },
+            skippedDate = pick { skippedDate },
+            snoozeKeepsLight = pick { snoozeKeepsLight },
+            snoozeLimit = pick { snoozeLimit },
+            snoozeCount = pick { snoozeCount },
+            lock = pick { lock },
+            autoLight = pick { autoLight },
+            dismissTask = pick { dismissTask },
+        )
+    }
+
     /** A new alarm from this template at [time], switched on like any new alarm. */
     fun fromTemplate(time: LocalTime): Alarm = duplicate(name).copy(time = time, enabled = true)
 

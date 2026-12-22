@@ -128,8 +128,15 @@ class AlarmEditorViewModel(
     fun save(enabled: Boolean, onDone: () -> Unit) {
         if (isLeaving) return
         val toSave = mutableDraft.value?.copy(enabled = enabled) ?: return
+        val base = original ?: return
         leave(onDone) {
-            val id = if (isNew) controller.create(toSave) else toSave.id.also { controller.update(toSave) }
+            val id = if (isNew) {
+                controller.create(toSave)
+            } else {
+                // Only what was changed here, onto the alarm as stored by now (smart-sunrise#110). Whether it is on
+                // was chosen just now in any case.
+                toSave.id.also { id -> controller.update(id) { it.withChangesOf(base, toSave).copy(enabled = enabled) } }
+            }
             // The planned time, as the controller worked it out, so that a skipped date is already in it.
             repository.get(id)?.takeIf { it.enabled }?.plannedWakeAt?.let { SavedAlarmNotice.post(it) }
         }
