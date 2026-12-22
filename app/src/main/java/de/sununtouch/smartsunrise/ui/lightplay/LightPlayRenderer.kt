@@ -83,6 +83,9 @@ internal class LightPlayRenderer(private val onFailure: (Throwable) -> Unit) : G
     /** Used again for every picture. */
     private val frame = EffectFrame()
 
+    /** The scene of the last picture, whose motion a new one goes on with. */
+    private var drawnScene: EffectScene? = null
+
     /** Two textures and framebuffers per layer, as many layers as [allocatedLayers]. */
     private val textures = IntArray(2 * MAX_LAYERS)
     private val framebuffers = IntArray(2 * MAX_LAYERS)
@@ -151,6 +154,10 @@ internal class LightPlayRenderer(private val onFailure: (Throwable) -> Unit) : G
         frame.aspect = width.toFloat() / height
         frame.flatness = flatness
         frame.quarterTurns = quarterTurns
+        if (scene !== drawnScene) {
+            drawnScene?.let(scene::continueFrom)
+            drawnScene = scene
+        }
         scene.write(frame, program)
         GLES30.glDrawArrays(GLES30.GL_TRIANGLES, 0, 3)
     }
@@ -319,6 +326,8 @@ private class GlProgram(val id: Int) : UniformWriter {
     override fun float(name: String, value: Float) = GLES30.glUniform1f(at(name), value)
 
     override fun floats(name: String, values: FloatArray) = GLES30.glUniform1fv(at(name), values.size, values, 0)
+
+    override fun vectors(name: String, values: FloatArray) = GLES30.glUniform4fv(at(name), values.size / 4, values, 0)
 
     private fun at(name: String): Int = own.getOrPut(name) { GLES30.glGetUniformLocation(id, name) }
 }

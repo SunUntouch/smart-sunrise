@@ -33,6 +33,7 @@ internal interface EffectShader {
         fun of(effect: SunriseEffect): EffectShader? = when (effect) {
             SunriseEffect.PLASMA_EXTENDED -> PlasmaShader
             SunriseEffect.RISING_SUN_EXTENDED -> ExtendedSunShader
+            SunriseEffect.MANDELBROT_EXTENDED -> MandelbrotShader
             SunriseEffect.LIGHT_PLAY,
             SunriseEffect.GRADIENT, SunriseEffect.RISING_SUN, SunriseEffect.PLASMA, SunriseEffect.MANDELBROT,
             -> null
@@ -56,6 +57,12 @@ void main() {
 internal interface EffectScene {
     /** Sets the uniforms of the effect for the picture [frame]. Called for every picture, so it should not allocate. */
     fun write(frame: EffectFrame, uniforms: UniformWriter)
+
+    /**
+     * Takes over the motion of the scene drawn before this one, for an effect whose motion does not follow from the time
+     * alone. Called on the GL thread before the first picture, whenever a setting has changed.
+     */
+    fun continueFrom(previous: EffectScene) = Unit
 }
 
 /**
@@ -84,4 +91,7 @@ internal interface UniformWriter {
 
     /** Sets a `float[]` of the length of [values]. */
     fun floats(name: String, values: FloatArray)
+
+    /** Sets a `vec4[]` with four of the [values] for each element. */
+    fun vectors(name: String, values: FloatArray)
 }

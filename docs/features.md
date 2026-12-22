@@ -31,6 +31,7 @@ Each alarm has its own effect. **Simple** effects are computed by the processor,
 | --- | --- |
 | **Sun** | The same sun with rays, shimmering air and a softer glow |
 | **Plasma** | The same clouds, swirled into each other |
+| **Fractal** | The same zoom, computed anew for every picture and deeper |
 | **Light play** | Light flows out of the rising sun and leaves soft trails, drawn on the graphics chip |
 
 All effects can fade between two colors. Switching between simple and extended keeps the effect and its settings.
@@ -59,8 +60,9 @@ All effects can fade between two colors. Switching between simple and extended k
 - Speed: 50 to 500 %
 - Start depth: 0 to 10
 - Jumps per place: 2 to 10
-- Quality: 320, 640 or 960 pixels on the short side of the screen, medium by default
+- Quality: 320, 640 or 960 pixels on the short side of the screen, medium by default (simple only)
 - Automatic rotation
+- Extended only: depth, 0 to 100 %, 40 % by default. At 0 % the zoom goes as deep as the simple one.
 
 **Light play**
 

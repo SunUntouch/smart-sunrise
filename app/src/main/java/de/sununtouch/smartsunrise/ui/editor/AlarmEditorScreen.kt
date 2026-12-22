@@ -1223,6 +1223,7 @@ internal fun SunriseControls(light: ScreenLight, onChange: (ScreenLight) -> Unit
         SunriseEffect.LIGHT_PLAY -> LightPlayControls(light, onChange)
         SunriseEffect.PLASMA_EXTENDED -> ExtendedPlasmaControls(light, onChange)
         SunriseEffect.RISING_SUN_EXTENDED -> ExtendedSunControls(light, onChange)
+        SunriseEffect.MANDELBROT_EXTENDED -> ExtendedFractalControls(light, onChange)
     }
     if (light.effect.isExtended) SharedExtendedControls(light, onChange)
     EditorDivider()
@@ -1331,6 +1332,22 @@ private fun ExtendedSunControls(light: ScreenLight, onChange: (ScreenLight) -> U
     PercentSlider(R.string.sunrise_sun_glow, effects.sunGlowPercent, defaults.sunGlowPercent) { effects.copy(sunGlowPercent = it) }
 }
 
+/** The settings of the simple fractal, which both variants share, with the depth in place of the quality. */
+@Composable
+private fun ExtendedFractalControls(light: ScreenLight, onChange: (ScreenLight) -> Unit) {
+    FractalZoomControls(light, onChange)
+    val effects = light.extendedEffects
+    LabeledSlider(
+        label = stringResource(R.string.sunrise_fractal_depth),
+        value = effects.fractalDepthPercent,
+        range = ExtendedEffects.PERCENT_RANGE,
+        marks = SliderMarks.of(ExtendedEffects().fractalDepthPercent, minor = SliderMarks.PERCENT_QUARTERS),
+        valueText = stringResource(R.string.value_percent, effects.fractalDepthPercent),
+        onValueChange = { onChange(light.copy(extendedEffects = effects.copy(fractalDepthPercent = it))) },
+    )
+    FractalRotationSwitch(light, onChange)
+}
+
 /** The style of the light play, a dropdown, as five names do not fit side by side. */
 @Composable
 private fun LightPlayControls(light: ScreenLight, onChange: (ScreenLight) -> Unit) {
@@ -1378,6 +1395,30 @@ private fun SharedExtendedControls(light: ScreenLight, onChange: (ScreenLight) -
 
 @Composable
 private fun FractalControls(light: ScreenLight, onChange: (ScreenLight) -> Unit) {
+    FractalZoomControls(light, onChange)
+    // Only here, as the extended fractal has the resolution of all extended effects.
+    Text(stringResource(R.string.sunrise_fractal_quality), style = MaterialTheme.typography.bodyLarge)
+    ChoiceRow(
+        options = FractalQuality.entries,
+        selected = light.fractalQuality,
+        label = { stringResource(it.labelRes) },
+        onSelect = { onChange(light.copy(fractalQuality = it)) },
+    )
+    FractalRotationSwitch(light, onChange)
+}
+
+@Composable
+private fun FractalRotationSwitch(light: ScreenLight, onChange: (ScreenLight) -> Unit) {
+    LabeledSwitch(
+        label = stringResource(R.string.sunrise_fractal_rotation),
+        checked = light.fractalRotation,
+        onCheckedChange = { onChange(light.copy(fractalRotation = it)) },
+    )
+}
+
+/** Rings, speed, start depth and jumps, which both variants of the fractal share. */
+@Composable
+private fun FractalZoomControls(light: ScreenLight, onChange: (ScreenLight) -> Unit) {
     LabeledSlider(
         label = stringResource(R.string.sunrise_fractal_rings),
         value = light.fractalRingsPercent,
@@ -1410,18 +1451,6 @@ private fun FractalControls(light: ScreenLight, onChange: (ScreenLight) -> Unit)
         valueText = jump.toString(),
         onDecrease = if (jumps.canDecrease(jump)) ({ onChange(light.copy(fractalJumps = jumps.decrease(jump))) }) else null,
         onIncrease = if (jumps.canIncrease(jump)) ({ onChange(light.copy(fractalJumps = jumps.increase(jump))) }) else null,
-    )
-    Text(stringResource(R.string.sunrise_fractal_quality), style = MaterialTheme.typography.bodyLarge)
-    ChoiceRow(
-        options = FractalQuality.entries,
-        selected = light.fractalQuality,
-        label = { stringResource(it.labelRes) },
-        onSelect = { onChange(light.copy(fractalQuality = it)) },
-    )
-    LabeledSwitch(
-        label = stringResource(R.string.sunrise_fractal_rotation),
-        checked = light.fractalRotation,
-        onCheckedChange = { onChange(light.copy(fractalRotation = it)) },
     )
 }
 
@@ -1552,7 +1581,7 @@ internal val SunriseEffect.labelRes: Int
         SunriseEffect.GRADIENT -> R.string.sunrise_effect_gradient
         SunriseEffect.RISING_SUN, SunriseEffect.RISING_SUN_EXTENDED -> R.string.sunrise_effect_sun
         SunriseEffect.PLASMA, SunriseEffect.PLASMA_EXTENDED -> R.string.sunrise_effect_plasma
-        SunriseEffect.MANDELBROT -> R.string.sunrise_effect_fractal
+        SunriseEffect.MANDELBROT, SunriseEffect.MANDELBROT_EXTENDED -> R.string.sunrise_effect_fractal
         SunriseEffect.LIGHT_PLAY -> R.string.sunrise_effect_light_play
     }
 

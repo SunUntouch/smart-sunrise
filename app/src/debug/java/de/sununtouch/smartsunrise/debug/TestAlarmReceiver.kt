@@ -99,12 +99,17 @@ class TestAlarmReceiver : BroadcastReceiver() {
                     // pulse, scale and frame rate are those of the light play above.
                     plasmaSizePercent = intent.getIntExtra("plasmaSize", light.plasmaSizePercent),
                     plasmaSpeedPercent = intent.getIntExtra("plasmaSpeed", light.plasmaSpeedPercent),
+                    // For example --es effect MANDELBROT_EXTENDED --ei fractalDepth 100 --ei fractalSpeed 500 --ei fractalStart 10.
+                    fractalSpeedPercent = intent.getIntExtra("fractalSpeed", light.fractalSpeedPercent),
+                    fractalStartLevel = intent.getIntExtra("fractalStart", light.fractalStartLevel),
+                    fractalJumps = intent.getIntExtra("fractalJumps", light.fractalJumps),
                     extendedEffects = light.extendedEffects.copy(
                         // For example --es effect RISING_SUN_EXTENDED --ei sunRays 80 --ei sunShimmer 50 --ei sunGlow 60.
                         sunRaysPercent = intent.getIntExtra("sunRays", light.extendedEffects.sunRaysPercent),
                         sunShimmerPercent = intent.getIntExtra("sunShimmer", light.extendedEffects.sunShimmerPercent),
                         sunGlowPercent = intent.getIntExtra("sunGlow", light.extendedEffects.sunGlowPercent),
                         plasmaSwirlPercent = intent.getIntExtra("plasmaSwirl", light.extendedEffects.plasmaSwirlPercent),
+                        fractalDepthPercent = intent.getIntExtra("fractalDepth", light.extendedEffects.fractalDepthPercent),
                     ),
                 )
             },

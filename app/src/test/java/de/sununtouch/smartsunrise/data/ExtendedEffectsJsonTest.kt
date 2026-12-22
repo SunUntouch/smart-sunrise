@@ -24,6 +24,7 @@ class ExtendedEffectsJsonTest {
         sunRaysPercent = 11,
         sunShimmerPercent = 12,
         sunGlowPercent = 13,
+        fractalDepthPercent = 85,
     )
 
     @Test
@@ -35,7 +36,8 @@ class ExtendedEffectsJsonTest {
     @Test
     fun `the defaults are written out too`() {
         assertEquals(
-            """{"lastSimpleEffect":"PLASMA","plasmaSwirlPercent":40,"sunRaysPercent":40,"sunShimmerPercent":30,"sunGlowPercent":40}""",
+            """{"lastSimpleEffect":"PLASMA","plasmaSwirlPercent":40,"sunRaysPercent":40,"sunShimmerPercent":30,"sunGlowPercent":40,""" +
+                """"fractalDepthPercent":40}""",
             ExtendedEffectsJson.encode(ExtendedEffects()),
         )
     }
@@ -54,6 +56,7 @@ class ExtendedEffectsJsonTest {
             """{"plasmaSwirlPercent":null,"lastSimpleEffect":null}""",
             """{"plasmaSwirlPercent":"much","lastSimpleEffect":7}""",
             """{"plasmaSwirlPercent":{},"lastSimpleEffect":"LASER"}""",
+            """{"fractalDepthPercent":"deep"}""",
             """{"fromTheFuture":{"a":[1,2]}}""",
         ).forEach { text -> assertEquals("text: $text", ExtendedEffects(), ExtendedEffectsJson.decode(text)) }
         assertEquals(
@@ -69,6 +72,7 @@ class ExtendedEffectsJsonTest {
         assertEquals(100, swirl("101"))
         assertEquals(100, swirl("1e300"))
         assertEquals(0, swirl("-5"))
+        assertEquals(100, ExtendedEffectsJson.decode("""{"fractalDepthPercent":900}""").fractalDepthPercent)
     }
 
     @Test

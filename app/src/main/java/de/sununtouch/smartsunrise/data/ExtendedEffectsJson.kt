@@ -35,6 +35,7 @@ internal object ExtendedEffectsJson {
         .put("sunRaysPercent", effects.sunRaysPercent)
         .put("sunShimmerPercent", effects.sunShimmerPercent)
         .put("sunGlowPercent", effects.sunGlowPercent)
+        .put("fractalDepthPercent", effects.fractalDepthPercent)
 
     /** Reads what [toJson] wrote; null, for a text from before the extended effects, gives the defaults. */
     fun fromJson(json: JSONObject?): ExtendedEffects {
@@ -47,6 +48,7 @@ internal object ExtendedEffectsJson {
             sunRaysPercent = json.intIn(ExtendedEffects.PERCENT_RANGE, "sunRaysPercent", default.sunRaysPercent),
             sunShimmerPercent = json.intIn(ExtendedEffects.PERCENT_RANGE, "sunShimmerPercent", default.sunShimmerPercent),
             sunGlowPercent = json.intIn(ExtendedEffects.PERCENT_RANGE, "sunGlowPercent", default.sunGlowPercent),
+            fractalDepthPercent = json.intIn(ExtendedEffects.PERCENT_RANGE, "fractalDepthPercent", default.fractalDepthPercent),
         )
     }
 

@@ -23,6 +23,8 @@ version scheme existed.
 - Extended effect Sun: the rising sun with rays, shimmering air and a softer glow, each adjustable from 0 to 100 %, and
   the pulse with the alarm sound. Style, direction, size and transition are those of the simple sun, and it follows a
   phone that lies flat or stands on its side as well.
+- Extended fractal: the zoom is computed anew for every picture on the graphics chip, so that it moves evenly and stays
+  sharp. The new setting Depth lets it go deeper at each place than the simple fractal.
 
 ### Changed
 

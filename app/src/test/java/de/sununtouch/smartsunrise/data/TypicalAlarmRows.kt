@@ -92,7 +92,7 @@ object TypicalAlarmRows {
         "screenLightPlayPulse" to "STRONG",
         "screenLightPlayScale" to "HALF",
         "screenLightPlayFramesPerSecond" to 30,
-        "screenExtendedEffects" to """{"lastSimpleEffect":"MANDELBROT","plasmaSwirlPercent":80,"sunRaysPercent":70,"sunShimmerPercent":20,"sunGlowPercent":60}""",
+        "screenExtendedEffects" to """{"lastSimpleEffect":"MANDELBROT","plasmaSwirlPercent":80,"sunRaysPercent":70,"sunShimmerPercent":20,"sunGlowPercent":60,"fractalDepthPercent":65}""",
     )
 
     /**

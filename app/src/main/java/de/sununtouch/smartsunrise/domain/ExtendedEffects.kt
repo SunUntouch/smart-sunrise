@@ -15,6 +15,8 @@ package de.sununtouch.smartsunrise.domain
  * @property sunShimmerPercent How strongly the hot air shimmers at that sun.
  * @property sunGlowPercent How softly that sun glows into the sky. At 0 for all three it is the picture of the simple sun,
  * whose [ScreenLight.glowPercent] is the width of the sky around it.
+ * @property fractalDepthPercent How much deeper than the simple fractal the zoom goes at each place in the range
+ * [PERCENT_RANGE], for [SunriseEffect.MANDELBROT_EXTENDED]. At 0 it goes as deep as the simple one.
  */
 data class ExtendedEffects(
     val lastSimpleEffect: SunriseEffect = SunriseEffect.PLASMA,
@@ -22,6 +24,7 @@ data class ExtendedEffects(
     val sunRaysPercent: Int = 40,
     val sunShimmerPercent: Int = 30,
     val sunGlowPercent: Int = 40,
+    val fractalDepthPercent: Int = 40,
 ) {
     init {
         require(!lastSimpleEffect.isExtended) { "lastSimpleEffect is an extended effect: $lastSimpleEffect" }
@@ -29,6 +32,7 @@ data class ExtendedEffects(
         require(sunRaysPercent in PERCENT_RANGE) { "sunRaysPercent out of range: $sunRaysPercent" }
         require(sunShimmerPercent in PERCENT_RANGE) { "sunShimmerPercent out of range: $sunShimmerPercent" }
         require(sunGlowPercent in PERCENT_RANGE) { "sunGlowPercent out of range: $sunGlowPercent" }
+        require(fractalDepthPercent in PERCENT_RANGE) { "fractalDepthPercent out of range: $fractalDepthPercent" }
     }
 
     companion object {

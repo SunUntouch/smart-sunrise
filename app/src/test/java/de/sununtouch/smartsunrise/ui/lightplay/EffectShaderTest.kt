@@ -24,6 +24,8 @@ class EffectShaderTest {
         override fun floats(name: String, values: FloatArray) {
             this.values[name] = values.copyOf()
         }
+
+        override fun vectors(name: String, values: FloatArray) = floats(name, values)
     }
 
     private fun String.count(part: String) = windowed(part.length).count { it == part }
@@ -54,8 +56,8 @@ class EffectShaderTest {
     @Test
     fun `every scene sets exactly the uniforms its shader declares`() {
         shaders.forEach { effect ->
-            val declared = Regex("uniform float (\\w+)(?:\\[(\\d+)])?;").findAll(requireNotNull(EffectShader.of(effect)).source)
-                .associate { it.groupValues[1] to (it.groupValues[2].toIntOrNull() ?: 1) }
+            val declared = Regex("uniform (float|vec4) (\\w+)(?:\\[(\\d+)])?;").findAll(requireNotNull(EffectShader.of(effect)).source)
+                .associate { it.groupValues[2] to (it.groupValues[3].toIntOrNull() ?: 1) * if (it.groupValues[1] == "vec4") 4 else 1 }
             assertEquals("$effect", declared, written(ScreenLight(effect = effect)).mapValues { it.value.size })
         }
     }
@@ -80,6 +82,21 @@ class EffectShaderTest {
         assertArrayEquals(phases, written(light, seed = 5, timeMillis = now + 300_000L).getValue("uPlasmaPhases"), 0f)
         assertFalse(phases.contentEquals(written(light, seed = 5, timeMillis = now + 1_000L).getValue("uPlasmaPhases")))
         assertFalse(phases.contentEquals(written(light, seed = 6, timeMillis = now).getValue("uPlasmaPhases")))
+    }
+
+    @Test
+    fun `the fractal goes on where it is when a setting changes, and starts over with a new seed`() {
+        val light = ScreenLight(effect = SunriseEffect.MANDELBROT_EXTENDED)
+        val scene = MandelbrotShader.scene(light, seed = 1)
+        fun width(scene: EffectScene, timeMillis: Long) =
+            Recorder().also { scene.write(EffectFrame(timeMillis), it) }.values.getValue("uFractalWidth").single()
+        (0L..10_000L step 500L).forEach { width(scene, it) }
+
+        val changed = MandelbrotShader.scene(light.copy(startColor = 0), seed = 1).apply { continueFrom(scene) }
+        val reseeded = MandelbrotShader.scene(light, seed = 2).apply { continueFrom(scene) }
+
+        assertEquals(width(scene, 10_000L), width(changed, 10_000L), 0f)
+        assertTrue(width(reseeded, 10_000L) > width(changed, 10_000L))
     }
 
     @Test
