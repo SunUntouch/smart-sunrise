@@ -120,6 +120,22 @@ android {
         buildConfig = true
     }
 
+    lint {
+        // A language may be translated in part, Android then shows the English text. Lint cannot ask for a complete
+        // German only, so TranslationsTest of the app does that, for both apps.
+        disable += "MissingTranslation"
+        // A translation must not break a text with placeholders or counts. Most of these are errors by default already;
+        // they are named so that they stay errors.
+        error += listOf(
+            "StringFormatInvalid",
+            "StringFormatMatches",
+            "StringFormatCount",
+            "MissingQuantity",
+            "ImpliedQuantity",
+            "ExtraTranslation",
+        )
+    }
+
     testOptions {
         unitTests.isIncludeAndroidResources = true
         unitTests.all {
@@ -133,6 +149,10 @@ android {
             // The texts of the bridge app are an input too: the manual names them in bold as well.
             it.inputs.dir(rootProject.layout.projectDirectory.dir("bridge/src/main/res"))
                 .withPropertyName("bridgeTexts")
+                .withPathSensitivity(PathSensitivity.RELATIVE)
+            // TranslationsTest also reads the languages that do not go into the APK yet.
+            it.inputs.dir(layout.projectDirectory.dir("src/main/res"))
+                .withPropertyName("appTexts")
                 .withPathSensitivity(PathSensitivity.RELATIVE)
             // The screenshot matrix (see ui/screenshot/Screenshots.kt) only runs with -Pscreenshots, so the normal
             // check and the CI stay as fast as before.

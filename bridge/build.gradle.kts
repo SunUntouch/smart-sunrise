@@ -113,6 +113,22 @@ android {
         buildConfig = true
     }
 
+    lint {
+        // A language may be translated in part, Android then shows the English text. Lint cannot ask for a complete
+        // German only, so TranslationsTest of the app does that, for both apps.
+        disable += "MissingTranslation"
+        // A translation must not break a text with placeholders or counts. Most of these are errors by default already;
+        // they are named so that they stay errors.
+        error += listOf(
+            "StringFormatInvalid",
+            "StringFormatMatches",
+            "StringFormatCount",
+            "MissingQuantity",
+            "ImpliedQuantity",
+            "ExtraTranslation",
+        )
+    }
+
     testOptions {
         unitTests.isIncludeAndroidResources = true
         unitTests.all {
