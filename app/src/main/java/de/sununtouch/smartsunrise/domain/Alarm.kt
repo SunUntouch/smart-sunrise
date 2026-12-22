@@ -232,7 +232,7 @@ data class AlarmVibration(
  * @property fractalSpeedPercent Speed of the zoom in the range 50..500, for [SunriseEffect.MANDELBROT].
  * @property fractalRingsPercent How fine the rings of color are in the range 50..200, for
  * [SunriseEffect.MANDELBROT].
- * @property fractalQuality How sharp the pictures are, for [SunriseEffect.MANDELBROT].
+ * @property fractalQuality How sharp the pictures are, for both variants of the fractal.
  * @property fractalRotation Whether the picture slowly turns, for [SunriseEffect.MANDELBROT].
  * @property fractalStartLevel How deep the zoom starts at each place, in doublings of the zoom, for
  * [SunriseEffect.MANDELBROT].

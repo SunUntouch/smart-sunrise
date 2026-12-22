@@ -170,8 +170,8 @@ All of this is in the detailed editor. In the simple editor, tap **Show all sett
      over clouds to rays, **Layered** shows all three at once.
 
    The settings of the effect are below it. All extended effects share these: with **Pulse with the sound** (Off, Gentle,
-   Medium, Strong) the light moves along with the alarm sound. You can raise **Resolution** and **Frame rate**, which
-   costs more battery. If your phone cannot draw an extended effect, the alarm shows the simple variant of the same
+   Medium, Strong) the light moves along with the alarm sound. You can raise **Resolution** (for the
+   fractal **Quality**) and **Frame rate**, which costs more battery. If your phone cannot draw an extended effect, the alarm shows the simple variant of the same
    effect, for the light play the plasma.
 5. Tap a round color button to choose a color on the color wheel. With **Fade between two colors** switched on, the
    light moves from the start color to the end color.

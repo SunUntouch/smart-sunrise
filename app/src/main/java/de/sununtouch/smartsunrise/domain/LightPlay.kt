@@ -6,6 +6,7 @@ import de.sununtouch.smartsunrise.domain.ShaderMath.smoothstep
 import kotlin.math.atan2
 import kotlin.math.exp
 import kotlin.math.max
+import kotlin.math.min
 import kotlin.math.pow
 import kotlin.math.roundToInt
 import kotlin.math.sin
@@ -116,6 +117,20 @@ object ShaderTuning {
     /** The size of the computed picture for a view of [width] by [height] pixels, at least one pixel each way. */
     fun pictureSize(width: Int, height: Int, scale: Float): Pair<Int, Int> =
         max(1, (width * scale).roundToInt()) to max(1, (height * scale).roundToInt())
+
+    /**
+     * How many pixels the short side of the picture of [light] gets whatever the size of the screen, or null where the
+     * picture is a part of the screen, see [LightPlayScale]. The fractal is all fine lines, which the small picture of
+     * the soft effects breaks into blocks, so it has the quality of the simple fractal instead (smart-sunrise#131).
+     */
+    fun fixedShortSide(light: ScreenLight): Int? =
+        if (light.effect == SunriseEffect.MANDELBROT_EXTENDED) light.fractalQuality.shortSide else null
+
+    /** The size of the computed picture of [light] for a view of [width] by [height] pixels, never larger than the view. */
+    fun pictureSize(width: Int, height: Int, light: ScreenLight): Pair<Int, Int> {
+        val shortSide = fixedShortSide(light) ?: return pictureSize(width, height, light.lightPlayScale.factor)
+        return pictureSize(width, height, min(1f, shortSide.toFloat() / max(1, min(width, height))))
+    }
 
     /**
      * The delay until the next frame is asked for. The callback comes on the first display refresh after the delay, so

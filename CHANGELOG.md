@@ -24,7 +24,8 @@ version scheme existed.
   the pulse with the alarm sound. Style, direction, size and transition are those of the simple sun, and it follows a
   phone that lies flat or stands on its side as well.
 - Extended Fractal: the zoom is computed anew for every picture on the graphics chip, so that it moves evenly and stays
-  sharp. The new setting Depth lets it go deeper at each place than the simple fractal.
+  sharp. The new setting Depth lets it go deeper at each place than the simple fractal. How fine the picture is follows
+  the quality, as with the simple fractal.
 - Extended Fade: soft clouds drift slowly across the colors, with adjustable thickness and speed. Fine noise hides the
   steps between dark shades in the first minutes. With clouds at 0 % it looks like the simple Fade.
 

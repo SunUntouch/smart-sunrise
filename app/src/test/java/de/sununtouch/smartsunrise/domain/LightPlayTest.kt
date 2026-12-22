@@ -67,6 +67,17 @@ class LightPlayTest {
     }
 
     @Test
+    fun `the extended fractal has the quality of the simple one, never more than the view`() {
+        val fractal = ScreenLight(effect = SunriseEffect.MANDELBROT_EXTENDED)
+        assertEquals(640 to 1422, ShaderTuning.pictureSize(1440, 3200, fractal))
+        assertEquals(2133 to 960, ShaderTuning.pictureSize(3200, 1440, fractal.copy(fractalQuality = FractalQuality.HIGH)))
+        assertEquals(300 to 650, ShaderTuning.pictureSize(300, 650, fractal))
+        assertEquals(1 to 1, ShaderTuning.pictureSize(0, 0, fractal))
+        val plasma = fractal.copy(effect = SunriseEffect.PLASMA_EXTENDED)
+        assertEquals(180 to 400, ShaderTuning.pictureSize(1440, 3200, plasma))
+    }
+
+    @Test
     fun `the frame delay lands close to the wanted rate`() {
         // 24 fps on 60 Hz: 41.7 ms less half a refresh of 8.3 ms.
         assertEquals(33L, ShaderTuning.frameDelayMillis(24, 60f))
