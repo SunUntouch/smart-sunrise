@@ -59,9 +59,15 @@ the screen, and the alarm screen and the preview share them.
 | Plasma | `PlasmaScene`, `WavePalette` | `PlasmaCanvas` | A small picture scaled up, 15 frames per second on its own clock |
 | Fractal | `MandelbrotZoom`, `WavePalette` | `MandelbrotCanvas` | A new picture only every 20 s at normal speed, enlarged by the screen in between |
 | Extended plasma | `PlasmaWaves`, `PlasmaScene` (stills), `WavePalette` | `PlasmaShader`, drawn in one pass by the renderer of the light play | As the light play, without any buffer |
+| Extended fractal | `MandelbrotCourse` (zoom and reference orbit), `MandelbrotZoom` (stills), `WavePalette` | `MandelbrotShader`, drawn in one pass by the renderer of the light play | As the light play, without any buffer; a pixel stops early where the rings are finer than the picture, at most after 560 steps |
 | Light play | `LightPlayScene` (stills, text colors), `ShaderTuning` | `ui/lightplay`: GLSL ES 3.0 feedback shader on a `GLSurfaceView` | A surface of 1/8, 1/4 or 1/2 the screen size that the display enlarges, a frame rate of 20 to 60 per second asked for by `Choreographer`, nothing drawn while paused; the layered style keeps three feedback buffers |
 
 The stills on the alarm cards and the widget come from `renderEffectStill`.
+
+The extended fractal computes in 32-bit floats, which tell neighboring pixels apart only down to about level 14 to 17 of the
+zoom, less than the settings of the simple fractal allow. So `MandelbrotCourse` computes the orbit of the point the zoom
+heads for in double precision, and the shader only the distance of each pixel to it. A pixel that comes nearer to 0 than to
+the orbit starts over on the orbit with its whole value, which keeps the result exact.
 
 The pulse of the extended effects needs no microphone: `SoundEnvelopes` decodes the alarm sound once with `MediaCodec` into
 its loudness, 50 values per second, while the light phase runs, and the screen reads that envelope at the playback

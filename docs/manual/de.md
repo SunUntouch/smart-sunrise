@@ -168,6 +168,8 @@ All das findest du im ausführlichen Editor. Im einfachen Editor tippst du zuers
 
    Bei **Erweitert** gibt es:
    - **Plasma**: Dieselben Farbwolken, ineinander verwirbelt. Wie stark, stellst du mit **Verwirbelung** ein.
+   - **Fraktal**: Derselbe Zoom, gleichmäßiger und schärfer. Mit **Tiefe** stellst du ein, wie weit er in jede Stelle
+     hineingeht.
    - **Lichtspiel**: Licht strömt aus der aufgehenden Sonne, als Strahlen, Polarlicht oder Wolken. **Wandel** geht
      vom Polarlicht über Wolken zu Strahlen, **Überlagert** zeigt alle drei zugleich.
 

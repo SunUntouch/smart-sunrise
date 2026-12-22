@@ -20,6 +20,8 @@ version scheme existed.
   first extended effect beside the light play is Plasma, drawn on the graphics chip, with an adjustable swirl and the
   pulse, resolution and frame rate that all extended effects share. A phone that cannot draw an extended effect shows its
   simple variant. Rotating lists simple and extended effects separately; existing alarms keep their look.
+- Extended fractal: the zoom is computed anew for every picture on the graphics chip, so that it moves evenly and stays
+  sharp. The new setting Depth lets it go deeper at each place than the simple fractal.
 
 ### Changed
 

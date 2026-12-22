@@ -161,6 +161,7 @@ All of this is in the detailed editor. In the simple editor, tap **Show all sett
 
    **Extended** has:
    - **Plasma**: the same clouds of color, swirled into each other. **Swirl** sets how strongly.
+   - **Fractal**: the same zoom, more even and sharper. **Depth** sets how far it goes into each place.
    - **Light play**: light flows out of the rising sun as rays, an aurora or clouds. **Journey** goes from the aurora
      over clouds to rays, **Layered** shows all three at once.
 
