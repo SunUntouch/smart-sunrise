@@ -32,7 +32,7 @@ internal interface LandscapeScenery {
             Landscape.NONE -> null
             Landscape.SEA -> SeaLandscape
             Landscape.LOW_MOUNTAINS -> LowMountainsLandscape
-            Landscape.HIGH_MOUNTAINS -> null
+            Landscape.HIGH_MOUNTAINS -> HighMountainsLandscape
             Landscape.DESERT -> null
             Landscape.FOREST -> null
             Landscape.LAKE -> null
