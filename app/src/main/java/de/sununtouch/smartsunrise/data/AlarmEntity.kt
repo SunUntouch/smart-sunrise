@@ -118,11 +118,12 @@ data class AlarmEntity(
     @ColumnInfo(defaultValue = ShaderTuning.DEFAULT_PULSE_NAME) val screenLightPlayPulse: String,
     @ColumnInfo(defaultValue = ShaderTuning.DEFAULT_SCALE_NAME) val screenLightPlayScale: String,
     @ColumnInfo(defaultValue = ShaderTuning.DEFAULT_FRAMES_PER_SECOND_TEXT) val screenLightPlayFramesPerSecond: Int,
+    @ColumnInfo(defaultValue = "") val screenExtendedEffects: String,
 )
 
 private const val MINUTES_PER_HOUR = 60
 
-/** One column per setting, so that a new setting is one more automatic migration. */
+/** One column per setting, so that a new setting is one more automatic migration; the extended effects share one. */
 internal fun Alarm.toEntity() = AlarmEntity(
     id = id,
     name = name,
@@ -186,6 +187,7 @@ internal fun Alarm.toEntity() = AlarmEntity(
     screenLightPlayPulse = screenLight.lightPlayPulse.name,
     screenLightPlayScale = screenLight.lightPlayScale.name,
     screenLightPlayFramesPerSecond = screenLight.lightPlayFramesPerSecond,
+    screenExtendedEffects = ExtendedEffectsJson.encode(screenLight.extendedEffects),
     lastRotationEffect = lastRotationEffect?.name,
     lastRotationEpochDay = lastRotationDay?.toEpochDay(),
     skippedEpochDay = skippedDate?.toEpochDay(),
@@ -265,6 +267,7 @@ internal fun AlarmEntity.toDomain() = Alarm(
         lightPlayPulse = LightPlayPulse.entries.firstOrNull { it.name == screenLightPlayPulse } ?: ShaderTuning.DEFAULT_PULSE,
         lightPlayScale = LightPlayScale.entries.firstOrNull { it.name == screenLightPlayScale } ?: ShaderTuning.DEFAULT_SCALE,
         lightPlayFramesPerSecond = ShaderTuning.frameRateOrDefault(screenLightPlayFramesPerSecond),
+        extendedEffects = ExtendedEffectsJson.decode(screenExtendedEffects),
     ),
     ledLight = LedLight(
         enabled = ledEnabled,

@@ -13,6 +13,7 @@ import de.sununtouch.smartsunrise.domain.DismissTaskKind
 import de.sununtouch.smartsunrise.domain.DismissTaskLevel
 import de.sununtouch.smartsunrise.domain.AlarmSound
 import de.sununtouch.smartsunrise.domain.AlarmVibration
+import de.sununtouch.smartsunrise.domain.ExtendedEffects
 import de.sununtouch.smartsunrise.domain.FractalQuality
 import de.sununtouch.smartsunrise.domain.LeadSound
 import de.sununtouch.smartsunrise.domain.LedLight
@@ -113,6 +114,7 @@ class AlarmRepositoryTest {
                 lightPlayPulse = LightPlayPulse.STRONG,
                 lightPlayScale = LightPlayScale.HALF,
                 lightPlayFramesPerSecond = 60,
+                extendedEffects = ExtendedEffects(lastSimpleEffect = SunriseEffect.RISING_SUN, plasmaSwirlPercent = 65),
                 dayLooks = mapOf(
                     DayOfWeek.FRIDAY to ScreenLight(
                         startColor = 0xFF010203.toInt(),
@@ -140,6 +142,7 @@ class AlarmRepositoryTest {
                         lightPlayPulse = LightPlayPulse.MEDIUM,
                         lightPlayScale = LightPlayScale.QUARTER,
                         lightPlayFramesPerSecond = 30,
+                        extendedEffects = ExtendedEffects(lastSimpleEffect = SunriseEffect.MANDELBROT, plasmaSwirlPercent = 5),
                     ),
                 ),
             ),

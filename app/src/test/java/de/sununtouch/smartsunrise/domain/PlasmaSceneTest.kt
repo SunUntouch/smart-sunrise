@@ -1,6 +1,7 @@
 package de.sununtouch.smartsunrise.domain
 
 import org.junit.Assert.assertArrayEquals
+import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -146,7 +147,52 @@ class PlasmaSceneTest {
         assertArrayEquals(picture(twoColors, 1f, 0L), pixels)
     }
 
+    private val extended = twoColors.copy(effect = SunriseEffect.PLASMA_EXTENDED)
+
+    /** The simple plasma must not change with the extended one: colors of release 1.1.0. */
+    @Test
+    fun `the simple plasma keeps its picture`() {
+        val pixels = IntArray(WIDTH * HEIGHT)
+        PlasmaScene(twoColors, seed = 7).fill(pixels, WIDTH, HEIGHT, 0.7f, 123_456L)
+
+        assertEquals(PINNED_PICTURE, pixels.contentHashCode())
+    }
+
+    @Test
+    fun `without swirl the extended plasma is the simple one`() {
+        val still = extended.copy(extendedEffects = ExtendedEffects(plasmaSwirlPercent = 0))
+
+        assertArrayEquals(picture(twoColors, 1f), picture(still, 1f))
+    }
+
+    @Test
+    fun `the swirl moves the clouds and adds no brightness`() {
+        fun brightness(color: Int) = red(color) + blue(color)
+        val limit = brightness(WavePalette(twoColors).colorAt(1f, 0.6f))
+
+        listOf(1, 40, 100).forEach { swirl ->
+            val swirled = picture(extended.copy(extendedEffects = ExtendedEffects(plasmaSwirlPercent = swirl)), 0.6f)
+            assertFalse("$swirl %", picture(twoColors, 0.6f).contentEquals(swirled))
+            assertTrue("$swirl %", swirled.all { brightness(it) <= limit })
+        }
+        assertTrue("dark at the start", picture(extended, 0f).all { it == black })
+    }
+
+    @Test
+    fun `a little swirl changes the picture only a little`() {
+        val plain = picture(twoColors, 1f)
+        val swirled = picture(extended.copy(extendedEffects = ExtendedEffects(plasmaSwirlPercent = 1)), 1f)
+
+        assertTrue(plain.indices.all { kotlin.math.abs(blue(plain[it]) - blue(swirled[it])) < 24 })
+    }
+
+    @Test
+    fun `the swirled picture has no jump where the waves start over`() {
+        assertArrayEquals(picture(extended, 1f, 1_000L), picture(extended, 1f, 1_000L + PlasmaScene.LOOP_MILLIS))
+    }
+
     private companion object {
+        const val PINNED_PICTURE = -618331231
         const val WIDTH = 32
         const val HEIGHT = 64
     }

@@ -4,6 +4,10 @@ import android.app.Application
 import androidx.room.Room
 import androidx.test.core.app.ApplicationProvider
 import de.sununtouch.smartsunrise.domain.DismissTask
+import de.sununtouch.smartsunrise.domain.ExtendedEffects
+import de.sununtouch.smartsunrise.domain.LightPlayPulse
+import de.sununtouch.smartsunrise.domain.LightPlayScale
+import de.sununtouch.smartsunrise.domain.LightPlayStyle
 import de.sununtouch.smartsunrise.domain.RingBehavior
 import de.sununtouch.smartsunrise.domain.ShaderTuning
 import de.sununtouch.smartsunrise.domain.SunriseEffect
@@ -49,6 +53,31 @@ class AlarmDatabaseMigrationTest {
             assertEquals(ShaderTuning.DEFAULT_SCALE, alarm.screenLight.lightPlayScale)
             assertEquals(ShaderTuning.DEFAULT_FRAMES_PER_SECOND, alarm.screenLight.lightPlayFramesPerSecond)
             assertEquals(DismissTask(), alarm.dismissTask)
+        } finally {
+            database.close()
+            context.deleteDatabase(name)
+        }
+    }
+
+    /** Version 23 is on phones already: a light play alarm of it keeps its look and gets the defaults of the new column. */
+    @Test
+    fun `a light play alarm of version 23 keeps its look`() {
+        val name = "migration-test-23.db"
+        val row = TypicalAlarmRows.work + ("screenEffect" to "LIGHT_PLAY")
+        ExportedSchema.load(AlarmDatabase::class.java, 23)
+            .createDatabase(context, name, mapOf(TypicalAlarmRows.TABLE to listOf(row)))
+
+        val database = Room.databaseBuilder(context, AlarmDatabase::class.java, name).build()
+        try {
+            val light = runBlocking { AlarmRepository(database.alarmDao()).get(4) }!!.screenLight
+
+            assertEquals(SunriseEffect.LIGHT_PLAY, light.effect)
+            assertEquals(LightPlayStyle.AURORA, light.lightPlayStyle)
+            assertEquals(LightPlayPulse.STRONG, light.lightPlayPulse)
+            assertEquals(LightPlayScale.HALF, light.lightPlayScale)
+            assertEquals(30, light.lightPlayFramesPerSecond)
+            assertEquals(setOf(SunriseEffect.GRADIENT, SunriseEffect.PLASMA), light.rotationEffects)
+            assertEquals(ExtendedEffects(), light.extendedEffects)
         } finally {
             database.close()
             context.deleteDatabase(name)
