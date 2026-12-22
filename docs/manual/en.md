@@ -544,7 +544,7 @@ ring tomorrow?" or say "Skip my alarm tomorrow".
 The remote control is off from the start. You only need it if you run a server of your own, for example at home next to
 Home Assistant. Without the remote control, Smart Sunrise works just as usual.
 
-The remote control and the bridge come with the first release after 1.0.0. Version 1.0.0 does not have them yet.
+The remote control and the bridge exist from version 1.1.0 on.
 
 ### What you need
 

@@ -11,6 +11,7 @@ import de.sununtouch.smartsunrise.domain.RingBehavior
 import de.sununtouch.smartsunrise.domain.RunQueue
 import de.sununtouch.smartsunrise.domain.ScheduledRun
 import de.sununtouch.smartsunrise.domain.ScreenLight
+import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.test.runTest
 import org.junit.After
 import org.junit.Assert.assertEquals
@@ -27,6 +28,9 @@ import java.time.DayOfWeek
 import java.time.LocalTime
 import java.time.ZoneId
 import java.time.ZonedDateTime
+import java.util.concurrent.ConcurrentHashMap
+import java.util.concurrent.CountDownLatch
+import java.util.concurrent.TimeUnit
 
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [36], application = Application::class)
@@ -987,5 +991,96 @@ class AlarmControllerTest {
         controller.delete(id)
 
         assertTrue(runControl.stopped.isEmpty())
+    }
+
+    /**
+     * Holds the first planning of [gatedThread] until [release], so that a test can let another planning run in
+     * between. Like the system, it keeps one planned run per alarm, which every planning replaces.
+     */
+    private class GatedScheduler : AlarmScheduler {
+        val planned = ConcurrentHashMap<Long, ScheduledRun>()
+
+        @Volatile
+        var gatedThread: Thread? = null
+        val reached = CountDownLatch(1)
+        val release = CountDownLatch(1)
+
+        override fun schedule(run: ScheduledRun) {
+            if (Thread.currentThread() == gatedThread) {
+                gatedThread = null
+                reached.countDown()
+                release.await(RACE_TIMEOUT_SECONDS, TimeUnit.SECONDS)
+            }
+            planned[run.alarmId] = run
+        }
+
+        override fun cancel(alarmId: Long) {
+            planned.remove(alarmId)
+        }
+    }
+
+    /**
+     * Lets a replanning of all alarms work out its plan of [id] and stop right before it sets the system alarm, runs
+     * [change] on another thread meanwhile and lets the replanning go on after it (smart-sunrise#108). Without one
+     * planning at a time, the change finishes in between and the replanning then sets its old plan.
+     *
+     * @return The stored alarm and its planned run after both.
+     */
+    private fun raceReplanningWith(gated: GatedScheduler, change: suspend AlarmController.() -> Unit): Pair<Alarm, ScheduledRun> {
+        val controller = AlarmController(repository, gated, runControl) { now }
+        val replanning = Thread { runBlocking { controller.rescheduleAll() } }
+        gated.gatedThread = replanning
+        replanning.start()
+        assertTrue("The replanning never planned", gated.reached.await(RACE_TIMEOUT_SECONDS, TimeUnit.SECONDS))
+
+        val changing = Thread { runBlocking { controller.change() } }.apply { start() }
+        // Done by now unless it waits for the replanning, which goes on only after this.
+        changing.join(CHANGE_CHANCE_MILLIS)
+        gated.release.countDown()
+        replanning.join(RACE_TIMEOUT_SECONDS * 1000)
+        changing.join(RACE_TIMEOUT_SECONDS * 1000)
+        assertFalse("The replanning hangs", replanning.isAlive)
+        assertFalse("The change hangs", changing.isAlive)
+
+        val id = gated.planned.keys.single()
+        return runBlocking { repository.get(id)!! } to gated.planned.getValue(id)
+    }
+
+    @Test
+    fun `a replanning that overlaps a new time cannot plan the old time over it`() {
+        val id = runBlocking { repository.add(alarm(repeatDays = DayOfWeek.entries.toSet())) }
+        val gated = GatedScheduler()
+
+        val (stored, planned) = raceReplanningWith(gated) {
+            update(repository.get(id)!!.copy(time = LocalTime.of(8, 0)))
+        }
+
+        assertEquals(at(8).toInstant(), stored.plannedWakeAt)
+        assertEquals(stored.plannedWakeAt, planned.wake.wakeAt)
+        // A system alarm with the old plan would be dropped as outdated at 07:00, and none would be left for 08:00.
+        assertFalse(RunQueue.isOutdatedByPlanning(planned, stored.enabled, stored.plannedWakeAt, now.toInstant()))
+    }
+
+    @Test
+    fun `a replanning that overlaps a new light lead cannot plan the old lead over it`() {
+        val light = ScreenLight(enabled = true, leadMinutes = 30)
+        val id = runBlocking { repository.add(alarm(repeatDays = DayOfWeek.entries.toSet()).copy(screenLight = light)) }
+        val gated = GatedScheduler()
+
+        val (stored, planned) = raceReplanningWith(gated) {
+            update(repository.get(id)!!.copy(screenLight = light.copy(leadMinutes = 45)))
+        }
+
+        // The same wake-up time, so the check for outdated runs could not catch a light at the old lead.
+        assertEquals(at(7).toInstant(), stored.plannedWakeAt)
+        assertEquals(at(6, 15).toInstant(), planned.wake.screenStartAt)
+    }
+
+    private companion object {
+        /** How long the race tests wait for a thread at most, far beyond what each step takes. */
+        const val RACE_TIMEOUT_SECONDS = 10L
+
+        /** How long the change gets to finish while the replanning waits, plenty for a few database writes. */
+        const val CHANGE_CHANCE_MILLIS = 1000L
     }
 }

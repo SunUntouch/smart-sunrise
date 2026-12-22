@@ -566,7 +566,7 @@ Wecker klingeln morgen?“ oder sagst „Setz meinen Wecker morgen aus“.
 Die Fernsteuerung ist von Anfang an aus. Du brauchst sie nur, wenn du einen eigenen Server betreibst, etwa zu Hause
 neben Home Assistant. Ohne Fernsteuerung funktioniert Smart Sunrise ganz normal.
 
-Die Fernsteuerung und die Brücke kommen ab der nächsten Version nach 1.0.0. In 1.0.0 gibt es sie noch nicht.
+Die Fernsteuerung und die Brücke gibt es ab Version 1.1.0.
 
 ### Was du dafür brauchst
 
