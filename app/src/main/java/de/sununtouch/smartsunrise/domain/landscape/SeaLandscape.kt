@@ -23,7 +23,7 @@ internal object SeaLandscape : LandscapeScenery {
 // Depth inside a bird that flies towards us or away. `q` counts in half wingspans, `lift` bends the wings.
 float seaBird(vec2 q, float lift) {
     float a = abs(q.x);
-    return min(0.05 + 0.13 * smoothstep(0.3, 0.0, a) + 0.05 * (1.0 - a) - abs(q.y - lift * a * (1.7 - 1.2 * a)), 1.0 - a);
+    return min(0.05 + 0.13 * (1.0 - smoothstep(0.0, 0.3, a)) + 0.05 * (1.0 - a) - abs(q.y - lift * a * (1.7 - 1.2 * a)), 1.0 - a);
 }
 
 // Depth inside one of four gulls. Every 43 seconds they need 20 seconds from one side to the other.
@@ -106,10 +106,10 @@ vec3 land(vec2 p, vec3 color) {
     if (abs(b.x) > 0.9 || abs(b.y - 0.5) > 0.8) return color;
     b.x += (0.16 * landSwing(226.0, 0.0) + 0.05 * landSwing(341.0, 0.3)) * uLandMotion * b.y;
     float mast = max(abs(b.x) - 0.012, max(-b.y, b.y - 1.0));
-    float main = max(max(0.035 - b.x, 0.16 - b.y), b.x * 1.9 + b.y - 0.98);
+    float mainsail = max(max(0.035 - b.x, 0.16 - b.y), b.x * 1.9 + b.y - 0.98);
     float jib = max(max(b.x + 0.035, 0.16 - b.y), -b.x * 2.6 + b.y - 0.88);
     float hull = max(max(b.y - 0.10, -b.y - 0.06), abs(b.x) - 0.40 - b.y * 0.9);
-    float boat = min(min(mast, hull), min(main, jib)) * 0.105;
+    float boat = min(min(mast, hull), min(mainsail, jib)) * 0.105;
     vec3 boatColor = landColor(landCoolTone(), 0.92, p.x);
     return mix(color, boatColor, landCover(-boat, 0.003 * uLandSoft) * mix(1.0, 0.75, uLandSoft));
 }
@@ -168,10 +168,10 @@ vec3 land(vec2 p, vec3 color) {
             val by = (y - horizon + 0.055f) / BOAT_SIZE
             if (abs(bx) > 0.9f || abs(by - 0.5f) > 0.8f) return
             val mast = max(abs(bx) - 0.012f, max(-by, by - 1f))
-            val main = max(max(0.035f - bx, 0.16f - by), bx * 1.9f + by - 0.98f)
+            val mainsail = max(max(0.035f - bx, 0.16f - by), bx * 1.9f + by - 0.98f)
             val jib = max(max(bx + 0.035f, 0.16f - by), -bx * 2.6f + by - 0.88f)
             val hull = max(max(by - 0.10f, -by - 0.06f), abs(bx) - 0.40f - by * 0.9f)
-            val cover = light.cover(-min(min(mast, hull), min(main, jib)) * BOAT_SIZE, 0.003f * soft)
+            val cover = light.cover(-min(min(mast, hull), min(mainsail, jib)) * BOAT_SIZE, 0.003f * soft)
             if (cover <= 0f) return
             light.landColor(light.coolTone, 0.92f, x, landTone)
             onto.cover(landTone, cover * mix(1f, 0.75f, soft))
