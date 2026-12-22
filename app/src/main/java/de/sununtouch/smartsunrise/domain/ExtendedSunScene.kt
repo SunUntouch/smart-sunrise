@@ -118,11 +118,7 @@ class ExtendedSunScene(private val light: ScreenLight) {
 
         val angle = quarterTurns * (PI / 2).toFloat()
         val up = floatArrayOf(sin(angle), cos(angle))
-        val sky = FloatArray(SKY_FRACTIONS.size * 3)
-        SKY_FRACTIONS.forEachIndexed { index, fraction ->
-            val color = scene.skyColorAt(frame, frame.sunX + fraction * frame.glowRadius, frame.sunY)
-            channels(color).copyInto(sky, index * 3)
-        }
+        val sky = skyOf(frame)
         return ExtendedSunFrame(
             sun = floatArrayOf(up[0] * distance, up[1] * distance, frame.sunRadius),
             up = up,
@@ -130,11 +126,24 @@ class ExtendedSunScene(private val light: ScreenLight) {
             sunColor = channels(frame.sunColor),
             sky = sky,
             light = lightAt(progress),
-            gather = 1f + GATHER * glow * innerExcess(sky),
+            gather = gatherOf(sky),
             width = turned(if (isSideways) height else width, if (isSideways) width else height),
             height = turned(if (isSideways) width else height, if (isSideways) height else width),
         )
     }
+
+    /** The colors of the sky of [frame] at [SKY_FRACTIONS] of its glow, one after the other. */
+    private fun skyOf(frame: SunFrame): FloatArray {
+        val sky = FloatArray(SKY_FRACTIONS.size * 3)
+        SKY_FRACTIONS.forEachIndexed { index, fraction ->
+            val color = scene.skyColorAt(frame, frame.sunX + fraction * frame.glowRadius, frame.sunY)
+            channels(color).copyInto(sky, index * 3)
+        }
+        return sky
+    }
+
+    /** How much closer to the sun the colors of [sky] lie than in the simple sun. */
+    private fun gatherOf(sky: FloatArray): Float = 1f + GATHER * glow * innerExcess(sky)
 
     /**
      * From 1 for a sky that is far brighter at the sun than at its end down to -0.4 for the opposite, where a full step
@@ -180,8 +189,9 @@ class ExtendedSunScene(private val light: ScreenLight) {
 
     /**
      * The colors behind the rectangle from ([left], [top]) to ([right], [bottom]), like [SunScene.colorsBehind] in the
-     * coordinates of the same [frame] on a screen whose short side is [shortSide] long. Rays move, so it adds the darkest
-     * gap between them to each color, and the brightest glow, with the pulse if the alarm has one.
+     * coordinates of the same [frame] on a screen whose short side is [shortSide] long. They come from the steps of the
+     * picture itself, at distances from the sun all through the rectangle. As the rays move, each distance counts with a
+     * ray, with the darkest gap between two of them and, if the alarm has a pulse, with its strongest glow.
      */
     fun colorsBehind(
         frame: SunFrame,
@@ -192,20 +202,43 @@ class ExtendedSunScene(private val light: ScreenLight) {
         right: Float,
         bottom: Float,
     ): List<Int> {
-        val plain = scene.colorsBehind(frame, left, top, right, bottom)
-        val nearest = hypot(frame.sunX.coerceIn(left, right) - frame.sunX, frame.sunY.coerceIn(top, bottom) - frame.sunY)
-        val fromEdge = max(nearest - frame.sunRadius, 0f) / shortSide
-        val depth = RAY_DEPTH * rays * (1f - smoothstep(0f, RAY_REACH + RAY_REACH_CHANGE, fromEdge))
-        val pulse = if (light.lightPlayPulse == LightPlayPulse.OFF) 0f else STRONGEST_PULSE
-        val halo = haloAt(lightAt(progress), fromEdge, pulse)
-
+        val sky = skyOf(frame)
+        val gather = gatherOf(sky)
         val sun = channels(frame.sunColor)
-        val brightest = channels(scene.skyColorAt(frame, frame.sunX + nearest, frame.sunY))
-        for (channel in 0..2) brightest[channel] = mix(brightest[channel], sun[channel], halo)
-        val gaps = plain.map { color ->
-            argb(channels(color).also { for (channel in 0..2) it[channel] *= 1f - depth * shade[channel] })
+        val sunLight = lightAt(progress)
+        // The shimmer brings the disc and its glow a little closer.
+        val shimmered = shimmer * SHIMMER_REACH * SHIMMER_WAVES * frame.sunRadius
+        val nearest = hypot(frame.sunX.coerceIn(left, right) - frame.sunX, frame.sunY.coerceIn(top, bottom) - frame.sunY)
+        val farthest = hypot(max(frame.sunX - left, right - frame.sunX), max(frame.sunY - top, bottom - frame.sunY))
+        val plain = FloatArray(3)
+        val drawn = FloatArray(3)
+        return buildList {
+            fun addWithGlow(pulse: Float, fromEdge: Float) {
+                val halo = haloAt(sunLight, fromEdge, pulse)
+                for (channel in 0..2) drawn[channel] = mix(drawn[channel], sun[channel], halo)
+                add(argb(drawn))
+            }
+            for (step in 0..BEHIND_STEPS) {
+                val distance = nearest + (farthest - nearest) * step / BEHIND_STEPS
+                val fromEdge = max(distance - frame.sunRadius, 0f) / shortSide
+                val glowFromEdge = max(distance - shimmered - frame.sunRadius, 0f) / shortSide
+                skyColor(sky, min(distance * gather / max(frame.glowRadius, 1f), 1f), plain)
+                plain.copyInto(drawn)
+                addWithGlow(pulse = 0f, glowFromEdge)
+                if (light.lightPlayPulse != LightPlayPulse.OFF) {
+                    plain.copyInto(drawn)
+                    addWithGlow(STRONGEST_PULSE, glowFromEdge)
+                }
+                val strength = rays * (1f - smoothstep(0f, RAY_REACH + RAY_REACH_CHANGE, fromEdge))
+                if (strength > 0f) {
+                    for (channel in 0..2) drawn[channel] = plain[channel] * (1f - RAY_DEPTH * strength * shade[channel])
+                    addWithGlow(pulse = 0f, fromEdge)
+                    for (channel in 0..2) drawn[channel] = mix(plain[channel], sky[channel], RAY_LIFT * strength)
+                    addWithGlow(pulse = 0f, glowFromEdge)
+                }
+            }
+            if (nearest - shimmered < frame.sunRadius) add(argb(sun))
         }
-        return plain + gaps + argb(brightest)
     }
 
     private fun lightAt(progress: Float): Float = min(progress * LIGHT_ARRIVAL, 1f)
@@ -249,11 +282,15 @@ class ExtendedSunScene(private val light: ScreenLight) {
 
     /** The sky at a place seen from the sun into [color], as `skyAt` in the shader. */
     internal fun skyAt(frame: ExtendedSunFrame, x: Float, y: Float, color: FloatArray) {
-        val fraction = min(hypot(x, y) * frame.gather / frame.glowRadius, 1f)
+        skyColor(frame.sky, min(hypot(x, y) * frame.gather / frame.glowRadius, 1f), color)
+    }
+
+    /** The color of [sky], made by [skyOf], at a [fraction] of the way from the sun to the end of its glow. */
+    private fun skyColor(sky: FloatArray, fraction: Float, color: FloatArray) {
         for (channel in 0..2) {
-            var value = mix(frame.sky[channel], frame.sky[3 + channel], (fraction / 0.3f).coerceIn(0f, 1f))
-            value = mix(value, frame.sky[6 + channel], ((fraction - 0.3f) / 0.35f).coerceIn(0f, 1f))
-            color[channel] = mix(value, frame.sky[9 + channel], ((fraction - 0.65f) / 0.35f).coerceIn(0f, 1f))
+            var value = mix(sky[channel], sky[3 + channel], (fraction / 0.3f).coerceIn(0f, 1f))
+            value = mix(value, sky[6 + channel], ((fraction - 0.3f) / 0.35f).coerceIn(0f, 1f))
+            color[channel] = mix(value, sky[9 + channel], ((fraction - 0.65f) / 0.35f).coerceIn(0f, 1f))
         }
     }
 
@@ -292,6 +329,9 @@ class ExtendedSunScene(private val light: ScreenLight) {
         private const val SHADE_TINT = 0.6f
         private const val SHIMMER_REACH = 0.035f
         private const val SHIMMER_FADE = 6f
+
+        /** The most its two waves add up to. */
+        private const val SHIMMER_WAVES = 1.6f
         private const val RAY_REACH = 1f
         private const val RAY_REACH_CHANGE = 0.4f
         private const val RAY_LIFT = 0.35f
@@ -306,6 +346,9 @@ class ExtendedSunScene(private val light: ScreenLight) {
         private const val HALO_REACH_STEP = 0.07f
         private const val GATHER = 0.35f
         private const val PULSE_REACH = 0.3f
+
+        /** The distances from the sun that [colorsBehind] looks at. */
+        private const val BEHIND_STEPS = 10
 
         /** Where the shader stops the pulse. */
         private const val STRONGEST_PULSE = 0.6f

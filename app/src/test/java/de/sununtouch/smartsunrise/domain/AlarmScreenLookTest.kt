@@ -210,8 +210,8 @@ class AlarmScreenLookTest {
         val backdrop = SunBackdrop(light)
         val scene = ExtendedSunScene(light)
         val pixels = IntArray(width * height)
-        // The colors behind the glow of the extended sun are an estimate, see `ExtendedSunSceneTest`.
-        val share = if (light.effect.isExtended) 0.98 else 0.99
+        // A little for the steps between which the colors behind are looked up, and for 8 bits per channel.
+        val share = 0.99
         for (percent in 0..100 step 4) {
             scene.fill(pixels, width, height, percent / 100f)
             val moment = backdrop.at(percent / 100f, width.toFloat(), height.toFloat(), 0f)
