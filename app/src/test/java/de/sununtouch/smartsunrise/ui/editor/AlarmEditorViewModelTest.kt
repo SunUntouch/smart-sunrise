@@ -33,6 +33,7 @@ import org.robolectric.annotation.Config
 import org.robolectric.annotation.LooperMode
 import org.robolectric.shadows.ShadowLooper
 import java.time.DayOfWeek
+import java.time.LocalDate
 import java.time.LocalTime
 import java.time.ZoneId
 import java.time.ZonedDateTime
@@ -366,5 +367,87 @@ class AlarmEditorViewModelTest {
 
         assertNull(onMain { repository.get(id) })
         assertNull(scheduler.planned[id])
+    }
+
+    // ---- Saving changes only what the editor changed (smart-sunrise#110) ----
+
+    /** Stores an alarm on every day at 07:00, switched on. */
+    private fun dailyAlarm(): Long = onMain {
+        controller.create(Alarm(name = "Work", time = LocalTime.of(7, 0), repeatDays = DayOfWeek.entries.toSet(), enabled = true))
+    }
+
+    /** An editor that has loaded the alarm [id]. */
+    private fun openEditor(id: Long): AlarmEditorViewModel = editor(id, repository, controller).also { it.awaitDraft() }
+
+    @Test
+    fun `saving a new time keeps a skip made while the editor was open`() {
+        val id = dailyAlarm()
+        val viewModel = openEditor(id)
+        onMain { controller.skipNextRun(id) }
+
+        viewModel.edit { it.copy(time = LocalTime.of(7, 30)) }
+        viewModel.saveAndWait()
+
+        val stored = onMain { repository.get(id) }!!
+        assertEquals(LocalTime.of(7, 30), stored.time)
+        assertEquals(LocalDate.of(2026, 6, 1), stored.skippedDate)
+        assertEquals(now.plusDays(1).withHour(7).withMinute(30).toInstant(), scheduler.planned[id]?.wake?.wakeAt)
+    }
+
+    @Test
+    fun `saving a new name keeps a skip taken back by switching while the editor was open`() {
+        val id = dailyAlarm()
+        // Skipped before the editor opens, so that its draft still holds the skip.
+        onMain { controller.skipNextRun(id) }
+        val viewModel = openEditor(id)
+        onMain {
+            controller.setEnabled(id, false)
+            controller.setEnabled(id, true)
+        }
+        val switched = onMain { repository.get(id) }!!
+
+        viewModel.edit { it.copy(name = "Renamed") }
+        viewModel.saveAndWait(enabled = true)
+
+        val stored = onMain { repository.get(id) }!!
+        assertEquals("Renamed", stored.name)
+        assertNull(stored.skippedDate)
+        assertEquals(switched.screenLight, stored.screenLight)
+        assertEquals(now.withHour(7).toInstant(), scheduler.planned[id]?.wake?.wakeAt)
+    }
+
+    @Test
+    fun `saving a new name keeps an alarm switched on while the editor was open as it was switched`() {
+        val id = onMain { controller.create(Alarm(name = "Work", time = LocalTime.of(7, 0), enabled = false)) }
+        val viewModel = openEditor(id)
+        onMain { controller.setEnabled(id, true) }
+        val switched = onMain { repository.get(id) }!!
+
+        viewModel.edit { it.copy(name = "Renamed") }
+        // Saving does not ask, as the stored alarm is on.
+        assertFalse(onMain { viewModel.asksOnOrOff(askOnSave = false) })
+        viewModel.saveAndWait(enabled = true)
+
+        val stored = onMain { repository.get(id) }!!
+        assertEquals("Renamed", stored.name)
+        assertTrue(stored.enabled)
+        // Switching on rolled new dice for the light, which the draft still has the old ones of.
+        assertEquals(switched.screenLight, stored.screenLight)
+    }
+
+    @Test
+    fun `a field changed in the editor and elsewhere takes the value saved last, from the editor`() {
+        val id = dailyAlarm()
+        val viewModel = openEditor(id)
+        onMain { controller.update(id) { it.copy(time = LocalTime.of(8, 0), name = "Remote") } }
+
+        viewModel.edit { it.copy(time = LocalTime.of(6, 30)) }
+        viewModel.saveAndWait()
+
+        val stored = onMain { repository.get(id) }!!
+        assertEquals(LocalTime.of(6, 30), stored.time)
+        // Not changed in the editor, so the name from elsewhere stays.
+        assertEquals("Remote", stored.name)
+        assertEquals(now.withHour(6).withMinute(30).toInstant(), scheduler.planned[id]?.wake?.wakeAt)
     }
 }

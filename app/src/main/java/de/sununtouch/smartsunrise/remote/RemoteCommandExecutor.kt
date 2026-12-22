@@ -152,7 +152,8 @@ class RemoteCommandExecutor(
             RemoteOp.ALARM_DISABLE -> change(command, before) { controller.setEnabled(alarmId, false) }
             RemoteOp.ALARM_SKIP_NEXT -> change(command, before) { controller.skipNextRun(alarmId) }
             RemoteOp.ALARM_CANCEL_SKIP -> change(command, before) { controller.cancelSkip(alarmId) }
-            RemoteOp.ALARM_UPDATE -> change(command, before) { controller.update(merged(before!!, command.fields)) }
+            // Onto the alarm as stored when its turn comes, so that a skip or a switch in the meantime stays (smart-sunrise#110).
+            RemoteOp.ALARM_UPDATE -> change(command, before) { controller.update(alarmId) { merged(it, command.fields) } }
             RemoteOp.ALARM_DELETE -> change(command, before) { controller.delete(alarmId) }
             RemoteOp.ALARM_CREATE -> {
                 val id = controller.create(created(command.fields))

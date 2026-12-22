@@ -106,7 +106,7 @@ class AlarmControllerTest {
         val id = controller.create(alarm())
         runControl.running = id
 
-        controller.update(repository.get(id)!!.copy(time = LocalTime.of(8, 0)))
+        controller.update(id) { it.copy(time = LocalTime.of(8, 0)) }
         controller.setEnabled(id, true)
 
         assertEquals(listOf(id, id), runControl.abandoned)
@@ -225,7 +225,7 @@ class AlarmControllerTest {
         val id = repository.add(alarm())
         controller.setEnabled(id, true)
 
-        controller.update(repository.get(id)!!.copy(time = LocalTime.of(8, 0)))
+        controller.update(id) { it.copy(time = LocalTime.of(8, 0)) }
 
         assertEquals(at(8).toInstant(), scheduler.planned[id]?.wake?.wakeAt)
     }
@@ -316,7 +316,7 @@ class AlarmControllerTest {
     fun `renaming after a run stopped during its light keeps the next day`() = runTest {
         val id = stoppedDuringTheLight()
 
-        controller.update(repository.get(id)!!.copy(name = "Renamed"))
+        controller.update(id) { it.copy(name = "Renamed") }
 
         assertEquals(at(7, day = 2).toInstant(), plannedWake(id))
         assertEquals(at(6, 40, day = 2).toInstant(), scheduler.planned[id]?.wake?.screenStartAt)
@@ -328,7 +328,7 @@ class AlarmControllerTest {
         val id = controller.create(alarm(repeatDays = DayOfWeek.entries.toSet()))
         now = at(6, 55)
 
-        controller.update(repository.get(id)!!.copy(name = "Renamed"))
+        controller.update(id) { it.copy(name = "Renamed") }
 
         assertEquals(at(7).toInstant(), plannedWake(id))
     }
@@ -337,7 +337,7 @@ class AlarmControllerTest {
     fun `a new time after a run stopped during its light plans from now`() = runTest {
         val id = stoppedDuringTheLight()
 
-        controller.update(repository.get(id)!!.copy(time = LocalTime.of(7, 30)))
+        controller.update(id) { it.copy(time = LocalTime.of(7, 30)) }
 
         assertEquals(at(7, 30).toInstant(), plannedWake(id))
     }
@@ -346,7 +346,7 @@ class AlarmControllerTest {
     fun `new days after a run stopped during its light plan from now`() = runTest {
         val id = stoppedDuringTheLight()
 
-        controller.update(repository.get(id)!!.copy(repeatDays = setOf(DayOfWeek.MONDAY, DayOfWeek.WEDNESDAY)))
+        controller.update(id) { it.copy(repeatDays = setOf(DayOfWeek.MONDAY, DayOfWeek.WEDNESDAY)) }
 
         assertEquals(at(7).toInstant(), plannedWake(id))
     }
@@ -408,7 +408,7 @@ class AlarmControllerTest {
         val weekdays = DayOfWeek.entries.toSet() - DayOfWeek.SATURDAY - DayOfWeek.SUNDAY
         val id = controller.create(alarm(repeatDays = weekdays).copy(screenLight = ScreenLight(enabled = true, leadMinutes = 20)))
         val beforeRemoteChange = repository.get(id)!!
-        controller.update(beforeRemoteChange.copy(name = "Renamed"))
+        controller.update(id) { it.copy(name = "Renamed") }
         now = at(6, 50)
         controller.onRunDismissed(id, at(7).toInstant())
         now = at(6, 55)
@@ -426,7 +426,7 @@ class AlarmControllerTest {
         val weekdays = DayOfWeek.entries.toSet() - DayOfWeek.SATURDAY - DayOfWeek.SUNDAY
         val id = controller.create(alarm(repeatDays = weekdays).copy(screenLight = ScreenLight(enabled = true, leadMinutes = 20)))
         val beforeRemoteChange = repository.get(id)!!
-        controller.update(beforeRemoteChange.copy(time = LocalTime.of(7, 30)))
+        controller.update(id) { it.copy(time = LocalTime.of(7, 30)) }
         now = at(7, 20)
         controller.onRunDismissed(id, at(7, 30).toInstant())
         now = at(7, 25)
@@ -443,12 +443,11 @@ class AlarmControllerTest {
         now = at(6, 50)
         controller.onRunDismissed(id, at(7).toInstant())
         now = at(6, 52)
-        val stored = repository.get(id)!!
-        controller.update(stored.copy(screenLight = stored.screenLight.copy(leadMinutes = 5)))
+        controller.update(id) { it.copy(screenLight = it.screenLight.copy(leadMinutes = 5)) }
         assertEquals(at(7, day = 2).toInstant(), plannedWake(id))
         now = at(6, 53)
 
-        controller.update(repository.get(id)!!.copy(name = "Renamed"))
+        controller.update(id) { it.copy(name = "Renamed") }
 
         assertEquals(at(7, day = 2).toInstant(), plannedWake(id))
         assertEquals(at(6, 55, day = 2).toInstant(), scheduler.planned[id]?.wake?.screenStartAt)
@@ -469,7 +468,7 @@ class AlarmControllerTest {
         val id = controller.create(alarm(repeatDays = DayOfWeek.entries.toSet()).copy(screenLight = ScreenLight(enabled = true, leadMinutes = 20)))
         now = at(6, 50)
 
-        controller.update(repository.get(id)!!.copy(name = "Renamed"))
+        controller.update(id) { it.copy(name = "Renamed") }
 
         assertEquals(at(7).toInstant(), plannedWake(id))
         assertEquals(at(6, 50).toInstant(), scheduler.planned[id]?.wake?.screenStartAt)
@@ -482,7 +481,7 @@ class AlarmControllerTest {
         controller.onRunDismissed(id, at(7).toInstant())
         now = at(6, 55)
 
-        controller.update(repository.get(id)!!.copy(name = "Renamed"))
+        controller.update(id) { it.copy(name = "Renamed") }
 
         assertFalse(repository.get(id)!!.enabled)
         assertNull(plannedWake(id))
@@ -491,7 +490,7 @@ class AlarmControllerTest {
     @Test
     fun `taking back a skip from before a run stopped during its light brings back only the skipped day`() = runTest {
         val id = controller.create(alarm(repeatDays = DayOfWeek.entries.toSet()).copy(screenLight = ScreenLight(enabled = true, leadMinutes = 20)))
-        controller.update(repository.get(id)!!.copy(skippedDate = java.time.LocalDate.of(2026, 6, 2)))
+        controller.update(id) { it.copy(skippedDate = java.time.LocalDate.of(2026, 6, 2)) }
         assertEquals(at(7).toInstant(), plannedWake(id))
         now = at(6, 50)
         controller.onRunDismissed(id, at(7).toInstant())
@@ -512,7 +511,7 @@ class AlarmControllerTest {
         assertEquals(at(7).toInstant(), plannedWake(id))
         now = ZonedDateTime.of(2026, 6, 1, 5, 0, 0, 0, tokyo)
 
-        controller.update(repository.get(id)!!.copy(name = "Renamed"))
+        controller.update(id) { it.copy(name = "Renamed") }
 
         assertEquals(ZonedDateTime.of(2026, 6, 1, 7, 0, 0, 0, tokyo).toInstant(), plannedWake(id))
     }
@@ -523,7 +522,7 @@ class AlarmControllerTest {
         now = at(7, 1)
         controller.onRunSnoozed(id)
 
-        controller.update(repository.get(id)!!.copy(name = "Renamed"))
+        controller.update(id) { it.copy(name = "Renamed") }
 
         assertNull(repository.get(id)?.snoozedUntil)
         assertEquals(at(7, day = 2).toInstant(), plannedWake(id))
@@ -833,20 +832,20 @@ class AlarmControllerTest {
         assertEquals(at(6, 40).toInstant(), oldStart.wake.screenStartAt)
 
         // Moved to 07:30, a light start of 06:40 for 07:00 comes in.
-        controller.update(repository.get(id)!!.copy(time = LocalTime.of(7, 30)))
+        controller.update(id) { it.copy(time = LocalTime.of(7, 30)) }
         now = at(6, 40)
         assertTrue(isOutdated(id, oldStart))
 
         // Moved to an earlier time that has rung already, so the next run is the one of tomorrow.
         now = at(6, 0)
-        controller.update(repository.get(id)!!.copy(time = LocalTime.of(6, 30)))
+        controller.update(id) { it.copy(time = LocalTime.of(6, 30)) }
         now = at(6, 40)
         controller.onRunDismissed(id, at(6, 30).toInstant())
         assertTrue(isOutdated(id, oldStart))
 
         // Back to 07:00, but the run of the day skipped: the next run is the one of tomorrow.
         now = at(6, 0)
-        controller.update(repository.get(id)!!.copy(time = LocalTime.of(7, 0)))
+        controller.update(id) { it.copy(time = LocalTime.of(7, 0)) }
         controller.skipNextRun(id)
         now = at(6, 40)
         assertTrue(isOutdated(id, oldStart))
@@ -1052,7 +1051,7 @@ class AlarmControllerTest {
         val gated = GatedScheduler()
 
         val (stored, planned) = raceReplanningWith(gated) {
-            update(repository.get(id)!!.copy(time = LocalTime.of(8, 0)))
+            update(id) { it.copy(time = LocalTime.of(8, 0)) }
         }
 
         assertEquals(at(8).toInstant(), stored.plannedWakeAt)
@@ -1068,7 +1067,7 @@ class AlarmControllerTest {
         val gated = GatedScheduler()
 
         val (stored, planned) = raceReplanningWith(gated) {
-            update(repository.get(id)!!.copy(screenLight = light.copy(leadMinutes = 45)))
+            update(id) { it.copy(screenLight = light.copy(leadMinutes = 45)) }
         }
 
         // The same wake-up time, so the check for outdated runs could not catch a light at the old lead.

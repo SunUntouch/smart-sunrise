@@ -141,7 +141,7 @@ class AlarmSaveErrorTest {
         dao.isFull = true
 
         assertFails { controller.create(alarm()) }
-        assertFails { controller.update(before.copy(time = LocalTime.of(9, 0))) }
+        assertFails { controller.update(id) { it.copy(time = LocalTime.of(9, 0)) } }
         assertFails { controller.setEnabled(id, false) }
         assertFails { controller.skipNextRun(id) }
         assertFails { controller.delete(id) }
