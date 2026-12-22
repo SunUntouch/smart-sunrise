@@ -57,6 +57,13 @@ internal class LightPlayRenderer(private val onFailure: (Throwable) -> Unit) : G
     @Volatile
     var progress = 0f
 
+    /** How flat the phone lies and how far the effect is turned, see [EffectFrame]. */
+    @Volatile
+    var flatness = 0f
+
+    @Volatile
+    var quarterTurns = 0f
+
     /** What to draw; null draws black. */
     @Volatile
     var look: LightPlayLook? = null
@@ -140,6 +147,10 @@ internal class LightPlayRenderer(private val onFailure: (Throwable) -> Unit) : G
         GLES30.glUseProgram(program.id)
         setShared(program.shared, current, if (current.moves) time(now) else 0f, step = 1f, now = now.takeIf { current.moves })
         frame.timeMillis = if (current.moves) System.currentTimeMillis() else 0L
+        frame.progress = progress.coerceIn(0f, 1f)
+        frame.aspect = width.toFloat() / height
+        frame.flatness = flatness
+        frame.quarterTurns = quarterTurns
         scene.write(frame, program)
         GLES30.glDrawArrays(GLES30.GL_TRIANGLES, 0, 3)
     }
