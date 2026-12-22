@@ -3,19 +3,27 @@ package de.sununtouch.smartsunrise.ui.lightplay
 import de.sununtouch.smartsunrise.domain.ExtendedSunFrame
 import de.sununtouch.smartsunrise.domain.ExtendedSunScene
 import de.sununtouch.smartsunrise.domain.ScreenLight
+import de.sununtouch.smartsunrise.domain.landscape.LANDSCAPE_GLSL
+import de.sununtouch.smartsunrise.domain.landscape.LandscapeLight
+import de.sununtouch.smartsunrise.domain.landscape.LandscapeScene
+import de.sununtouch.smartsunrise.domain.landscape.LandscapeScenery
 
 /**
  * The extended sun: the sun of `SunScene` with rays, shimmering air and a softer glow. The processor works out place, size
  * and colors, so the course of the simple sun holds here as well, also on a phone that lies flat or stands on its side.
  * `ExtendedSunScene` computes the same picture for stills: change both together.
  *
- * The picture is built from the back to the front, one function per layer: `skyAt`, `withRays`, `withSun`. A layer in front
- * of the sun goes behind them in `effect`; it can ask `skyAt` for the sky at any place, while the
+ * The picture is built from the back to the front, one function per layer: `skyAt`, `withRays`, `withSun`. The land in front
+ * of the sun comes last; it can ask `skyAt` for the sky at any place, while the
  * sun itself is at 0 with the radius `discRadius`. Lengths are in short sides of the screen, places as `seenFromSun`.
+ *
+ * Each landscape makes a program of its own from the same layers and its [LandscapeScenery.glsl]. Without one, nothing of
+ * it is in the program.
  */
 internal object ExtendedSunShader : EffectShader {
 
-    override val source = """
+    /** The uniforms and one function for each layer of the picture. */
+    private const val LAYERS = """
 // The center of the sun, from the middle of the screen, and the radius of its disc.
 uniform float uSunDisc[3];
 // The direction away from the edge that the sun belongs to: straight up unless the phone has been turned.
@@ -103,17 +111,45 @@ vec3 withSun(vec3 color, vec2 p) {
     return mix(mix(color, sun, halo), sun, disc);
 }
 
-vec3 effect(vec2 uv) {
+"""
+
+    private const val PICTURE = """vec3 effect(vec2 uv) {
     vec2 p = seenFromSun(placeOf(uv));
     return withSun(withRays(skyAt(p), p), shimmered(p));
 }
 """
+
+    /** The same with the land in front. A phone lying flat has no horizon, so the land fades away there. */
+    private const val PICTURE_WITH_LAND = """
+vec3 effect(vec2 uv) {
+    vec2 place = placeOf(uv);
+    landPixel = 0.75 * abs(dFdy(place.y));
+    vec2 p = seenFromSun(place);
+    vec3 color = withSun(withRays(skyAt(p), p), shimmered(p));
+    if (uLandShow <= 0.0) return color;
+    return mix(color, land(vec2(p.x, p.y + uLandSun), color), uLandShow);
+}
+"""
+
+    override val source = LAYERS + PICTURE
+
+    /** The program with [land] in front of the sun. */
+    private fun sourceWith(land: LandscapeScene) = LAYERS + LANDSCAPE_GLSL + land.glsl + PICTURE_WITH_LAND
 
     override fun scene(light: ScreenLight, seed: Int): EffectScene = Scene(light)
 
     private class Scene(light: ScreenLight) : EffectScene {
         private val sun = ExtendedSunScene(light)
         private val phases = FloatArray(ExtendedSunScene.PHASE_COUNT)
+        private val land = sun.land
+
+        override val ownSource = land?.let(::sourceWith)
+
+        /** Where the land is in its motion at the last picture, how far that is from the plain course of the time, and when. */
+        private var drift = LandscapeLight.STILL_DRIFT.toDouble()
+        private var driftOffset = 0.0
+        private var driftMillis = 0L
+        private val landSize = FloatArray(2)
 
         /** The sun of the last picture, kept while nothing moves it: the sunrise goes on far less often than pictures. */
         private var shown: ExtendedSunFrame? = null
@@ -138,6 +174,33 @@ vec3 effect(vec2 uv) {
             uniforms.float("uSunHalo", sun.haloStrength)
             uniforms.floats("uSunShade", sun.shade)
             uniforms.floats("uSunPhases", phases)
+            if (land != null) writeLand(land, current, frame, uniforms)
+        }
+
+        private fun writeLand(land: LandscapeScene, sun: ExtendedSunFrame, frame: EffectFrame, uniforms: UniformWriter) {
+            // Animations are switched off: the still picture of the simple sun.
+            val motion = if (frame.timeMillis == 0L) 0f else land.motion
+            driftMillis = frame.timeMillis
+            drift = if (motion == 0f) LandscapeLight.STILL_DRIFT.toDouble() else driftAt(land, frame.timeMillis, driftOffset)
+            landSize[0] = sun.width
+            landSize[1] = sun.height
+            uniforms.floats("uLandSize", landSize)
+            uniforms.float("uLandSun", sun.sunHeight)
+            uniforms.float("uLandHorizon", land.heightShare * sun.height)
+            uniforms.float("uLandShow", 1f - frame.flatness)
+            uniforms.float("uLandHaze", land.haze)
+            uniforms.float("uLandSoft", land.soft)
+            uniforms.float("uLandMotion", motion)
+            uniforms.float("uLandDrift", drift.toFloat())
+        }
+
+        private fun driftAt(land: LandscapeScene, millis: Long, offset: Double): Double =
+            (millis / 1000.0 * land.driftPerSecond + offset).mod(LandscapeScene.DRIFT_LOOP)
+
+        /** The pace follows from the setting, so a changed one would jump to another place: go on from the last picture. */
+        override fun continueFrom(previous: EffectScene) {
+            if (land == null || previous !is Scene || previous.driftMillis == 0L) return
+            driftOffset = previous.drift - driftAt(land, previous.driftMillis, 0.0)
         }
 
         private fun sunAt(frame: EffectFrame): ExtendedSunFrame {
