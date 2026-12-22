@@ -128,6 +128,21 @@ class AlarmScreenLookTest {
     }
 
     @Test
+    fun `the light play stays dim at night with its sun behind the buttons`() {
+        val scene = LightPlayScene(ScreenLight(effect = SunriseEffect.LIGHT_PLAY, lightPlayStyle = LightPlayStyle.RAYS))
+        val texts = scene.colorsBehind(0f, 360f, 780f, 40f, 76f, 320f, 230f)
+        val buttons = scene.colorsBehind(0f, 360f, 780f, 24f, 660f, 336f, 756f)
+        val sky = scene.skyColorAt(0.5f, 0f)
+        assertTrue("the sun is behind the buttons", buttons.any { ReadableColor.luminance(it) > AlarmScreenColors.NIGHT_LUMINANCE })
+        val colors = AlarmScreenColors.of(texts, buttons, sky, sky, nightBackgrounds = texts + sky)
+        assertTrue("the clock is dimmed", ReadableColor.luminance(colors.time) < 0.6)
+        assertTrue(ContrastRule.worstContrast(colors.time, texts.toList()) >= ContrastRule.TEXT)
+        // The outline keeps its limit in front of the sun as well, on the veil it gets.
+        val behind = buttons.map { ContrastRule.composite(colors.buttonScrim, colors.buttonScrimAlpha.toDouble(), it) }
+        assertTrue(ContrastRule.worstContrast(colors.outline, behind) >= ContrastRule.GRAPHIC)
+    }
+
+    @Test
     fun `any color keeps the limits`() {
         val random = Random(55)
         repeat(5_000) {

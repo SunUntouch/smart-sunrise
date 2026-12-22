@@ -5,6 +5,7 @@ import de.sununtouch.smartsunrise.domain.ShaderMath.noise
 import de.sununtouch.smartsunrise.domain.ShaderMath.smoothstep
 import kotlin.math.atan2
 import kotlin.math.exp
+import kotlin.math.hypot
 import kotlin.math.max
 import kotlin.math.min
 import kotlin.math.pow
@@ -191,34 +192,27 @@ class LightPlayScene(private val light: ScreenLight) {
      * The color at [x] (0 left .. 1 right) and [y] (0 bottom .. 1 top) of a picture of [aspect] = width / height, at a
      * [progress] of the sunrise from 0 to 1, as ARGB.
      */
-    fun colorAt(x: Float, y: Float, progress: Float, aspect: Float): Int =
-        colorAt(x, y, progress, aspect, STILL_LIGHT, isPeak = false)
-
-    /**
-     * The color with the light of the style raised by [strength]. With [isPeak] every ray, streak and cloud is right here, as
-     * they all move through each place sooner or later.
-     */
-    private fun colorAt(x: Float, y: Float, progress: Float, aspect: Float, strength: Float, isPeak: Boolean): Int {
+    fun colorAt(x: Float, y: Float, progress: Float, aspect: Float): Int {
         val p = progress.coerceIn(0f, 1f)
         val sunX = (x - SUN_X) * aspect
         val sunY = y - sunHeight(p)
         val distance = sqrt(sunX * sunX + sunY * sunY)
         val sun = sunColor(p)
-        fun raysWithHalo() = rays(sunX, sunY, distance, sun, isPeak) + sun * (smoothstep(HALO_OUTER, HALO_INNER, distance) * HALO)
+        fun raysWithHalo() = rays(sunX, sunY, distance, sun) + sun * (smoothstep(HALO_OUTER, HALO_INNER, distance) * HALO)
         val added = when (light.lightPlayStyle) {
             LightPlayStyle.RAYS -> raysWithHalo()
-            LightPlayStyle.AURORA -> aurora(x, y, p, aspect, sun, isPeak)
-            LightPlayStyle.CLOUDS -> clouds(x, y, p, aspect, distance, sun, isPeak)
+            LightPlayStyle.AURORA -> aurora(x, y, p, aspect, sun)
+            LightPlayStyle.CLOUDS -> clouds(x, y, p, aspect, distance, sun)
             LightPlayStyle.JOURNEY -> {
                 val weights = journeyWeights(p)
-                raysWithHalo() * weights[0] + aurora(x, y, p, aspect, sun, isPeak) * weights[1] +
-                    clouds(x, y, p, aspect, distance, sun, isPeak) * weights[2]
+                raysWithHalo() * weights[0] + aurora(x, y, p, aspect, sun) * weights[1] +
+                    clouds(x, y, p, aspect, distance, sun) * weights[2]
             }
             LightPlayStyle.LAYERED ->
-                (raysWithHalo() + aurora(x, y, p, aspect, sun, isPeak) + clouds(x, y, p, aspect, distance, sun, isPeak)) * LAYER_SHARE
+                (raysWithHalo() + aurora(x, y, p, aspect, sun) + clouds(x, y, p, aspect, distance, sun)) * LAYER_SHARE
         }
         val disc = smoothstep(DISC_OUTER, DISC_INNER, distance)
-        return finish(sky(y, p) + added * strength + sun * (DISC_LIGHT * disc)).toArgb()
+        return finish(sky(y, p) + added * STILL_LIGHT + sun * (DISC_LIGHT * disc)).toArgb()
     }
 
     /** Fills [pixels], [width] times [height] ARGB colors row by row from the top, with the picture at [progress]. */
@@ -236,10 +230,16 @@ class LightPlayScene(private val light: ScreenLight) {
     fun skyColorAt(y: Float, progress: Float): Int = finish(sky(y, progress.coerceIn(0f, 1f))).toArgb()
 
     /**
-     * The colors that can lie behind the rectangle from ([left], [top]) to ([right], [bottom]), in pixels from the top left
-     * of a picture of [width] times [height]: the bare sky, the strongest light of the style on it, and the sun disc where
-     * it reaches in. Only the extremes are returned, the darkest and brightest one and those of each channel, as all
-     * others lie between them.
+     * The colors that the moving light can bring behind the rectangle from ([left], [top]) to ([right], [bottom]), in
+     * pixels from the top left of a picture of [width] times [height]: the darkest and the brightest value of each channel,
+     * between which all others lie.
+     *
+     * The darkest is the bare sky. The brightest is not the still picture, as the feedback piles the light up to about twice
+     * of that and carries it on, and the pulse adds to it (smart-sunrise#130). It follows from the brightest light the
+     * formulas of the shader left at each place over a minute, computed with the loudness of steady music, see [peakLight].
+     * Only the short top of a single loud beat can lie above it.
+     *
+     * @param pulse The [LightPlayPulse.amplitude] while a sound plays, and else 0.
      */
     fun colorsBehind(
         progress: Float,
@@ -249,26 +249,56 @@ class LightPlayScene(private val light: ScreenLight) {
         top: Float,
         right: Float,
         bottom: Float,
+        pulse: Float = 0f,
     ): Set<Int> {
+        // Before the first layout there is nothing to look behind.
+        if (width <= 0f || height <= 0f) return setOf(skyColorAt(0.5f, progress))
+        val p = progress.coerceIn(0f, 1f)
         val aspect = width / height
+        val sun = sunColor(p)
+        val discOuter = DISC_OUTER + PULSE_DISC * min(pulse, 1f)
+        val darkest = floatArrayOf(1f, 1f, 1f)
+        val brightest = floatArrayOf(0f, 0f, 0f)
+        fun addPlace(x: Float, y: Float) {
+            val distance = hypot((x - SUN_X) * aspect, y - sunHeight(p))
+            val sky = sky(y, p) + sun * (DISC_LIGHT * smoothstep(discOuter, DISC_INNER, distance))
+            val dark = finish(sky)
+            val bright = finish(sky + peakLight(y, distance, p, sun, pulse))
+            for (channel in 0..2) {
+                darkest[channel] = min(darkest[channel], dark[channel])
+                brightest[channel] = max(brightest[channel], bright[channel])
+            }
+        }
         val rows = List(BEHIND_ROWS + 1) { 1f - (top + (bottom - top) * it / BEHIND_ROWS) / height }
         val columns = List(BEHIND_COLUMNS + 1) { (left + (right - left) * it / BEHIND_COLUMNS) / width }
-        val colors = buildList {
-            fun addPlace(x: Float, y: Float) {
-                add(colorAt(x, y, progress, aspect, strength = 0f, isPeak = true))
-                add(colorAt(x, y, progress, aspect, STILL_LIGHT, isPeak = true))
+        for (y in rows) for (x in columns) addPlace(x, y)
+        // The place nearest to the sun, so that a disc between the others counts as well.
+        addPlace(SUN_X.coerceIn(columns.first(), columns.last()), sunHeight(p).coerceIn(rows.last(), rows.first()))
+        return setOf(darkest, brightest).mapTo(mutableSetOf()) { Rgb(it[0], it[1], it[2]).toArgb() }
+    }
+
+    /**
+     * The most light that the feedback gathers at a height [y] and a [distance] from the sun. The numbers enclose what the
+     * feedback of `LightPlayShaders` gave at every place, without a pulse and with each [LightPlayPulse].
+     */
+    private fun peakLight(y: Float, distance: Float, progress: Float, sun: Rgb, pulse: Float): Rgb {
+        val rays = sun * ((1.21f - 2.1f * distance).coerceIn(0.06f, 1f) + 0.43f * pulse)
+        // The curtain rises, further with each beat, and any of its colors can come to each place.
+        val curtain = smoothstep(0.48f, 0.6f, y) * smoothstep(0.82f + 0.075f * pulse, 0.68f, y) * (0.85f + 0.97f * pulse)
+        val morning = smoothstep(0.3f, 0.9f, progress)
+        val aurora = (AURORA_GREEN.mix(sun, morning) max AURORA_VIOLET.mix(sun, morning)) * curtain
+        val clouds = sun * (cloudLight(distance, progress) * (27f + 21f * pulse))
+        // Each layer is a picture of its own with channels up to 1.
+        return when (light.lightPlayStyle) {
+            LightPlayStyle.RAYS -> rays.capped()
+            LightPlayStyle.AURORA -> aurora.capped()
+            LightPlayStyle.CLOUDS -> clouds.capped()
+            LightPlayStyle.JOURNEY -> {
+                val weights = journeyWeights(progress)
+                (rays * weights[0] + aurora * weights[1] + clouds * weights[2]).capped()
             }
-            for (y in rows) for (x in columns) addPlace(x, y)
-            // The place nearest to the sun, so that a disc between the others counts as well.
-            addPlace(SUN_X.coerceIn(columns.first(), columns.last()), sunHeight(progress).coerceIn(rows.last(), rows.first()))
+            LightPlayStyle.LAYERED -> (rays.capped() + aurora.capped() + clouds.capped()) * LAYER_SHARE
         }
-        val measures = listOf<(Int) -> Double>(
-            { ReadableColor.luminance(it) },
-            { ((it shr 16) and 0xFF).toDouble() },
-            { ((it shr 8) and 0xFF).toDouble() },
-            { (it and 0xFF).toDouble() },
-        )
-        return measures.flatMapTo(mutableSetOf()) { measure -> listOf(colors.minBy(measure), colors.maxBy(measure)) }
     }
 
     /** The sun climbs from near the lower edge to below the middle over the sunrise. */
@@ -290,27 +320,27 @@ class LightPlayScene(private val light: ScreenLight) {
         return low.mix(top, smoothstep(0f, 0.9f, y)) * (0.2f + 0.8f * progress)
     }
 
-    private fun rays(sunX: Float, sunY: Float, distance: Float, sun: Rgb, isPeak: Boolean): Rgb {
+    private fun rays(sunX: Float, sunY: Float, distance: Float, sun: Rgb): Rgb {
         val angle = atan2(sunY, sunX)
-        val beam = if (isPeak) 1f else (0.5f + 0.5f * sin(angle * 9f + 2f * sin(distance * 14f))).pow(12)
-        val ray = beam *
+        val ray = (0.5f + 0.5f * sin(angle * 9f + 2f * sin(distance * 14f))).pow(12) *
             smoothstep(0.06f, 0.09f, distance) * smoothstep(0.55f, 0.1f, distance)
         return sun * (ray * 0.03f)
     }
 
-    private fun aurora(x: Float, y: Float, progress: Float, aspect: Float, sun: Rgb, isPeak: Boolean): Rgb {
-        val height = if (isPeak) y.coerceIn(0.55f, 0.69f) else 0.62f + 0.14f * (noise(x * 2.5f, 0f) - 0.5f)
+    private fun aurora(x: Float, y: Float, progress: Float, aspect: Float, sun: Rgb): Rgb {
+        val height = 0.62f + 0.14f * (noise(x * 2.5f, 0f) - 0.5f)
         val band = exp(-((y - height) * 20f).pow(2))
-        val streaks = if (isPeak) 1f else 0.2f + 0.8f * noise(x * aspect * 18f, 0f)
+        val streaks = 0.2f + 0.8f * noise(x * aspect * 18f, 0f)
         val night = AURORA_GREEN.mix(AURORA_VIOLET, smoothstep(height - 0.05f, height + 0.12f, y))
         return night.mix(sun, smoothstep(0.3f, 0.9f, progress)) * (band * streaks * 0.04f)
     }
 
-    private fun clouds(x: Float, y: Float, progress: Float, aspect: Float, distance: Float, sun: Rgb, isPeak: Boolean): Rgb {
-        val cloud = if (isPeak) 1f else cloudAt(x, y, aspect)
-        val lit = (0.25f + 0.75f / (1f + 6f * distance)) * (0.3f + 0.7f * progress)
-        return sun * (cloud * lit * 0.075f)
-    }
+    private fun clouds(x: Float, y: Float, progress: Float, aspect: Float, distance: Float, sun: Rgb): Rgb =
+        sun * (cloudAt(x, y, aspect) * cloudLight(distance, progress))
+
+    /** The light of the thickest cloud: brighter near the sun, and only once the sun is up a little. */
+    private fun cloudLight(distance: Float, progress: Float): Float =
+        (0.25f + 0.75f / (1f + 6f * distance)) * (0.3f + 0.7f * progress) * 0.075f
 
     private fun cloudAt(x: Float, y: Float, aspect: Float): Float {
         // Wider than high, with a swirl of the shape itself (domain warp), as in the shader at time 0.
@@ -351,6 +381,18 @@ class LightPlayScene(private val light: ScreenLight) {
             blue + (other.blue - blue) * share,
         )
 
+        /** The larger value of each channel. */
+        infix fun max(other: Rgb) = Rgb(max(red, other.red), max(green, other.green), max(blue, other.blue))
+
+        /** As the picture of the feedback holds it, with channels up to 1. */
+        fun capped() = Rgb(min(red, 1f), min(green, 1f), min(blue, 1f))
+
+        operator fun get(channel: Int): Float = when (channel) {
+            0 -> red
+            1 -> green
+            else -> blue
+        }
+
         fun toArgb(): Int {
             fun channel(value: Float) = (value.coerceIn(0f, 1f) * 255f).roundToInt()
             return (0xFF shl 24) or (channel(red) shl 16) or (channel(green) shl 8) or channel(blue)
@@ -378,6 +420,9 @@ class LightPlayScene(private val light: ScreenLight) {
         const val DISC_INNER = 0.06f
         const val DISC_OUTER = 0.075f
         const val DISC_LIGHT = 1.6f
+
+        /** How far a full beat widens the disc. */
+        const val PULSE_DISC = 0.015f
         const val TONE = 1.4f
 
         /** A single frame has no feedback to pile its light up, so it is raised to look about the same. */

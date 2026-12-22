@@ -3,6 +3,7 @@ package de.sununtouch.smartsunrise.domain
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import kotlin.math.exp
 
 class LightPlayTest {
 
@@ -119,6 +120,54 @@ class LightPlayTest {
             LightPlayScene(ScreenLight(lightPlayStyle = style)).fill(pixels, 12, 20, progress = 0.6f)
             assertTrue(style.name, pixels.all { it ushr 24 == 0xFF })
         }
+    }
+
+    /**
+     * The brightest light the feedback of the shader left behind in a minute, at places of a screen with an aspect of
+     * 0.46 in the middle of the sunrise. Worked out with the formulas of `LightPlayShaders`, with the loudness of steady
+     * music for the pulse (smart-sunrise#130). In white, the light is the same in all channels.
+     */
+    @Test
+    fun `the colors behind a text reach what the feedback gathers`() {
+        val white = ScreenLight(startColor = 0xFFFFFFFF.toInt(), endColor = 0xFFFFFFFF.toInt())
+        // Style, height of the place above the bottom, pulse, light.
+        val measured = listOf(
+            Measured(LightPlayStyle.RAYS, 0.44f, LightPlayPulse.OFF, 0.67f),
+            Measured(LightPlayStyle.RAYS, 0.64f, LightPlayPulse.OFF, 0.27f),
+            Measured(LightPlayStyle.RAYS, 0.64f, LightPlayPulse.GENTLE, 0.69f),
+            Measured(LightPlayStyle.RAYS, 0.74f, LightPlayPulse.STRONG, 0.82f),
+            Measured(LightPlayStyle.CLOUDS, 0.92f, LightPlayPulse.OFF, 0.40f),
+            Measured(LightPlayStyle.CLOUDS, 0.93f, LightPlayPulse.GENTLE, 0.84f),
+        )
+        for ((style, y, pulse, light) in measured) {
+            val scene = LightPlayScene(white.copy(effect = SunriseEffect.LIGHT_PLAY, lightPlayStyle = style))
+            val top = 1000f * (1f - y)
+            val brightest = scene.colorsBehind(0.5f, 460f, 1000f, 229f, top, 231f, top, pulse.amplitude).maxOf { it and 0xFF }
+            // The sky only adds to the light, so the light alone is the least that has to come out.
+            val live = (1f - exp(-1.4f * light)) * 255f
+            assertTrue("$style at $y with $pulse: $brightest, live $live", brightest >= live - 1f)
+        }
+    }
+
+    private data class Measured(val style: LightPlayStyle, val y: Float, val pulse: LightPlayPulse, val light: Float)
+
+    /** The curtain rises out of the band it is drawn in, into the texts, and further with the beat. */
+    @Test
+    fun `the aurora counts above its band as well`() {
+        val scene = LightPlayScene(ScreenLight(effect = SunriseEffect.LIGHT_PLAY, lightPlayStyle = LightPlayStyle.AURORA))
+        fun greenAt(y: Float, pulse: LightPlayPulse) =
+            scene.colorsBehind(0f, 460f, 1000f, 229f, 1000f * (1f - y), 231f, 1000f * (1f - y), pulse.amplitude)
+                .maxOf { (it shr 8) and 0xFF }
+        // Green has 0.85 of the light, which the feedback left at 0.3 without and at 1.0 with the gentle pulse.
+        assertTrue(greenAt(0.76f, LightPlayPulse.OFF) >= (1f - exp(-1.4f * 0.3f * 0.85f)) * 255f)
+        assertTrue(greenAt(0.76f, LightPlayPulse.GENTLE) >= (1f - exp(-1.4f * 0.85f)) * 255f)
+        assertTrue("it ends below the top", greenAt(0.95f, LightPlayPulse.OFF) < 10)
+    }
+
+    @Test
+    fun `a screen without a size still has a color`() {
+        val scene = LightPlayScene(ScreenLight(effect = SunriseEffect.LIGHT_PLAY))
+        assertEquals(1, scene.colorsBehind(0.5f, 0f, 0f, 0f, 0f, 0f, 0f).size)
     }
 
     private fun luminance(argb: Int): Double = ReadableColor.luminance(argb)

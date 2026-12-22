@@ -106,6 +106,7 @@ import kotlin.random.Random
  * @param task The task the screen asks for, already replaced for a screen reader where needed.
  * @param taskNotice A line above the task that explains a replaced task, or null.
  * @param onStatusIconsDark Called with whether the status bar needs dark icons for the light behind it (AL5).
+ * @param isSounding Whether a sound of the alarm plays, before it or while it rings, which the light play may pulse with.
  * @param now The moment to show, or null to follow the clock; only for previews and tests.
  */
 @Composable
@@ -123,6 +124,7 @@ internal fun AlarmScreen(
     onSnooze: () -> Unit,
     onTaskSolved: () -> Unit,
     onTaskBack: () -> Unit,
+    isSounding: Boolean = false,
     now: ZonedDateTime? = null,
 ) {
     // Starts with the current frame so that the first drawing is already dark, without any flash.
@@ -282,19 +284,25 @@ internal fun AlarmScreen(
                             AlarmScreenColors.of(behind, behind, typical, typical)
                         }
                     }
-                    lightPlayLight != null -> remember(lightPlayLight, progress, widthPx, heightPx, isLandscape) {
+                    lightPlayLight != null -> remember(lightPlayLight, progress, widthPx, heightPx, isLandscape, isSounding) {
                         val scene = LightPlayScene(lightPlayLight)
+                        val pulse = if (isSounding) lightPlayLight.lightPlayPulse.amplitude else 0f
                         derivedStateOf {
                             val texts = textBounds ?: fallbackBounds(isLandscape, isText = true, widthPx, heightPx)
                             val buttons = buttonBounds ?: fallbackBounds(isLandscape, isText = false, widthPx, heightPx)
                             val now = progress.floatValue
                             fun colorsBehind(area: Rect) =
-                                scene.colorsBehind(now, widthPx, heightPx, area.left, area.top, area.right, area.bottom)
+                                scene.colorsBehind(now, widthPx, heightPx, area.left, area.top, area.right, area.bottom, pulse)
+                            val behindTexts = colorsBehind(texts)
+                            val textSky = scene.skyColorAt(1f - texts.center.y / heightPx, now)
+                            val buttonSky = scene.skyColorAt(1f - buttons.center.y / heightPx, now)
                             AlarmScreenColors.of(
-                                textBackgrounds = colorsBehind(texts),
+                                textBackgrounds = behindTexts,
                                 buttonBackgrounds = colorsBehind(buttons),
-                                textSky = scene.skyColorAt(1f - texts.center.y / heightPx, now),
-                                buttonSky = scene.skyColorAt(1f - buttons.center.y / heightPx, now),
+                                textSky = textSky,
+                                buttonSky = buttonSky,
+                                // The sun starts behind the buttons, and its small disc does not light up a dark room.
+                                nightBackgrounds = behindTexts + textSky + buttonSky,
                             )
                         }
                     }
