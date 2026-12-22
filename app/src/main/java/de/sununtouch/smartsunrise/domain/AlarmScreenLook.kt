@@ -28,7 +28,7 @@ import kotlin.math.min
  * the draft, and otherwise the opposite of the fill.
  * @property outline The 2 dp outlines of Stop in the light phase and of Snooze, and their text: at least
  * [ContrastRule.GRAPHIC] against everything behind the buttons, with the veil where needed.
- * @property textScrim The color of the veil behind the texts, the sky behind them.
+ * @property textScrim The color of the veil behind the texts: the sky or the typical color of the waves behind them.
  * @property textScrimAlpha How opaque that veil is, 0 for none.
  * @property buttonScrim The color of the veil inside the outlined buttons, the sky behind them.
  * @property buttonScrimAlpha How opaque that veil is, 0 for none.
