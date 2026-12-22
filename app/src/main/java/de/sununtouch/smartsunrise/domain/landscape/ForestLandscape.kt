@@ -22,6 +22,9 @@ import kotlin.math.min
  */
 internal object ForestLandscape : LandscapeScenery {
 
+    // The colors by day. They stand before the shader, which reads them.
+    private val SPRUCE = LandTone(0.50f, 0.79f, 0.49f)
+
     /**
      * How bright a firefly gets at most, as a share of the brightest channel of the sun. The small lights in the dark may
      * outshine the night sky, but never come near the sun, so that they do not wake anybody.
@@ -113,7 +116,7 @@ vec3 land(vec2 p, vec3 color) {
         float covered = landCover(depth, 0.004 * uLandSoft * (1.0 - near));
         if (covered <= 0.0) continue;
 
-        vec3 trees = landColor(landCoolTone(), near, p.x);
+        vec3 trees = landColor($SPRUCE, near, p.x);
         trees = landMist(trees, p, ground + 2.2 * size - p.y, scale * mix(0.12, 0.55, near), side);
         trees = forestStrands(trees, p, ground + 1.2 * size - p.y, side, 19.0 * n);
         // The low sun shines past the tops.
@@ -131,6 +134,7 @@ vec3 land(vec2 p, vec3 color) {
 
     /** The functions of the shader without motion, under the same names. */
     private class Painter(private val light: LandscapeLight) : LandscapePainter {
+        private val spruceTone = light.tone(SPRUCE)
         private val soft = light.soft
         private val scale = min(light.horizon / 0.644f, 0.5f + 0.5f * light.horizon / 0.644f)
         private val rows = Array(ROWS) { Row(it, light.horizon, scale, light.width) }
@@ -157,7 +161,7 @@ vec3 land(vec2 p, vec3 color) {
                 val covered = light.cover(depth, 0.004f * soft * (1f - row.near))
                 if (covered <= 0f) continue
 
-                light.landColor(light.coolTone, row.near, x, color)
+                light.landColor(spruceTone, row.near, x, color)
                 light.mist(color, x, y, ground + 2.2f * row.size - y, scale * mix(0.12f, 0.55f, row.near), row.side)
                 val rim = rimLight * exp(-max(ground + 2f * row.size - y, 0f) * mix(70f, 26f, soft)) *
                     exp(-2.6f * hypot(x, y - light.sunHeight)) * (1f - row.near)
@@ -197,23 +201,15 @@ vec3 land(vec2 p, vec3 color) {
                 for (row in rows) {
                     if (from > row.top) continue
                     // From the bare trees to the thickest mist in front of them, which is thinner without haze.
-                    light.landColor(light.coolTone, row.near, x, color)
-                    foundUpTo(color, air, MOST_MIST, found)
-                    if (side == 0) foundUpTo(color, light.sunColor, rimLight * (1f - row.near), found)
+                    light.landColor(spruceTone, row.near, x, color)
+                    light.blends(color, air, MOST_MIST, blend, found)
+                    if (side == 0) light.blends(color, light.sunColor, rimLight * (1f - row.near), blend, found)
                 }
                 // The brightest one is in front of the mist.
                 if (firefly > 0f && from < light.horizon * 1.25f) {
                     for (channel in 0..2) blend[channel] = mix(air[channel], FIREFLY_COLOR[channel], firefly)
                     found(blend)
                 }
-            }
-        }
-
-        /** Two hues can give a darker blend than each of them, so the middle of the way counts as well as its ends. */
-        private fun foundUpTo(color: FloatArray, other: FloatArray, share: Float, found: (FloatArray) -> Unit) {
-            for (step in 0..2) {
-                for (channel in 0..2) blend[channel] = mix(color[channel], other[channel], share * step / 2)
-                found(blend)
             }
         }
     }

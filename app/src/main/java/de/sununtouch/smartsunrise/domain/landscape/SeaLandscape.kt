@@ -19,6 +19,12 @@ import kotlin.math.pow
  */
 internal object SeaLandscape : LandscapeScenery {
 
+    // The colors by day. They stand before the shader, which reads them.
+    private val WATER = LandTone(0.26f, 0.58f, 0.66f)
+    private val COAST = LandTone(0.50f, 0.64f, 0.42f)
+    private val BOAT = LandTone(0.62f, 0.38f, 0.28f)
+    private val GULL = LandTone(0.42f, 0.36f, 0.34f)
+
     override val glsl = """
 // Depth inside a bird that flies towards us or away. `q` counts in half wingspans, `lift` bends the wings.
 float seaBird(vec2 q, float lift) {
@@ -63,7 +69,7 @@ vec3 seaWater(vec2 p) {
 
     // Each wave mirrors the sky at another height. The more it leans to the eye, the more of the dark water shows (Fresnel).
     vec3 mirror = landSky(vec2(p.x - slope.x * (0.03 + down), uLandHorizon + abs(down + 0.12 * slope.y)));
-    vec3 deep = landColor(landCoolTone(), 0.35 + 0.65 * t, p.x);
+    vec3 deep = landColor($WATER, 0.35 + 0.65 * t, p.x);
     float grazing = clamp(0.05 + 0.5 * down + 0.11 * slope.y, 0.0, 1.0);
     vec3 water = mix(deep, mirror, mix(mix(0.2, 0.4, uLandSoft), 1.0, pow(1.0 - grazing, 5.0)));
 
@@ -88,7 +94,7 @@ vec3 land(vec2 p, vec3 color) {
             float n = float(i);
             float x = p.x - 0.10 - 0.13 * n;
             float top = (0.10 + 0.05 * n) * smoothstep(0.0, 0.30, x) * (0.75 + 0.5 * landNoise1(p.x * 9.0, 11.0 + n)) - 0.002;
-            vec3 c = landMist(landColor(landCoolTone(), 0.25 + 0.3 * n, p.x), p, top - above, 0.12, 1.0);
+            vec3 c = landMist(landColor($COAST, 0.25 + 0.3 * n, p.x), p, top - above, 0.12, 1.0);
             color = mix(color, c, landCover(top - above, 0.004 * uLandSoft) * step(0.0, x));
         }
     }
@@ -97,7 +103,7 @@ vec3 land(vec2 p, vec3 color) {
 
     if (uLandMotion > 0.0) {
         float birds = seaGulls(p, uLandHorizon + 0.30);
-        if (birds > -0.01) color = mix(color, landColor(landCoolTone(), 0.85, p.x), landCover(birds, 0.0) * 0.9 * min(4.0 * uLandMotion, 1.0));
+        if (birds > -0.01) color = mix(color, landColor($GULL, 0.85, p.x), landCover(birds, 0.0) * 0.9 * min(4.0 * uLandMotion, 1.0));
     }
 
     // A small sailing boat. It rocks and heaves with the swell and drifts a little to and fro.
@@ -110,7 +116,7 @@ vec3 land(vec2 p, vec3 color) {
     float jib = max(max(b.x + 0.035, 0.16 - b.y), -b.x * 2.6 + b.y - 0.88);
     float hull = max(max(b.y - 0.10, -b.y - 0.06), abs(b.x) - 0.40 - b.y * 0.9);
     float boat = min(min(mast, hull), min(mainsail, jib)) * 0.105;
-    vec3 boatColor = landColor(landCoolTone(), 0.92, p.x);
+    vec3 boatColor = landColor($BOAT, 0.92, p.x);
     return mix(color, boatColor, landCover(-boat, 0.003 * uLandSoft) * mix(1.0, 0.75, uLandSoft));
 }
 """
@@ -119,6 +125,13 @@ vec3 land(vec2 p, vec3 color) {
 
     /** `seaWater` and `land` without motion, under the same names. */
     private class Painter(private val light: LandscapeLight) : LandscapePainter {
+        private val waterTone = light.tone(WATER)
+        private val coastTone = light.tone(COAST)
+        private val boatTone = light.tone(BOAT)
+
+        /** Everything around the water, with how near it is. */
+        private val parts = listOf(coastTone to 0.25f, coastTone to 0.55f, light.tone(GULL) to 0.85f, boatTone to 0.92f)
+
         private val horizon = light.horizon
         private val soft = light.soft
 
@@ -150,7 +163,7 @@ vec3 land(vec2 p, vec3 color) {
                         (0.75f + 0.5f * LandscapeLight.noise1(x * 9f, 11f + n)) - 0.002f
                     val cover = light.cover(top - above, 0.004f * soft)
                     if (cover <= 0f) continue
-                    light.landColor(light.coolTone, 0.25f + 0.3f * n, x, landTone)
+                    light.landColor(coastTone, 0.25f + 0.3f * n, x, landTone)
                     light.mist(landTone, x, y, top - above, 0.12f, 1f)
                     onto.cover(landTone, cover)
                 }
@@ -173,7 +186,7 @@ vec3 land(vec2 p, vec3 color) {
             val hull = max(max(by - 0.10f, -by - 0.06f), abs(bx) - 0.40f - by * 0.9f)
             val cover = light.cover(-min(min(mast, hull), min(mainsail, jib)) * BOAT_SIZE, 0.003f * soft)
             if (cover <= 0f) return
-            light.landColor(light.coolTone, 0.92f, x, landTone)
+            light.landColor(boatTone, 0.92f, x, landTone)
             onto.cover(landTone, cover * mix(1f, 0.75f, soft))
         }
 
@@ -209,7 +222,7 @@ vec3 land(vec2 p, vec3 color) {
         /** The sky as a wave with this slope mirrors it, on the dark water, into [water]. */
         private fun mirrored(x: Float, t: Float, down: Float, slopeX: Float, slopeY: Float) {
             light.sky(x - slopeX * (0.03f + down), horizon + abs(down + 0.12f * slopeY), mirror)
-            light.landColor(light.coolTone, 0.35f + 0.65f * t, x, deep)
+            light.landColor(waterTone, 0.35f + 0.65f * t, x, deep)
             val grazing = (0.05f + 0.5f * down + 0.11f * slopeY).coerceIn(0f, 1f)
             val share = mix(mix(0.2f, 0.4f, soft), 1f, (1f - grazing).pow(5))
             for (channel in 0..2) water[channel] = mix(deep[channel], mirror[channel], share)
@@ -228,9 +241,9 @@ vec3 land(vec2 p, vec3 color) {
             if (to > horizon - BOAT_SIZE) {
                 for (x in sides) {
                     light.air(x, air)
-                    for (near in floatArrayOf(0.25f, 0.55f, 0.92f)) {
-                        light.landColor(light.coolTone, near, x, landTone)
-                        foundUpTo(landTone, air, 1f, found)
+                    for ((tone, near) in parts) {
+                        light.landColor(tone, near, x, landTone)
+                        light.blends(landTone, air, 1f, blend, found)
                     }
                 }
             }
@@ -243,17 +256,9 @@ vec3 land(vec2 p, vec3 color) {
                     for (slope in floatArrayOf(-STEEPEST, 0f, STEEPEST)) {
                         mirrored(x, t, down, 0f, slope)
                         seam(x, t)
-                        foundUpTo(water, light.sunColor, glintLight, found)
+                        light.blends(water, light.sunColor, glintLight, blend, found)
                     }
                 }
-            }
-        }
-
-        /** Two hues can give a darker blend than each of them, so the middle of the way counts as well as its ends. */
-        private fun foundUpTo(color: FloatArray, other: FloatArray, share: Float, found: (FloatArray) -> Unit) {
-            for (step in 0..2) {
-                for (channel in 0..2) blend[channel] = mix(color[channel], other[channel], share * step / 2)
-                found(blend)
             }
         }
     }

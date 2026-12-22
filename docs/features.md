@@ -51,8 +51,8 @@ All effects can fade between two colors. Switching between simple and extended k
 - Size: constant, growing or shrinking, with its sizes
 - Transition: the width of the glow
 - Landscape in front of the sun: none (default), sea, desert, forest, lake, city, low mountains or high mountains. Its style is haze, which leaves more light, or silhouette; its height
-  goes from 12 to 45 % of the screen (29 % by default) and the haze from 0 to 100 % (50 %). It stands still with the
-  simple sun and moves with the extended one, 0 to 100 % (50 %). A phone that lies flat shows the sun without it
+  goes from 12 to 45 % of the screen (29 % by default) and the haze from 0 to 100 % (50 %). By day the land
+  has colors of its own, tinted by the end color. It stands still with the simple sun and moves with the extended one, 0 to 100 % (50 %). A phone that lies flat shows the sun without it
 - Extended only: rays (40 % by default), shimmer of hot air at the sun (30 %) and glow, how softly the sun blends into the
   sky (40 %), each 0 to 100 %
 

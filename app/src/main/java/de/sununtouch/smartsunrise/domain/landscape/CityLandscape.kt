@@ -19,6 +19,10 @@ import kotlin.math.min
  */
 internal object CityLandscape : LandscapeScenery {
 
+    // The colors by day. They stand before the shader, which reads them.
+    private val HOUSE = LandTone(0.92f, 0.74f, 0.64f)
+    private val SMOKE = LandTone(0.70f, 0.68f, 0.70f)
+
     /**
      * What a window or the light of a mast reaches at most, as a share of the brightest color channel of the sun at the same
      * moment (decision of 2026-12-22: visible in the dark, but damped). They grow with the sunrise from black.
@@ -93,8 +97,8 @@ vec3 land(vec2 p, vec3 color) {
         if (i == 2) {
             float chimney = cityHouse(17.0, n, near, size) + 0.028;
             vec2 q = p - vec2((17.75 - 0.37 * n - 20.0) * size, chimney);
-            cityLay(sum, left, mix(landColor(landCoolTone(), 0.3, p.x), landAir(p.x), 0.25), citySmoke(q, min(0.5, cityTop() - chimney)));
-            cityLay(sum, left, landColor(landCoolTone(), near, p.x), landCover(min(0.010 - abs(q.x), min(-q.y, q.y + 0.05)), 0.0));
+            cityLay(sum, left, mix(landColor($SMOKE, 0.3, p.x), landAir(p.x), 0.25), citySmoke(q, min(0.5, cityTop() - chimney)));
+            cityLay(sum, left, landColor($HOUSE, near, p.x), landCover(min(0.010 - abs(q.x), min(-q.y, q.y + 0.05)), 0.0));
         }
 
         // A light on every mast except the farthest swells and fades in 6 seconds.
@@ -108,7 +112,7 @@ vec3 land(vec2 p, vec3 color) {
         float depth = top + roof - p.y;
         float cover = landCover(depth, 0.004 * uLandSoft * (1.0 - near));
         if (cover <= 0.0) continue;
-        vec3 c = landColor(landCoolTone(), near, p.x);
+        vec3 c = landColor($HOUSE, near, p.x);
         vec2 grid = vec2((x + 0.5) * 5.0, (top - p.y) / size * 4.2);
         vec2 pane = abs(fract(grid) - 0.5);
         float glass = (1.0 - smoothstep(0.22, 0.30, pane.x)) * (1.0 - smoothstep(0.24, 0.32, pane.y)) * step(0.4, grid.y) * evening;
@@ -131,6 +135,8 @@ vec3 land(vec2 p, vec3 color) {
 
     /** `land` without motion, under the same names: no smoke, and the lights stand still. It draws from the back to the front. */
     private class Painter(private val light: LandscapeLight) : LandscapePainter {
+        private val houseTone = light.tone(HOUSE)
+        private val smokeTone = light.tone(SMOKE)
         private val horizon = light.horizon
         private val soft = light.soft
 
@@ -206,7 +212,7 @@ vec3 land(vec2 p, vec3 color) {
                     val below = chimneyTop - y
                     val chimney = light.cover(min(0.010f - abs(x - chimneyX), min(below, 0.05f - below)), 0f)
                     if (chimney > 0f) {
-                        light.landColor(light.coolTone, near, x, wall)
+                        light.landColor(houseTone, near, x, wall)
                         onto.cover(wall, chimney)
                     }
                 }
@@ -238,7 +244,7 @@ vec3 land(vec2 p, vec3 color) {
         /** The house of the [row] with its windows into [wall]. */
         private fun wall(row: Int, x: Float, y: Float) {
             val near = near(row)
-            light.landColor(light.coolTone, near, x, wall)
+            light.landColor(houseTone, near, x, wall)
             val column = (places[row] + 0.5f) * 5f
             val floor = (tops[row] - y) / size(row) * 4.2f
             if (evening > 0f && floor >= 0.4f) {
@@ -271,29 +277,21 @@ vec3 land(vec2 p, vec3 color) {
                 light.air(x, air)
                 if (to > lowest(CHIMNEY_ROW)) {
                     // The smoke of the moving city.
-                    light.landColor(light.coolTone, 0.3f, x, wall)
-                    foundBetween(wall, air, 1f, found)
+                    light.landColor(smokeTone, 0.3f, x, wall)
+                    light.blends(wall, air, 1f, blend, found)
                 }
                 for (row in 0 until ROWS) {
                     // Hidden by the row in front, or below the rectangle.
                     val isHidden = row < ROWS - 1 && to < lowest(row + 1)
                     if (isHidden || from > highest(row)) continue
                     val near = near(row)
-                    light.landColor(light.coolTone, near, x, wall)
+                    light.landColor(houseTone, near, x, wall)
                     found(wall)
-                    if (soft > 0f) foundBetween(wall, air, 0.9f, found)
-                    if (sunward > 0f) foundBetween(wall, light.sunColor, sunward * (1f - near), found)
-                    if (lampStrength > 0f) foundBetween(wall, lamp, near * lampStrength, found)
-                    if (row > 0) foundBetween(wall, mastLight, 1f, found)
+                    if (soft > 0f) light.blends(wall, air, 0.9f, blend, found)
+                    if (sunward > 0f) light.blends(wall, light.sunColor, sunward * (1f - near), blend, found)
+                    if (lampStrength > 0f) light.blends(wall, lamp, near * lampStrength, blend, found)
+                    if (row > 0) light.blends(wall, mastLight, 1f, blend, found)
                 }
-            }
-        }
-
-        /** Two hues can give a darker blend than each of them, so the middle of the way counts as well as its end. */
-        private fun foundBetween(color: FloatArray, other: FloatArray, share: Float, found: (FloatArray) -> Unit) {
-            for (step in 1..2) {
-                for (channel in 0..2) blend[channel] = mix(color[channel], other[channel], share * step / 2)
-                found(blend)
             }
         }
     }

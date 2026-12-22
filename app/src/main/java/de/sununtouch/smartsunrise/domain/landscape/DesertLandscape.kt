@@ -24,6 +24,11 @@ import kotlin.math.sqrt
  */
 internal object DesertLandscape : LandscapeScenery {
 
+    // The colors by day. They stand before the shader, which reads them.
+    private val SAND = LandTone(1.00f, 0.80f, 0.54f)
+    private val SHADE = LandTone(0.72f, 0.55f, 0.42f)
+    private val CARAVAN = LandTone(0.45f, 0.32f, 0.26f)
+
     override val glsl = """
 // The dunes from the farthest to the nearest one. x and y are the place of the top, with y in heights of the landscape, z and
 // w how wide the left and the right side run out.
@@ -50,7 +55,7 @@ float desertBumps(float x, float number) { return (landNoise1(x * 2.2 + 9.0, 200
 
 // The sand in the light of the sun.
 vec3 desertBright(float near, float x) {
-    vec3 sand = landWarmTone();
+    vec3 sand = $SAND;
     return mix(landColor(sand, near * 0.5, x), mix(sand, landSunColor(), 0.45), 0.75);
 }
 
@@ -64,7 +69,7 @@ vec3 desertSand(vec4 dune, float number, float near, vec2 p, float x, float dept
     float lit = smoothstep(-0.004 - 0.05 * uLandSoft, 0.006 + 0.03 * uLandSoft, facing);
 
     // The shaded side gets a little light back from the sand, away from the crest.
-    vec3 shade = landColor(mix(landCoolTone(), landWarmTone(), 0.45) * 0.92, near, p.x);
+    vec3 shade = landColor($SHADE, near, p.x);
     shade *= 0.90 + mix(0.08, 0.22, near) * smoothstep(0.0, 0.45, -facing);
     // A round slope: brightest at the crest, turning away from the light further out.
     float strength = lit * smoothstep(0.12, 0.6, uProgress) * mix(1.0, 0.75, uLandSoft) * mix(1.0, 0.50, smoothstep(0.0, 0.55, facing));
@@ -142,7 +147,7 @@ vec3 land(vec2 p, vec3 color) {
 
         if (i == 0 && above > -0.02 && above < 0.06) {
             float walkers = landCover(desertCaravan(p, wide), 0.0) * 0.92;
-            if (walkers > 0.0) front += open * walkers * landColor(landCoolTone(), 0.75, p.x);
+            if (walkers > 0.0) front += open * walkers * landColor($CARAVAN, 0.75, p.x);
             open *= 1.0 - walkers;
         }
         if (uLandMotion > 0.0 && above > 0.0 && above < 0.119) {
@@ -163,6 +168,7 @@ vec3 land(vec2 p, vec3 color) {
 
     /** The functions of the shader without motion, under the same names. */
     private class Painter(private val light: LandscapeLight) : LandscapePainter {
+        private val caravanTone = light.tone(CARAVAN)
         private val horizon = light.horizon
         private val soft = light.soft
         private val wide = 1f + 0.7f * (light.width - 1f)
@@ -179,8 +185,9 @@ vec3 land(vec2 p, vec3 color) {
         // The edge of the farthest dune, the caravan on it and the sand that blows over it.
         override val top = horizon * DUNES[0].top + BUMPS + 0.12f
 
-        private val shadeTone = FloatArray(3) { mix(light.coolTone[it], light.warmTone[it], 0.45f) * 0.92f }
-        private val glare = FloatArray(3) { mix(light.warmTone[it], light.sunColor[it], 0.45f) }
+        private val sandTone = light.tone(SAND)
+        private val shadeTone = light.tone(SHADE)
+        private val glare = FloatArray(3) { mix(sandTone[it], light.sunColor[it], 0.45f) }
         private val sand = FloatArray(3)
         private val bright = FloatArray(3)
         private val front = FloatArray(3)
@@ -200,7 +207,7 @@ vec3 land(vec2 p, vec3 color) {
                 if (number == 0 && above > -0.02f && above < 0.06f) {
                     val walkers = light.cover(caravan(x, y), 0f) * 0.92f
                     if (walkers > 0f) {
-                        light.landColor(light.coolTone, 0.75f, x, sand)
+                        light.landColor(caravanTone, 0.75f, x, sand)
                         behind(sand, walkers)
                     }
                 }
@@ -232,7 +239,7 @@ vec3 land(vec2 p, vec3 color) {
 
         /** The sand in the light of the sun, into [bright]. */
         private fun bright(near: Float, x: Float) {
-            light.landColor(light.warmTone, near * 0.5f, x, bright)
+            light.landColor(sandTone, near * 0.5f, x, bright)
             for (channel in 0..2) bright[channel] = mix(bright[channel], glare[channel], 0.75f)
         }
 
@@ -308,18 +315,15 @@ vec3 land(vec2 p, vec3 color) {
                     foundUpTo(bright, 1f + ripple, air, mist, found)
                 }
                 if (to > horizon * (DUNES[0].top - 0.5f)) {
-                    light.landColor(light.coolTone, 0.75f, x, sand)
+                    light.landColor(caravanTone, 0.75f, x, sand)
                     found(sand)
                 }
             }
         }
 
-        /** Two hues can give a darker blend than each of them, so the middle of the way counts as well as its ends. */
+        /** The blends of [color], brighter by [factor], with [other]. */
         private fun foundUpTo(color: FloatArray, factor: Float, other: FloatArray, share: Float, found: (FloatArray) -> Unit) {
-            for (step in 0..2) {
-                for (channel in 0..2) blend[channel] = mix(color[channel] * factor, other[channel], share * step / 2)
-                found(blend)
-            }
+            light.blends(FloatArray(3) { color[it] * factor }, other, share, blend, found)
         }
     }
 

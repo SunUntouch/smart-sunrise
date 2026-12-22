@@ -171,7 +171,8 @@ All of this is in the detailed editor. In the simple editor, tap **Show all sett
 
    In front of the **Sun** you can place a **Landscape** in both kinds. **Silhouette** draws it dark and clear, **Haze** soft
    and brighter. Below that you set its height and the strength of the haze. With **Simple** the picture stands still, with
-   **Extended** the landscape moves, and you set how much. While the phone lies flat, you see only the sun. You can choose:
+   **Extended** the landscape moves, and you set how much. By day the landscape has colors of its own, tinted by the
+   end color of the light. While the phone lies flat, you see only the sun. You can choose:
    - **Sea**: waves reflect the light, with a sailing boat and a distant coast.
    - **Desert**: broad, round dunes with a small caravan. In motion it walks on, sand blows over the crests, and later the
      hot air shimmers.

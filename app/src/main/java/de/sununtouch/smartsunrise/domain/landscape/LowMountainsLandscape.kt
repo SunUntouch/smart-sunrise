@@ -21,6 +21,10 @@ import kotlin.math.withSign
  */
 internal object LowMountainsLandscape : LandscapeScenery {
 
+    // The colors by day. They stand before the shader, which reads them.
+    private val HILL = LandTone(0.64f, 0.80f, 0.48f)
+    private val BUZZARD = LandTone(0.40f, 0.36f, 0.32f)
+
     override val glsl = """
 // Depth inside a bird that flies towards us or away. `q` counts in half wingspans, `lift` bends the wings.
 float lowMountainsBird(vec2 q, float lift) {
@@ -56,10 +60,10 @@ vec3 lowMountainsStrands(vec3 color, vec2 p, float depth, float flow, float seed
 vec3 land(vec2 p, vec3 color) {
     if (uLandMotion > 0.0) {
         float birds = lowMountainsBuzzards(p);
-        if (birds > -0.01) color = mix(color, landColor(landCoolTone(), 0.8, p.x), landCover(birds, 0.0) * 0.9 * min(4.0 * uLandMotion, 1.0));
+        if (birds > -0.01) color = mix(color, landColor($BUZZARD, 0.8, p.x), landCover(birds, 0.0) * 0.9 * min(4.0 * uLandMotion, 1.0));
     }
 
-    vec3 tone = mix(landCoolTone(), landWarmTone(), 0.12);
+    vec3 tone = $HILL;
     // The low sun shines past the edges, by day also farther away from it.
     float glow = exp(-mix(2.6, 1.5, landDaylight()) * distance(p, vec2(0.0, uLandSun))) * smoothstep(0.1, 0.5, uProgress) * mix(0.95, 0.75, uLandSoft) * (1.0 - 0.1 * landDaylight());
 
@@ -104,10 +108,11 @@ vec3 land(vec2 p, vec3 color) {
 
     /** `land` without motion, under the same names. */
     private class Painter(private val light: LandscapeLight) : LandscapePainter {
+        private val buzzardTone = light.tone(BUZZARD)
         private val soft = light.soft
         private val relief = min(sqrt(light.horizon / 0.62f), 1f)
 
-        private val tone = FloatArray(3) { mix(light.coolTone[it], light.warmTone[it], 0.12f) }
+        private val tone = light.tone(HILL)
         private val glowFall = mix(2.6f, 1.5f, light.daylight)
         private val glowLight = smoothstep(0.1f, 0.5f, light.progress) * mix(0.95f, 0.75f, soft) * (1f - 0.1f * light.daylight)
 
@@ -186,17 +191,13 @@ vec3 land(vec2 p, vec3 color) {
                     val x = light.width / 2 * step / (EXTREME_SIDES - 1)
                     light.landColor(tone, near(i), x, ridge)
                     light.air(x, air)
-                    for (mist in 0..2) {
-                        for (channel in 0..2) blend[channel] = mix(ridge[channel], air[channel], MOST_MIST * mist / 2)
-                        found(blend)
-                    }
-                    for (channel in 0..2) blend[channel] = mix(ridge[channel], light.sunColor[channel], rim * (1f - 0.6f * near(i)))
-                    found(blend)
+                    light.blends(ridge, air, MOST_MIST, blend, found)
+                    light.blends(ridge, light.sunColor, rim * (1f - 0.6f * near(i)), blend, found)
                 }
             }
             // The buzzards circle a little above the land, so they may cross what reaches over its edge.
             if (to >= top) {
-                light.landColor(light.coolTone, 0.8f, light.width / 4, ridge)
+                light.landColor(buzzardTone, 0.8f, light.width / 4, ridge)
                 found(ridge)
             }
         }

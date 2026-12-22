@@ -23,6 +23,12 @@ import kotlin.math.sin
  */
 internal object LakeLandscape : LandscapeScenery {
 
+    // The colors by day. They stand before the shader, which reads them.
+    private val HILL = LandTone(0.49f, 0.70f, 0.41f)
+    private val WATER = LandTone(0.34f, 0.58f, 0.62f)
+    private val REED = LandTone(0.60f, 0.58f, 0.32f)
+    private val SWAN = LandTone(0.62f, 0.60f, 0.62f)
+
     override val glsl = """
 // Where the water ends at the foot of the hills.
 float lakeShore() { return 0.70 * uLandHorizon; }
@@ -64,7 +70,7 @@ vec3 lakeHills(vec2 p, vec3 color, float blur) {
         float cover = landCover(depths[i], soft);
         if (cover <= 0.0) continue;
         float side = 2.0 * float(i) - 1.0;
-        vec3 c = landMist(landColor(landCoolTone(), 0.45 + 0.30 * float(i), p.x), p, grounds[i], 0.16, side);
+        vec3 c = landMist(landColor($HILL, 0.45 + 0.30 * float(i), p.x), p, grounds[i], 0.16, side);
         c = lakeStrands(c, p, grounds[i], side, blur > 0.0);
         c = mix(c, landSunColor(), shine * exp(-max(grounds[i], 0.0) * mix(70.0, 26.0, uLandSoft)));
         color = mix(color, c, cover);
@@ -102,7 +108,7 @@ float lakeSwan(vec2 q) {
 
 // Bright in front of the dark mirror of the hills, dark on the shining water of the hazy style.
 vec3 lakePlumage(float x) {
-    return mix(mix(landAir(x) * 0.9, landSunColor(), 0.7 * landDaylight()), landColor(landCoolTone(), 1.0, x), uLandSoft);
+    return mix(mix(landAir(x) * 0.9, landSunColor(), 0.7 * landDaylight()), landColor($SWAN, 1.0, x), uLandSoft);
 }
 
 vec3 lakeWater(vec2 p, float shore) {
@@ -127,7 +133,7 @@ vec3 lakeWater(vec2 p, float shore) {
     mirror = mix(mirror, lakePlumage(p.x), 0.6 * landCover(lakeSwan(vec2(s.x, -s.y) / 0.036) * 0.036, 0.004));
 
     // The more a wave leans to the eye, the more of the dark water shows (Fresnel).
-    vec3 deep = landColor(landCoolTone(), 0.7, p.x);
+    vec3 deep = landColor($WATER, 0.7, p.x);
     vec3 water = mix(mirror, deep, clamp(0.08 + 0.30 * t + 0.12 * slope.y, 0.0, 1.0) * mix(1.0, 0.6, uLandSoft));
 
     // Where the wind touches the water below the sun, single waves lean just so that they mirror it.
@@ -184,7 +190,7 @@ vec3 land(vec2 p, vec3 color) {
     float swan = landCover(lakeSwan((p - lakeSwanPlace(shore)) / 0.036) * 0.036, 0.0);
     if (swan > 0.0) color = mix(color, lakePlumage(p.x), 0.95 * swan);
     float reeds = landCover(lakeReeds(p), 0.0);
-    if (reeds > 0.0) color = mix(color, landColor(landCoolTone(), 1.0, p.x), reeds * mix(1.0, 0.7, uLandSoft));
+    if (reeds > 0.0) color = mix(color, landColor($REED, 1.0, p.x), reeds * mix(1.0, 0.7, uLandSoft));
     return color;
 }
 """
@@ -193,6 +199,14 @@ vec3 land(vec2 p, vec3 color) {
 
     /** The functions of the shader without motion, under the same names: no rings, no strands of mist, no gusts. */
     private class Painter(private val light: LandscapeLight) : LandscapePainter {
+        private val hillTone = light.tone(HILL)
+        private val waterTone = light.tone(WATER)
+        private val reedTone = light.tone(REED)
+        private val swanTone = light.tone(SWAN)
+
+        /** Everything that lies on the picture, with how near it is. */
+        private val parts = listOf(hillTone to 0.45f, hillTone to 0.75f, waterTone to 0.7f, reedTone to 1f, swanTone to 1f)
+
         private val horizon = light.horizon
         private val soft = light.soft
         private val shore = 0.70f * horizon
@@ -245,7 +259,7 @@ vec3 land(vec2 p, vec3 color) {
             }
             val reeds = light.cover(reeds(x, y), 0f)
             if (reeds > 0f) {
-                light.landColor(light.coolTone, 1f, x, reedColor)
+                light.landColor(reedTone, 1f, x, reedColor)
                 onto.cover(reedColor, reeds * mix(1f, 0.7f, soft))
             }
         }
@@ -269,7 +283,7 @@ vec3 land(vec2 p, vec3 color) {
             for (i in first..1) {
                 val cover = light.cover(depths[i], softness)
                 if (cover <= 0f) continue
-                light.landColor(light.coolTone, 0.45f + 0.30f * i, x, hill)
+                light.landColor(hillTone, 0.45f + 0.30f * i, x, hill)
                 light.mist(hill, x, y, grounds[i], 0.16f, 2f * i - 1f)
                 val edge = shineHere * exp(-max(grounds[i], 0f) * shineFade)
                 for (channel in 0..2) hill[channel] = mix(hill[channel], light.sunColor[channel], edge)
@@ -289,7 +303,7 @@ vec3 land(vec2 p, vec3 color) {
         /** Its color into [swanColor]. */
         private fun plumage(x: Float) {
             light.air(x, air)
-            light.landColor(light.coolTone, 1f, x, swanColor)
+            light.landColor(swanTone, 1f, x, swanColor)
             for (channel in 0..2) {
                 val bright = mix(air[channel] * 0.9f, light.sunColor[channel], 0.7f * light.daylight)
                 swanColor[channel] = mix(bright, swanColor[channel], soft)
@@ -327,7 +341,7 @@ vec3 land(vec2 p, vec3 color) {
                 waterLayer.cover(swanColor, 0.6f * swan)
             }
 
-            light.landColor(light.coolTone, 0.7f, x, deep)
+            light.landColor(waterTone, 0.7f, x, deep)
             waterLayer.cover(deep, (0.08f + 0.30f * t + 0.12f * slopeY).coerceIn(0f, 1f) * mix(1f, 0.6f, soft))
 
             val aside = (x - 0.05f * slopeX) / (light.sunRadius * mix(0.45f, 1.3f, t))
@@ -385,14 +399,9 @@ vec3 land(vec2 p, vec3 color) {
                         }
                     }
                 }
-                for (near in floatArrayOf(0.45f, 1f)) {
-                    light.landColor(light.coolTone, near, x, hill)
-                    found(hill)
-                    // Two hues can give a darker blend than each of them, so the middle of the way counts as well.
-                    for (other in lights) {
-                        for (channel in 0..2) blend[channel] = mix(hill[channel], other[channel], 0.5f)
-                        found(blend)
-                    }
+                for ((tone, near) in parts) {
+                    light.landColor(tone, near, x, hill)
+                    for (other in lights) light.blends(hill, other, 1f, blend, found)
                 }
                 lights.forEach(found)
                 plumage(x)
