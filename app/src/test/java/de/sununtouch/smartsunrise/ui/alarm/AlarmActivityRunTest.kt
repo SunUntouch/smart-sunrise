@@ -1,11 +1,13 @@
 package de.sununtouch.smartsunrise.ui.alarm
 
+import android.content.Intent
 import android.view.WindowManager
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.junit4.createEmptyComposeRule
 import androidx.compose.ui.test.onNodeWithText
 import androidx.test.core.app.ActivityScenario
 import androidx.test.core.app.ApplicationProvider
+import androidx.test.platform.app.InstrumentationRegistry
 import de.sununtouch.smartsunrise.SmartSunriseApplication
 import de.sununtouch.smartsunrise.alarm.ActiveRun
 import de.sununtouch.smartsunrise.alarm.AlarmRunStore
@@ -17,6 +19,7 @@ import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
+import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
 
 /** When the alarm screen closes, and when it waits for a run instead (smart-sunrise#62, smart-sunrise#71). */
@@ -96,6 +99,33 @@ class AlarmActivityRunTest {
             compose.mainClock.autoAdvance = true
             compose.onNodeWithText("Alarm 1").assertIsDisplayed()
             assertFalse(activity.isFinishing)
+        }
+    }
+
+    private val darkStart: Intent
+        get() = Intent(ApplicationProvider.getApplicationContext(), AlarmActivity::class.java)
+            .putExtra(AlarmActivity.EXTRA_KEEPS_DISPLAY_OFF, true)
+
+    /** The second step of a dark start and the alert after a failed one both come without the extra (smart-sunrise#132). */
+    @Test
+    fun `a screen that started dark turns the display on with the next intent`() {
+        store.publish(active(1))
+        ActivityScenario.launch<AlarmActivity>(darkStart).use { scenario ->
+            scenario.onActivity { activity ->
+                assertFalse(shadowOf(activity).turnScreenOn)
+                InstrumentationRegistry.getInstrumentation()
+                    .callActivityOnNewIntent(activity, Intent(activity, AlarmActivity::class.java))
+                assertTrue(shadowOf(activity).turnScreenOn)
+            }
+        }
+    }
+
+    @Test
+    fun `a screen that started dark and gets rebuilt turns the display on`() {
+        store.publish(active(1))
+        ActivityScenario.launch<AlarmActivity>(darkStart).use { scenario ->
+            scenario.recreate()
+            scenario.onActivity { assertTrue(shadowOf(it).turnScreenOn) }
         }
     }
 

@@ -72,9 +72,16 @@ class SettingsRepositoryTest {
         repository.setBrightnessSteps(20)
         repository.setFileLoggingEnabled(false)
         repository.setAlarmLiveUpdate(true)
+        repository.setDarkStart(true)
 
         assertEquals(
-            AppSettings(themeMode = ThemeMode.DARK, brightnessSteps = 20, fileLoggingEnabled = false, alarmLiveUpdate = true),
+            AppSettings(
+                themeMode = ThemeMode.DARK,
+                brightnessSteps = 20,
+                fileLoggingEnabled = false,
+                alarmLiveUpdate = true,
+                darkStart = true,
+            ),
             repository.settings.first(),
         )
     }

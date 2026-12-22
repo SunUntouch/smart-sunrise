@@ -829,6 +829,10 @@
     <string name="language_german" translatable="false">Deutsch</string>
     <string name="settings_confirm_switch_off_summary">Off only today or for good</string>
     <string name="settings_ask_on_save_summary">Also for alarms that are on. Alarms that are off always ask</string>
+    <string name="settings_dark_start">Start without a bright moment</string>
+    <string name="settings_dark_start_summary">Some phones light up at their normal brightness for a moment before the sunrise. With this, the display only turns on once the dark alarm screen is ready, about half a second later.</string>
+    <string name="settings_dark_start_allow">Allow “Display over other apps”</string>
+    <string name="settings_dark_start_allow_summary">Android asks for this. Until then, the light starts as before.</string>
     <string name="settings_undo_after_deleting">After deleting</string>
     <string name="settings_advanced">Advanced</string>
     <string name="settings_brightness_steps_summary">Brightness steps %d</string>

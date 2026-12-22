@@ -5,6 +5,7 @@ import android.content.Context
 import android.content.Intent
 import android.util.Log
 import de.sununtouch.smartsunrise.SmartSunriseApplication
+import de.sununtouch.smartsunrise.alarm.DarkStart
 import de.sununtouch.smartsunrise.alarm.SunriseService
 import de.sununtouch.smartsunrise.domain.Alarm
 import de.sununtouch.smartsunrise.domain.AlarmSound
@@ -77,6 +78,9 @@ class TestAlarmReceiver : BroadcastReceiver() {
         // For example --es breakShader PLASMA_EXTENDED: its shaders do not compile, to see the fallback. An effect that
         // failed stays on its fallback until the process of the app ends.
         EffectPrograms.brokenEffect = intent.getStringExtra("breakShader")?.let(SunriseEffect::valueOf)
+
+        // For example --es breakDarkStart TURN_ON: the dark start fails there, to see the alert open the screen.
+        DarkStart.brokenStep = intent.getStringExtra("breakDarkStart")?.let(DarkStart.Step::valueOf)
 
         val alarm = Alarm(
             name = intent.getStringExtra("name") ?: "Test",

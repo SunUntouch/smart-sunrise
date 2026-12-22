@@ -32,6 +32,9 @@ version scheme existed.
 - Landscapes for the Sun: it can rise over the sea, a desert, a forest, a lake, a city, low mountains or high mountains,
   as a silhouette or in haze. Height and haze are adjustable. The simple Sun shows a still picture, in the extended one
   the landscape moves: waves reflect the light, a caravan walks on, mist drifts by and windows light up. Off by default.
+- Start without a bright moment, in the settings of the alarms: some phones light up at their normal brightness for a
+  moment before the sunrise. With this, the display only turns on once the dark alarm screen is ready. Needs the
+  permission to display over other apps. Off by default.
 
 ### Changed
 

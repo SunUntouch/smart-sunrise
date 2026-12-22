@@ -39,6 +39,8 @@ enum class EffectColorMode { THEME, CUSTOM, RAINBOW }
  * @property volumeKeyAction What the volume keys do on the alarm screen.
  * @property reminderNotification Whether a silent notification announces an alarm one hour before it rings.
  * @property lockScreenAlarms Whether a silent notification lists the alarms of the next twelve hours.
+ * @property darkStart Whether the alarm screen opens behind the dark display, so that the light starts without a moment at
+ * the brightness of the system. Needs the permission to show over other apps, and without it changes nothing.
  * @property simpleEditor Whether the alarm editor shows only the most important settings, see [editorModeChosen].
  * @property editorModeChosen Whether the user has answered the question about it, which is asked once.
  * @property tutorialDone Whether the welcome pages and the guided tour of the first start were finished or skipped.
@@ -105,6 +107,7 @@ data class AppSettings(
     val lockScreenAlarms: Boolean = false,
     val wearableAlerts: Boolean = false,
     val alarmLiveUpdate: Boolean = false,
+    val darkStart: Boolean = false,
     val simpleEditor: Boolean = false,
     val editorModeChosen: Boolean = false,
     val tutorialDone: Boolean = false,

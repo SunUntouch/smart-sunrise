@@ -46,7 +46,10 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
+import androidx.core.net.toUri
+import androidx.lifecycle.compose.LifecycleResumeEffect
 import de.sununtouch.smartsunrise.R
+import de.sununtouch.smartsunrise.alarm.DarkStart
 import de.sununtouch.smartsunrise.data.AppLog
 import de.sununtouch.smartsunrise.domain.AppLanguage
 import de.sununtouch.smartsunrise.domain.AppSettings
@@ -57,6 +60,7 @@ import de.sununtouch.smartsunrise.domain.ThemeMode
 import de.sununtouch.smartsunrise.domain.VolumeKeyAction
 import de.sununtouch.smartsunrise.ui.common.LabeledSlider
 import de.sununtouch.smartsunrise.ui.editor.ColorPickerDialog
+import de.sununtouch.smartsunrise.ui.readiness.appDetailsIntent
 import de.sununtouch.smartsunrise.ui.readiness.hasVendorPowerControls
 import de.sununtouch.smartsunrise.ui.theme.AppTheme
 import de.sununtouch.smartsunrise.ui.theme.LocalThemeColorTrial
@@ -176,6 +180,7 @@ private fun AlarmPage(settings: AppSettings, save: SettingsChange) {
             onCheckedChange = { ask -> save.save { setAskOnSave(ask) } },
         )
     }
+    DarkStartGroup(settings.darkStart) { enabled -> save.save { setDarkStart(enabled) } }
     SettingsSection(stringResource(R.string.settings_volume_keys))
     ConnectedChoice(
         options = VolumeKeyAction.entries,
@@ -211,6 +216,49 @@ private fun AlarmPage(settings: AppSettings, save: SettingsChange) {
             style = AppTheme.type.bodySmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
+    }
+}
+
+/**
+ * The start of the light without a bright moment. Switching it on leads to the permission it needs, and as long as that is
+ * missing, a row below says so and leads there again.
+ */
+@Composable
+private fun DarkStartGroup(isOn: Boolean, onChange: (Boolean) -> Unit) {
+    val context = LocalContext.current
+    var isAllowed by remember { mutableStateOf(DarkStart.isAllowed(context)) }
+    // The user comes back from the settings of the system.
+    LifecycleResumeEffect(Unit) {
+        isAllowed = DarkStart.isAllowed(context)
+        onPauseOrDispose {}
+    }
+    SettingsGroup {
+        SettingsSwitchRow(
+            title = stringResource(R.string.settings_dark_start),
+            summary = stringResource(R.string.settings_dark_start_summary),
+            checked = isOn,
+            onCheckedChange = { enabled ->
+                onChange(enabled)
+                if (enabled && !isAllowed) openOverlaySettings(context)
+            },
+        )
+        if (isOn && !isAllowed) {
+            SettingsRow(
+                title = stringResource(R.string.settings_dark_start_allow),
+                summary = stringResource(R.string.settings_dark_start_allow_summary),
+                onClick = { openOverlaySettings(context) },
+            )
+        }
+    }
+}
+
+/** Some systems show the list of all apps there instead of this one. */
+private fun openOverlaySettings(context: Context) {
+    try {
+        context.startActivity(Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION, "package:${context.packageName}".toUri()))
+    } catch (e: ActivityNotFoundException) {
+        AppLog.w("SettingsPages", "No screen for showing over other apps", e)
+        context.startActivity(appDetailsIntent(context))
     }
 }
 

@@ -225,6 +225,9 @@ The brightness and the start time always stay as you set them.
   With **When the sensor cannot see**, you choose what happens when the phone lies on its face.
 - **Camera LED**: in the section **Signals**, the LED of the camera can shine as well. With **Grow gradually
   brighter**, it gets brighter slowly, if your phone can dim it.
+- **Start without a bright moment**: does your phone light up brightly for a moment before the sunrise starts? Open
+  **Settings**, then **Alarms**, and switch this on. Android then opens a list of apps: choose Smart Sunrise there and
+  allow it to display over other apps. Without that, the light starts as before.
 
 ## 4. Sound, snooze and the task to stop
 
