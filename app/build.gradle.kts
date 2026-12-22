@@ -47,6 +47,21 @@ val appVersionCode: Int = run {
     expected
 }
 
+/**
+ * The languages of the app, read from `locales_config.xml`. Only these go into the APK: the texts of a language that is
+ * still being translated can wait in the source without showing up half translated, see "Adding a language" in
+ * `docs/development.md`.
+ */
+val shippedLanguages: List<String> = run {
+    val config = layout.projectDirectory.file("src/main/res/xml/locales_config.xml")
+    Regex("""<locale\s+android:name="([^"]+)"""").findAll(providers.fileContents(config).asText.get())
+        .map { it.groupValues[1] }
+        // The filter wants a tag with a region or a script in the form of the folder names, such as b+pt+BR for pt-BR.
+        .map { tag -> if ('-' in tag) "b+" + tag.replace('-', '+') else tag }
+        .toList()
+        .ifEmpty { throw GradleException("$config names no language") }
+}
+
 android {
     namespace = "de.sununtouch.smartsunrise"
     // 37.1: Compose BOM 2026.12.00 (foundation/animation 1.13) requires compiling against API 37.1.
@@ -120,10 +135,16 @@ android {
         buildConfig = true
     }
 
+    androidResources {
+        localeFilters += shippedLanguages
+    }
+
     lint {
         // A language may be translated in part, Android then shows the English text. Lint cannot ask for a complete
         // German only, so TranslationsTest of the app does that, for both apps.
         disable += "MissingTranslation"
+        // A language that is not in locales_config.xml yet is still being translated and left out of the APK.
+        disable += "UnusedTranslation"
         // A translation must not break a text with placeholders or counts. Most of these are errors by default already;
         // they are named so that they stay errors.
         error += listOf(
