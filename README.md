@@ -51,6 +51,7 @@ The app has **no internet permission**, no ads and no trackers. The app itself s
 | Run at startup | Plans the alarms again after a restart |
 | Foreground service, wake lock | Keeps the sunrise and the ringing running while the screen is off |
 | Full-screen notification | Shows the alarm screen over the lock screen |
+| Display over other apps | Only for the optional start without a bright moment, off by default, and only asked for when you switch it on |
 | Notifications, promoted notifications | Running alarm, coming alarms, timer and stopwatch; live updates in the status bar from Android 16 |
 | Vibration | For the alarm, the timer and slider feedback |
 | Ignore battery optimization | So a battery saver does not delay an alarm |

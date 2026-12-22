@@ -225,6 +225,9 @@ Helligkeit und Startzeit bleiben immer so, wie du sie eingestellt hast.
   liegt.
 - **Kamera-LED**: Im Abschnitt **Signale** kann zusätzlich die LED der Kamera leuchten. Mit **Allmählich heller
   werden** wird sie langsam heller, wenn dein Handy sie dimmen kann.
+- **Ohne hellen Moment starten**: Leuchtet dein Handy kurz hell auf, bevor der Sonnenaufgang beginnt? Öffne die
+  **Einstellungen**, dann **Wecker**, und schalte das ein. Android öffnet danach eine Liste mit Apps: Wähle dort Smart
+  Sunrise und erlaube das Anzeigen über anderen Apps. Ohne diese Freigabe startet das Licht wie bisher.
 
 ## 4. Ton, Schlummern und Aufgabe zum Ausschalten
 

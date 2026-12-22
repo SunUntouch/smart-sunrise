@@ -74,6 +74,7 @@ class SettingsRepository(
             lockScreenAlarms = preferences[LOCK_SCREEN_ALARMS] ?: false,
             wearableAlerts = preferences[WEARABLE_ALERTS] ?: false,
             alarmLiveUpdate = preferences[ALARM_LIVE_UPDATE] ?: false,
+            darkStart = preferences[DARK_START] ?: false,
             simpleEditor = preferences[SIMPLE_EDITOR] ?: false,
             editorModeChosen = preferences[EDITOR_MODE_CHOSEN] ?: false,
             // An install from before the tutorial has answered the question of the first start, and an update must not
@@ -438,6 +439,11 @@ class SettingsRepository(
         }
     }
 
+    suspend fun setDarkStart(enabled: Boolean) {
+        AppLog.i(TAG, "setDarkStart $enabled")
+        save { it[DARK_START] = enabled }
+    }
+
     suspend fun setAlarmLiveUpdate(enabled: Boolean) {
         AppLog.i(TAG, "setAlarmLiveUpdate $enabled")
         save { it[ALARM_LIVE_UPDATE] = enabled }
@@ -598,6 +604,7 @@ class SettingsRepository(
             entry(LOCK_SCREEN_ALARMS),
             entry(WEARABLE_ALERTS),
             entry(ALARM_LIVE_UPDATE),
+            entry(DARK_START),
             entry(SIMPLE_EDITOR),
             entry(WORLD_CLOCKS),
             entry(WORLD_CLOCK_COLORS),
@@ -698,6 +705,7 @@ class SettingsRepository(
         val LOCK_SCREEN_ALARMS = booleanPreferencesKey("lock_screen_alarms")
         val WEARABLE_ALERTS = booleanPreferencesKey("wearable_alerts")
         val ALARM_LIVE_UPDATE = booleanPreferencesKey("alarm_live_update")
+        val DARK_START = booleanPreferencesKey("dark_start")
         val SIMPLE_EDITOR = booleanPreferencesKey("simple_editor")
         val EDITOR_MODE_CHOSEN = booleanPreferencesKey(EDITOR_MODE_CHOSEN_KEY)
         val TUTORIAL_DONE = booleanPreferencesKey(TUTORIAL_DONE_KEY)

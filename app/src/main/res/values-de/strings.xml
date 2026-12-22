@@ -825,6 +825,10 @@
     <string name="settings_language">Sprache</string>
     <string name="settings_confirm_switch_off_summary">Nur heute aus oder ganz aus</string>
     <string name="settings_ask_on_save_summary">Auch bei eingeschalteten Weckern fragen. Ausgeschaltete fragen immer</string>
+    <string name="settings_dark_start">Ohne hellen Moment starten</string>
+    <string name="settings_dark_start_summary">Manche Handys leuchten vor dem Sonnenaufgang kurz in normaler Helligkeit auf. Hiermit geht das Display erst an, wenn der dunkle Weckbildschirm bereit ist, etwa eine halbe Sekunde später.</string>
+    <string name="settings_dark_start_allow">„Über anderen Apps anzeigen“ erlauben</string>
+    <string name="settings_dark_start_allow_summary">Android verlangt das dafür. Bis dahin startet das Licht wie bisher.</string>
     <string name="settings_undo_after_deleting">Nach dem Löschen</string>
     <string name="settings_advanced">Erweitert</string>
     <string name="settings_brightness_steps_summary">Helligkeitsstufen %d</string>

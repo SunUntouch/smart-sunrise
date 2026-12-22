@@ -343,6 +343,30 @@ class SunriseService : Service() {
         }
     }
 
+    /**
+     * Opens the alarm screen without a bright moment, see [DarkStart]. The alert follows once the screen is in view, and
+     * then silently. If the screen does not come into view in time, the same alert opens it as ever.
+     *
+     * @return Whether that is under way. If not, the caller has to show the alert.
+     */
+    private fun openScreenDark(): Boolean {
+        val darkStart = DarkStart(this)
+        if (!darkStart.isPossible() || !darkStart.openScreen()) return false
+        // Beside the run, which goes on to wait for the wake-up time.
+        scope.launch(runJob!!) {
+            delay(DarkStart.LOCK_SCREEN_MILLIS)
+            if (isScreenEnded || isAlertShown) return@launch
+            darkStart.turnDisplayOn()
+            val isOpen = withTimeoutOrNull(DarkStart.TIMEOUT_MILLIS) {
+                while (!isAlarmScreenInView()) delay(DarkStart.CHECK_MILLIS)
+                true
+            } ?: false
+            AppLog.i(TAG, if (isOpen) "The alarm screen started dark" else "The alarm screen did not start dark, the alert opens it")
+            if (!isScreenEnded && !isAlertShown) showAlert()
+        }
+        return true
+    }
+
     /** Brings an alert that is up to date without announcing it again. A failure leaves it as it was. */
     private fun updateAlert() {
         if (!isAlertShown || isDestroyed) return
@@ -545,9 +569,12 @@ class SunriseService : Service() {
         isScreenEnded = false
         dismissTask = alarm.dismissTask
         runName = name
+        var startsDark = false
         val timeline = run.wake.screenStartAt?.let { startAt ->
             // The defaults for this run if the settings cannot be read, as nothing there may keep an alarm from ringing.
-            val steps = container.settingsRepository.readForRinging().settings.brightnessSteps
+            val settings = container.settingsRepository.readForRinging().settings
+            val steps = settings.brightnessSteps
+            startsDark = settings.darkStart
             val day = run.wake.wakeAt.atZone(ZoneId.systemDefault()).toLocalDate()
             rememberRotation(alarm, day)
             val light = SunriseVariator.lightFor(alarm, day)
@@ -601,7 +628,7 @@ class SunriseService : Service() {
         delayUntil(run.wake.screenStartAt ?: run.wake.wakeAt)
         alertCanSnooze = false
         if (!isScreenEnded) {
-            showAlert()
+            if (!startsDark || !openScreenDark()) showAlert()
             watchAlarmScreen()
         }
 

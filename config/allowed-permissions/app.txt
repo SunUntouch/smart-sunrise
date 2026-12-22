@@ -29,6 +29,9 @@ android.permission.POST_PROMOTED_NOTIFICATIONS
 android.permission.ACCESS_COARSE_LOCATION
 # Shows the alarm screen over the lock screen when an alarm rings.
 android.permission.USE_FULL_SCREEN_INTENT
+# Only for the optional dark start (off by default): with it, the app may open the alarm screen itself while the display is
+# still off, so that the light starts without a bright moment. The app draws no window over other apps.
+android.permission.SYSTEM_ALERT_WINDOW
 # Keeps the CPU awake while the sunrise runs and the alarm rings.
 android.permission.WAKE_LOCK
 # Vibration of the alarm, the timer and the game feedback.

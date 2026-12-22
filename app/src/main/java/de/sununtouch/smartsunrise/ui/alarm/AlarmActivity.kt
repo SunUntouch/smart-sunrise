@@ -58,7 +58,7 @@ class AlarmActivity : ComponentActivity() {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
             window.isNavigationBarContrastEnforced = false
         }
-        showOverLockScreen()
+        showOverLockScreen(turnsDisplayOn = !intent.getBooleanExtra(EXTRA_KEEPS_DISPLAY_OFF, false))
         hideAlarmSystemBars()
         val isRebuilt = savedInstanceState != null
         isTaskShown.value = if (isRebuilt) {
@@ -199,6 +199,8 @@ class AlarmActivity : ComponentActivity() {
     /** The Stop button of the notification, for an alarm whose stop needs its task. */
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
+        // The second step of a dark start, or the alert after one that failed, has to turn the display on.
+        showOverLockScreen(turnsDisplayOn = !intent.getBooleanExtra(EXTRA_KEEPS_DISPLAY_OFF, false))
         if (intent.getBooleanExtra(EXTRA_SHOW_TASK, false)) isTaskShown.value = true
     }
 
@@ -239,22 +241,24 @@ class AlarmActivity : ComponentActivity() {
         super.onStop()
     }
 
-    private fun showOverLockScreen() {
+    private fun showOverLockScreen(turnsDisplayOn: Boolean) {
         window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O_MR1) {
             setShowWhenLocked(true)
-            setTurnScreenOn(true)
+            setTurnScreenOn(turnsDisplayOn)
         } else {
             @Suppress("DEPRECATION")
-            window.addFlags(
-                WindowManager.LayoutParams.FLAG_SHOW_WHEN_LOCKED or
-                    WindowManager.LayoutParams.FLAG_TURN_SCREEN_ON,
-            )
+            window.addFlags(WindowManager.LayoutParams.FLAG_SHOW_WHEN_LOCKED)
+            @Suppress("DEPRECATION")
+            if (turnsDisplayOn) window.addFlags(WindowManager.LayoutParams.FLAG_TURN_SCREEN_ON)
         }
     }
 
     companion object {
         const val EXTRA_SHOW_TASK = "show_task"
+
+        /** Opens the screen behind a dark display, for [de.sununtouch.smartsunrise.alarm.DarkStart]. */
+        const val EXTRA_KEEPS_DISPLAY_OFF = "keeps_display_off"
         private const val STATE_TASK_SHOWN = "task_shown"
 
         /**
