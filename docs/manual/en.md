@@ -160,6 +160,8 @@ All of this is in the detailed editor. In the simple editor, tap **Show all sett
    - **Fractal**: an endless zoom into a colorful pattern.
 
    **Extended** has:
+   - **Fade**: the same colors, with soft clouds drifting slowly across them. **Clouds** sets how thick they are,
+     **Speed of the clouds** how fast they drift.
    - **Plasma**: the same clouds of color, swirled into each other. **Swirl** sets how strongly.
    - **Light play**: light flows out of the rising sun as rays, an aurora or clouds. **Journey** goes from the aurora
      over clouds to rays, **Layered** shows all three at once.

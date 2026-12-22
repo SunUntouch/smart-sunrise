@@ -167,6 +167,8 @@ All das findest du im ausführlichen Editor. Im einfachen Editor tippst du zuers
    - **Fraktal**: Ein endloser Zoom in ein buntes Muster.
 
    Bei **Erweitert** gibt es:
+   - **Verlauf**: Dieselben Farben, davor ziehen langsam weiche Wolken vorbei. Wie dicht sie sind, stellst du mit
+     **Wolken** ein, wie schnell sie ziehen, mit **Tempo der Wolken**.
    - **Plasma**: Dieselben Farbwolken, ineinander verwirbelt. Wie stark, stellst du mit **Verwirbelung** ein.
    - **Lichtspiel**: Licht strömt aus der aufgehenden Sonne, als Strahlen, Polarlicht oder Wolken. **Wandel** geht
      vom Polarlicht über Wolken zu Strahlen, **Überlagert** zeigt alle drei zugleich.
