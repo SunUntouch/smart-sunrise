@@ -21,6 +21,12 @@ version scheme existed.
   pulse, resolution and frame rate that all extended effects share. A phone that cannot draw an extended effect shows its
   simple variant. Rotating lists simple and extended effects separately; existing alarms keep their look.
 
+### Changed
+
+- The app and the bridge contain only the languages they are translated into. The few texts that came from libraries in
+  other languages are now in English like the rest, and a phone set to another language first and German second should
+  show German
+
 ### Fixed
 
 - Saving an alarm in the editor, or changing it through the remote control, only writes what was changed there. A skip or

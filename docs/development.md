@@ -38,6 +38,115 @@ Instead, raise the version, add an `AutoMigration`, and commit the exported sche
 
 The templates of alarms live in `TemplateDatabase`, a file of their own with the same `AlarmEntity`, so that a template can never be planned. A new column in `AlarmEntity` therefore needs a new version and an `AutoMigration` there as well.
 
+## Translations
+
+English (`values`) and German (`values-de`) are written by hand and always complete. More languages are planned through
+[Weblate](https://weblate.org); it is not set up yet, so this section describes how it will work.
+
+### What is checked
+
+- Lint does not report missing translations, as it cannot ask for a complete German only. `TranslationsTest` in `app`
+  asks for German instead, for both apps.
+- Wrong placeholders and plurals fail the check in every language: Lint looks at the plain texts and at the quantities a
+  language needs, `TranslationsTest` also at the placeholders in plurals, a missing quantity `other` and blank texts.
+- A text that is removed in English has to be removed from every language in the same change, or Lint stops with
+  `ExtraTranslation`. Also delete the translations of a text that gets other placeholders.
+- `locales_config.xml` of each app lists its languages, and the build puts only these into the APK (`localeFilters`). So
+  the texts of a language can be merged while it is still incomplete, without anyone getting a half translated app. The
+  texts that libraries such as Material 3 bring along are limited to the same languages. Without that, Android would count
+  French as a language of the app because of them, and show English to someone with French first and German second.
+
+### Merging from Weblate
+
+The original of this repository is not on GitHub: a mirror pushes to GitHub and overwrites what is there. **Never merge on
+GitHub**, the next sync would remove it again. The mirror also deletes branches that exist only on GitHub, which closes
+their pull requests. So Weblate must not push to a branch of the repository itself.
+
+Translations arrive in one of two ways:
+
+- **Fetched from Weblate:** Weblate pushes nowhere and offers its repository for reading. This needs no access to GitHub.
+- **As a pull request** from a fork of the Weblate account. It has to be a collaborator for that, as pull requests are
+  limited to collaborators, and in a personal repository a collaborator also gets write access.
+
+```
+# From Weblate: the repository of the component that the others are linked to
+git fetch https://hosted.weblate.org/git/<project>/<component>/ main:weblate
+# Or a pull request, with "github" as a remote for the GitHub repository
+git fetch github pull/<number>/head:weblate
+```
+
+1. **Sender:** a pull request has to come from the account `weblate`, whose profile names `hosted@weblate.org`. Everything
+   else is closed.
+2. **Files:** only translated texts may have changed, so this has to print nothing:
+
+   ```
+   git diff --name-only --no-renames main...weblate | grep -vP '^(app|bridge)/(src/main/res/values-(?!de/)[^/]+/strings\.xml|fastlane/metadata/android/(?!de-DE/|en-US/)[^/]+/(title|short_description|full_description)\.txt)$'
+   ```
+
+3. **Content:** read through `git diff main...weblate`, above all for links, names and instructions that are not in the
+   English text. The short description of a store page has at most 80 characters.
+4. **Merge and check:** merge with a merge commit, never squashed or rebased, and run the [checks](#checks).
+
+   ```
+   git switch main
+   git merge --no-ff weblate -m "Merge translations from Weblate"
+   ./gradlew assembleDebug lintDebug testDebugUnitTest
+   ```
+
+5. **Push** to `origin`. Once the mirror has synced, GitHub marks the pull request as merged by itself, because its commits
+   are then in `main`. Weblate finds its own commits there too and goes on from them.
+6. **Clean up:** `git branch -d weblate`.
+
+Why not squashed or rebased: both make new commits. GitHub would not recognize them and leave the pull request open, and
+Weblate would still have the old ones and run into conflicts. If that ever happens, close the pull request by hand and use
+"Reset and reapply translations" under "Repository maintenance" in Weblate. If a merge has conflicts, solve them in the
+merge commit.
+
+### Settings in Weblate
+
+Four components, of which the last three use the repository of the first (`weblate://<project>/<component>`):
+
+| Component | File mask | Monolingual base file | Format |
+| --- | --- | --- | --- |
+| App | `app/src/main/res/values-*/strings.xml` | `app/src/main/res/values/strings.xml` | Android String Resource |
+| Bridge | `bridge/src/main/res/values-*/strings.xml` | `bridge/src/main/res/values/strings.xml` | Android String Resource |
+| Store page of the app | `app/fastlane/metadata/android/*` | `app/fastlane/metadata/android/en-US` | App store metadata files |
+| Store page of the bridge | `bridge/fastlane/metadata/android/*` | `bridge/fastlane/metadata/android/en-US` | App store metadata files |
+
+- **Repository:** the GitHub mirror over HTTPS, branch `main`. "Edit base file" off: English is changed only here.
+- **Pushing:** to fetch from Weblate, version control system "Git" with an empty push URL. For pull requests, "GitHub pull
+  requests" with an **empty push URL and an empty push branch**, which makes Weblate use a fork. Do not connect the
+  Weblate GitHub App: it pushes its branches into the repository, where the mirror deletes them.
+- **Merge style:** "Merge", so that commits that were already fetched stay the same.
+- **Add-ons:** "Cleanup translation files" (removes texts that are gone in English) and "Remove blank strings", which
+  Weblate adds by itself for Android. Not "Squash Git commits": Weblate itself advises against it when merges wait for a
+  person, and the authors are needed for the credits.
+- **Language filter:** `^(?!(de|ar|ckb|dv|fa|he|iw|ps|sd|ug|ur|yi)(-|$)).+$` leaves out German, which is written here, and
+  the right-to-left languages.
+- **Adding new translation:** "Contact maintainers", so that a language starts only after a request.
+- **Language code style:** "Android style" for the apps, "Google Play metadata style" for the store pages.
+- **Template for new translations:** empty for the apps, the `en-US` folder for the store pages.
+- **Key filter** of the store pages: `^(?!changelogs/.*$).+$`, as the release notes stay in English and German.
+- **Enforced checks:** those for placeholders ("Java format"), missing plurals and XML markup, which then cannot be dismissed.
+- **Translation license:** `GPL-3.0-or-later`.
+- **Updates:** the GitHub webhook `https://hosted.weblate.org/hooks/github/` for pushes, so that Weblate soon sees a merge.
+
+### Adding a language
+
+Once about 90 % of the texts of the app are translated (Weblate shows the share):
+
+1. Add the language to `app/src/main/res/xml/locales_config.xml`. This also puts it into the APK. Do the same in
+   `bridge/` when the bridge is translated as well.
+2. Add it to `AppLanguage` in `domain/SettingsPage.kt`, with its own name as a text like `language_german`
+   (`translatable="false"`) and its line in `AppLanguage.labelRes`. `TranslationsTest` fails if the two lists differ.
+   A tag with a region such as `pt-BR` also needs a change in `AppLanguage.fromTags`, which compares only the language.
+3. With more than about four languages, the row of buttons in the settings has to become a list.
+4. Run the checks and look at the app in the new language on an emulator, also with a large font: cut off buttons, widgets,
+   the alarm screen, plurals. A new language can bring new Lint warnings.
+5. Name the translators in the credits of the README and of the about page (`ui/settings/AboutPage.kt`), if they
+   like. `git log --format='%an' -- '*/values-<language>/strings.xml'` lists them.
+6. Add the language to the features in the README and to the changelog.
+
 ## Testing on a device
 
 The debug build has the application ID `de.sununtouch.smartsunrise.debug` and the name "Smart Sunrise Debug", with an

@@ -11,9 +11,27 @@ project has. So:
   [feature request](.github/ISSUE_TEMPLATE/feature_request.yml) form. A clear description, the app version and the
   Android version help most; a proposed fix in words is welcome too.
 - **Security problems:** report them privately, as described in the [security policy](SECURITY.md).
+- **Translations:** a new language is welcome, see [Translating](#translating).
 - **Your own changes:** the license allows forks. The notes below explain how to build, test and release.
 
 Pull requests on GitHub are limited to collaborators.
+
+### Translating
+
+Smart Sunrise is in English and German. Translations into more languages are planned through
+[Weblate](https://weblate.org), a website where texts are translated in the browser, without any code or pull request.
+The project is not set up there yet. If you would like to translate, please open an issue with the
+[feature request](.github/ISSUE_TEMPLATE/feature_request.yml) form and name the language first, so that nobody
+translates in vain.
+
+- **Unfinished is fine:** a text without a translation shows in English.
+- **When a language comes into the app:** once about 90 % of its texts are translated.
+- **Right-to-left languages** such as Arabic or Hebrew are not possible for now: the screens were never checked for them.
+- **The manual** stays in English and German; only the texts of the two apps and of their store pages are translated.
+- **Placeholders** such as `%1$s` or `%d` stand for a name or a number. They stay as they are, but may move within the
+  sentence.
+- **Credit:** translators are named in the credits of the README and of the app, if they like. Translations are under
+  the same license as the app.
 
 ## Beitragen
 
@@ -29,10 +47,29 @@ kosten, als das Projekt hat. Deshalb:
   die App-Version und die Android-Version; ein Lösungsvorschlag in Worten ist auch willkommen.
 - **Sicherheitsprobleme:** bitte nicht öffentlich, sondern wie in der [Sicherheitsrichtlinie](SECURITY.md)
   beschrieben melden.
+- **Übersetzungen:** Eine neue Sprache ist willkommen, siehe [Übersetzen](#übersetzen).
 - **Eigene Änderungen:** Die Lizenz erlaubt Forks. Die Hinweise unten (auf Englisch) erklären Bauen, Testen und
   Veröffentlichen.
 
 Pull Requests sind auf GitHub auf Mitwirkende (Collaborators) beschränkt.
+
+### Übersetzen
+
+Smart Sunrise gibt es auf Englisch und Deutsch. Übersetzungen in weitere Sprachen sind über
+[Weblate](https://weblate.org) geplant, eine Website, auf der man Texte im Browser übersetzt, ganz ohne Code und ohne
+Pull Request. Dort ist das Projekt noch nicht eingerichtet. Wenn du übersetzen möchtest, öffne bitte zuerst ein Issue mit
+dem Formular [Funktionswunsch](.github/ISSUE_TEMPLATE/feature_request.yml) und nenne die Sprache, damit niemand umsonst
+übersetzt.
+
+- **Unfertig ist in Ordnung:** Ein Text ohne Übersetzung erscheint auf Englisch.
+- **Wann eine Sprache in die App kommt:** sobald etwa 90 % ihrer Texte übersetzt sind.
+- **Sprachen, die von rechts nach links laufen**, etwa Arabisch oder Hebräisch, gehen vorerst nicht: Die Bildschirme
+  wurden dafür nie geprüft.
+- **Das Handbuch** bleibt auf Englisch und Deutsch; übersetzt werden nur die Texte der beiden Apps und ihrer Store-Seiten.
+- **Platzhalter** wie `%1$s` oder `%d` stehen für einen Namen oder eine Zahl. Sie bleiben, wie sie sind, dürfen aber im
+  Satz an eine andere Stelle.
+- **Nennung:** Wer übersetzt, wird auf Wunsch in den Credits der README und der App genannt. Übersetzungen stehen unter
+  derselben Lizenz wie die App.
 
 ---
 
@@ -107,7 +144,9 @@ The app is in English and German from the start, and both are required for every
 
 - No hard-coded text in the UI: every text is a string resource.
 - Each new or changed string goes into both `app/src/main/res/values/strings.xml` (English) and
-  `app/src/main/res/values-de/strings.xml` (German).
+  `app/src/main/res/values-de/strings.xml` (German), those of the bridge app into the same files under `bridge/`.
+- Other languages may be incomplete and are not edited here, see [Translations](docs/development.md#translations). A text
+  that is removed or gets other placeholders in English has to go from every `values-*/strings.xml`.
 - Screen readers need labels too: content descriptions and state texts count as UI texts.
 
 ## Bundled data and media
