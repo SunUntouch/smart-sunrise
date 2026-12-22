@@ -17,7 +17,7 @@ import kotlin.math.sin
  * resolution apart up to about level 17, at 1/2 up to about 14, which the simple fractal already exceeds; the distance to
  * the orbit stays exact at any depth used here.
  *
- * It is moved by [advance] and allocates nothing after its creation. Computing an orbit takes [ORBIT_POINTS] steps, far
+ * It is moved by [advance], which allocates next to nothing. Computing an orbit takes [ORBIT_POINTS] steps, far
  * less than one picture, so it needs no thread of its own.
  */
 class MandelbrotCourse(light: ScreenLight, private val seed: Int) {
@@ -46,9 +46,9 @@ class MandelbrotCourse(light: ScreenLight, private val seed: Int) {
     var orbitLength = 0
         private set
 
-    /** Where the zoom heads for now. */
-    val target: MandelbrotPoint
-        get() = zoom.viewAt(place * jumps).target
+    /** Where the zoom heads for now. Kept, as every picture asks for it several times. */
+    var target: MandelbrotPoint = zoom.viewAt(0).target
+        private set
 
     /** The depth of the picture, as [MandelbrotView.level] but without steps. */
     val level: Double
@@ -83,7 +83,7 @@ class MandelbrotCourse(light: ScreenLight, private val seed: Int) {
         get() = sin(angle)
 
     init {
-        computeOrbit()
+        startPlace()
     }
 
     /** Moves on to the picture at [timeMillis]. A gap, as while the screen was off, does not count. */
@@ -96,8 +96,9 @@ class MandelbrotCourse(light: ScreenLight, private val seed: Int) {
         while (halvings >= halvingsAt(target)) {
             halvings -= halvingsAt(target)
             place++
+            target = zoom.viewAt(place * jumps).target
         }
-        computeOrbit()
+        startPlace()
     }
 
     /** Goes on where [previous] is, so that changing a setting does not start the zoom over. A new seed does. */
@@ -107,7 +108,7 @@ class MandelbrotCourse(light: ScreenLight, private val seed: Int) {
         halvings = previous.halvings
         turn = previous.turn
         lastMillis = previous.lastMillis
-        computeOrbit()
+        startPlace()
     }
 
     /** How long the zoom stays at the first [places] places. */
@@ -118,7 +119,9 @@ class MandelbrotCourse(light: ScreenLight, private val seed: Int) {
     private fun halvingsAt(target: MandelbrotPoint): Int =
         jumps + (depth * (target.deepestLevel - firstLevel - jumps).coerceAtLeast(0)).roundToInt()
 
-    private fun computeOrbit() {
+    /** Heads for the target of [place] and computes its [orbit]. */
+    private fun startPlace() {
+        target = zoom.viewAt(place * jumps).target
         val center = target
         var x = 0.0
         var y = 0.0

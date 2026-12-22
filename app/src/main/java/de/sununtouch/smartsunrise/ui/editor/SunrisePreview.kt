@@ -84,6 +84,7 @@ import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import androidx.compose.ui.window.DialogWindowProvider
 import de.sununtouch.smartsunrise.R
+import de.sununtouch.smartsunrise.ui.common.rememberAnimationsEnabled
 import de.sununtouch.smartsunrise.ui.theme.AppTheme
 import de.sununtouch.smartsunrise.domain.MandelbrotCourse
 import de.sununtouch.smartsunrise.domain.ScreenLight
@@ -116,6 +117,12 @@ private const val REPEAT_PAUSE_MILLIS = 1_000L
 
 /** The preview shows all jumps at this many places of the fractal, before it starts over. */
 private const val PREVIEW_FRACTAL_PLACES = 2
+
+/**
+ * The extended fractal goes deeper and so stays longer: one place takes about as long as [PREVIEW_FRACTAL_PLACES] of the
+ * simple one.
+ */
+private const val PREVIEW_EXTENDED_FRACTAL_PLACES = 1
 
 /** How often the preview looks whether the extended fractal has shown them; its settings may change meanwhile. */
 private const val FRACTAL_CHECK_MILLIS = 250L
@@ -214,8 +221,12 @@ private fun TimeLapseContent(
     val drawnLight = LightPlaySupport.shownLight(light, LightPlaySupport.isAvailable(LocalContext.current, light.effect))
     val currentEffect by rememberUpdatedState(drawnLight.effect)
     val previewPictures by rememberUpdatedState(light.fractalJumps * PREVIEW_FRACTAL_PLACES)
+    // Without animations the zoom stands still, so there is nothing to wait for.
+    val animated = rememberAnimationsEnabled()
     val extendedFractalMillis by rememberUpdatedState(
-        remember(light, effectSeed) { MandelbrotCourse(light, effectSeed).millisFor(PREVIEW_FRACTAL_PLACES) },
+        remember(light, effectSeed, animated) {
+            if (animated) MandelbrotCourse(light, effectSeed).millisFor(PREVIEW_EXTENDED_FRACTAL_PLACES) else 0L
+        },
     )
     // Follows the phone like the alarm screen does, so that the preview shows what the alarm would show.
     val isFlat = rememberDevicePose(enabled = drawnLight.effect == SunriseEffect.RISING_SUN).isFlat
@@ -249,7 +260,7 @@ private fun TimeLapseContent(
             play { progress = it }
             // The zoom needs longer than the sunrise to show anything, so it goes on in full light.
             if (currentEffect == SunriseEffect.MANDELBROT) {
-                snapshotFlow { fractalPicture >= previewPictures }.first { it }
+                snapshotFlow { currentEffect != SunriseEffect.MANDELBROT || fractalPicture >= previewPictures }.first { it }
             }
             while (currentEffect == SunriseEffect.MANDELBROT_EXTENDED &&
                 System.nanoTime() - startNanos < extendedFractalMillis * NANOS_PER_MILLI
