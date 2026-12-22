@@ -3,11 +3,10 @@ package de.sununtouch.smartsunrise.alarm
 import de.sununtouch.smartsunrise.domain.Alarm
 import de.sununtouch.smartsunrise.domain.LightPlayPulse
 import de.sununtouch.smartsunrise.domain.ScreenLight
-import de.sununtouch.smartsunrise.domain.SunriseEffect
 
 /**
- * The sounds the [AudioController]s play right now, with their playback position, so that the light play of the alarm
- * screen can pulse with them (smart-sunrise#104). Service and screen run in the same process; both read and write on
+ * The sounds the [AudioController]s play right now, with their playback position, so that the extended effects of the
+ * alarm screen can pulse with them (smart-sunrise#104). Service and screen run in the same process; both read and write on
  * the main thread, the lock only guards against a stray caller.
  */
 internal object PlayingSounds {
@@ -49,12 +48,12 @@ internal object PlayingSounds {
 }
 
 /**
- * The sounds whose loudness the alarm screen works out ahead of time for the pulse of the light play: the alarm sound
- * and, if it has one, the sound before the alarm. Empty unless [light] is a light play that pulses. A sound that is
- * not chosen plays the system sound at [defaultUri]. Sounds that only a fallback brings are worked out when they start.
+ * The sounds whose loudness the alarm screen works out ahead of time for the pulse of the light: the alarm sound
+ * and, if it has one, the sound before the alarm. Empty unless [light] is an extended effect that pulses. A sound that
+ * is not chosen plays the system sound at [defaultUri]. Sounds that only a fallback brings are worked out when they start.
  */
 internal fun pulseSoundUris(alarm: Alarm, light: ScreenLight?, defaultUri: String): List<String> {
-    if (light?.effect != SunriseEffect.LIGHT_PLAY || light.lightPlayPulse == LightPlayPulse.OFF) return emptyList()
+    if (light?.effect?.isExtended != true || light.lightPlayPulse == LightPlayPulse.OFF) return emptyList()
     val leadUri = if (alarm.leadSound.enabled) alarm.leadSound.uri ?: defaultUri else null
     return listOfNotNull(alarm.sound.uri ?: defaultUri, leadUri).distinct()
 }

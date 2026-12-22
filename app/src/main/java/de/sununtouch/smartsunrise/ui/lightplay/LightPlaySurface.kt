@@ -21,40 +21,43 @@ import de.sununtouch.smartsunrise.domain.SoundPulse
 import de.sununtouch.smartsunrise.domain.SunriseEffect
 
 /**
- * Whether this device can show the light play: it needs OpenGL ES 3.0, which nearly every device from Android 8 on
- * has, and a driver that compiled its shaders. Where it cannot, [shownLight] puts the plasma in its place.
+ * Whether this device can show the extended effects: they need OpenGL ES 3.0, which nearly every device from Android 8
+ * on has, and a driver that compiled their shaders. Where it cannot, [shownLight] puts a simple effect in their place.
  */
 internal object LightPlaySupport {
     private const val GLES_3_0 = 0x30000
     private const val TAG = "LightPlay"
 
     /**
-     * Set once a driver failed; then every light play of this process falls back, the editor preview and the alarm
-     * alike. It is not reset per screen: a device whose driver failed once would likely fail again, and at the alarm a
-     * dark start before the fallback is worse than the plasma right away. Read in composition.
+     * What failed so far in this process; it falls back from then on, in the editor preview and the alarm alike. An
+     * effect whose shaders do not compile falls back alone, a failure of the driver itself takes all with it. It is not
+     * reset per screen: what failed once would likely fail again, and at the alarm a dark start before the fallback is
+     * worse than the simple effect right away. Read in composition.
      */
-    private var hasFailed by mutableStateOf(false)
+    private var failures by mutableStateOf(DrawingFailures())
 
-    /** Whether the light play can be drawn here. */
-    fun isAvailable(context: Context): Boolean {
-        if (hasFailed) return false
+    /** Whether [effect] can be drawn here, which a simple one always can. */
+    fun isAvailable(context: Context, effect: SunriseEffect): Boolean {
+        if (!effect.isExtended) return true
+        if (failures.affect(effect)) return false
         val activityManager = context.getSystemService(ActivityManager::class.java) ?: return false
         return activityManager.deviceConfigurationInfo.reqGlEsVersion >= GLES_3_0
     }
 
     /** Called on the main thread when drawing failed, so that the screen switches to the fallback. */
     fun reportFailure(error: Throwable) {
-        AppLog.e(TAG, "The light play cannot be drawn, showing the plasma instead", error)
-        hasFailed = true
+        val failed = if (error is EffectShaderException) "${error.effect}" else "No extended effect"
+        AppLog.e(TAG, "$failed cannot be drawn, showing the simple variant instead", error)
+        failures = failures.with(error)
     }
 
-    /** [light] as it can be shown: the plasma instead of a light play that is not [available]. */
+    /** [light] as it can be shown: with the simple variant of its effect if that is not [available]. */
     fun shownLight(light: ScreenLight, available: Boolean): ScreenLight =
-        if (light.effect == SunriseEffect.LIGHT_PLAY && !available) light.copy(effect = SunriseEffect.PLASMA) else light
+        if (available) light else light.copy(effect = light.effect.fallback)
 }
 
 /**
- * The view that draws the light play. It asks for a frame at the frame rate of the alarm instead of once per display
+ * The view that draws the extended effects. It asks for a frame at the frame rate of the alarm instead of once per display
  * refresh, as the renderer only draws when asked, and lets the display enlarge a small surface (the scale of the
  * alarm), which costs nothing. Both halve the power against a full-size picture at the display
  * rate many times over (measured in smart-sunrise#104).
@@ -64,7 +67,7 @@ internal object LightPlaySupport {
  */
 internal class LightPlaySurface(context: Context) : GLSurfaceView(context) {
 
-    /** Called on the main thread when the light play cannot be drawn. */
+    /** Called on the main thread when an effect or all of them cannot be drawn. */
     var onFailure: (Throwable) -> Unit = {}
 
     /**
@@ -117,11 +120,16 @@ internal class LightPlaySurface(context: Context) : GLSurfaceView(context) {
         }
     }
 
-    /** Sets what to draw: the style, colors, pulse, size and frame rate of [light], moving or as a still. */
-    fun setLook(light: ScreenLight, moves: Boolean) {
+    /**
+     * Sets what to draw: the effect, colors, pulse, size and frame rate of [light], moving or as a still. [seed] chooses
+     * the pattern of an effect that has one.
+     */
+    fun setLook(light: ScreenLight, seed: Int, moves: Boolean) {
         val end = if (light.fadeBetweenColors) light.endColor else light.startColor
         val rate = ShaderTuning.frameRateOrDefault(light.lightPlayFramesPerSecond)
         renderer.look = LightPlayLook(
+            effect = light.effect,
+            scene = EffectShader.of(light.effect)?.scene(light, seed),
             style = light.lightPlayStyle,
             startColor = rgb(light.startColor),
             endColor = rgb(end),
@@ -214,7 +222,7 @@ internal class LightPlaySurface(context: Context) : GLSurfaceView(context) {
 
     /**
      * Tells the display the frame rate of this surface (Android 11+), so that a 120 Hz panel may run slower while the
-     * light play is in front, which saves power in the display itself.
+     * light is in front, which saves power in the display itself.
      */
     private fun applyRateHint() {
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.R) return

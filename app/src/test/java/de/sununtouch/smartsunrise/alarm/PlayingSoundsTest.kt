@@ -50,6 +50,9 @@ class PlayingSoundsTest {
         assertEquals(listOf("content://song"), pulseSoundUris(alarm, pulsing, DEFAULT))
         assertEquals(emptyList<String>(), pulseSoundUris(alarm, pulsing.copy(lightPlayPulse = LightPlayPulse.OFF), DEFAULT))
         assertEquals(emptyList<String>(), pulseSoundUris(alarm, pulsing.copy(effect = SunriseEffect.PLASMA), DEFAULT))
+        SunriseEffect.EXTENDED.forEach { effect ->
+            assertEquals(pulseSoundUris(alarm, pulsing, DEFAULT), pulseSoundUris(alarm, pulsing.copy(effect = effect), DEFAULT))
+        }
         assertEquals(emptyList<String>(), pulseSoundUris(alarm, null, DEFAULT))
     }
 

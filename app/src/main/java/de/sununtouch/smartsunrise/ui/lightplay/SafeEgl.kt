@@ -14,7 +14,7 @@ import javax.microedition.khronos.egl.EGLDisplay
  * GLSurfaceView sets up EGL on its own GL thread, outside the renderer, and throws there when that fails ("No configs
  * match", "createContext failed"): an uncaught exception on that thread would end the whole process. So the first call
  * on that thread, [chooseConfig], gives the thread a handler of its own for uncaught exceptions ([guard]): the failure
- * is reported, the GL thread ends, and the screen shows the plasma. GLSurfaceView copes with a GL thread that has
+ * is reported, the GL thread ends, and the screen shows a simple effect. GLSurfaceView copes with a GL thread that has
  * ended, as it waits for it only while it still runs. The chooser and the factory themselves never throw: they report
  * a failure and return null or no context, which GLSurfaceView then turns into the exception that the handler takes.
  *

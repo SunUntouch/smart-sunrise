@@ -18,12 +18,14 @@ import de.sununtouch.smartsunrise.domain.ScreenLight
 import de.sununtouch.smartsunrise.ui.common.rememberAnimationsEnabled
 
 /**
- * Draws the light play of [light] on the graphics chip (smart-sunrise#104). It reads the progress of the sunrise
+ * Draws the extended effect of [light] on the graphics chip: the light play (smart-sunrise#104) or one of the others
+ * (smart-sunrise#114). It reads the progress of the sunrise
  * itself before each frame, so that the screen around it is not composed again. It draws only while the screen is
  * resumed, and gives its graphics memory back when paused or left.
  *
  * Callers check [LightPlaySupport.isAvailable] first and show [LightPlaySupport.shownLight] instead where it is not.
  *
+ * @param seed Chooses the pattern, as for the simple effects; the light play has none.
  * @param progress How far the sunrise has come, from 0 to 1.
  * @param pulseSoundUris Sounds to work out ahead of time for the pulse; others are worked out once they play.
  * @param animated False for a still picture that only follows the sunrise, while the system removes animations. The
@@ -33,6 +35,7 @@ import de.sununtouch.smartsunrise.ui.common.rememberAnimationsEnabled
 fun LightPlay(
     light: ScreenLight,
     progress: () -> Float,
+    seed: Int,
     modifier: Modifier = Modifier,
     pulseSoundUris: List<String> = emptyList(),
     animated: Boolean = rememberAnimationsEnabled(),
@@ -72,7 +75,7 @@ fun LightPlay(
         factory = { surface },
         modifier = modifier,
         update = { view ->
-            view.setLook(light, moves = animated)
+            view.setLook(light, seed, moves = animated)
             view.pulses = pulses
         },
     )
