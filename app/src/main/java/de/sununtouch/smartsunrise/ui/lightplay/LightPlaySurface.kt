@@ -81,6 +81,10 @@ internal class LightPlaySurface(context: Context) : GLSurfaceView(context) {
     /** Reads how far the sunrise has come, on the main thread before every frame. */
     var progress: () -> Float = { 0f }
 
+    /** Read like [progress]: how flat the phone lies and how far the effect is turned, see [EffectFrame]. */
+    var flatness: () -> Float = { 0f }
+    var quarterTurns: () -> Float = { 0f }
+
     /** Whether the light pulses with the sound of the alarm that plays. */
     var pulses = false
 
@@ -96,6 +100,8 @@ internal class LightPlaySurface(context: Context) : GLSurfaceView(context) {
         override fun doFrame(frameTimeNanos: Long) {
             if (!isPacing) return
             renderer.progress = progress()
+            renderer.flatness = flatness()
+            renderer.quarterTurns = quarterTurns()
             renderer.pulse = if (pulses && moves) currentPulse(System.nanoTime()) else null
             requestRender()
             val delay = if (moves) {

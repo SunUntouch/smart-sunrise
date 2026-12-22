@@ -117,7 +117,8 @@ fun Sky(
         val effectModifier = Modifier.matchParentSize().keepTallest(tallest)
         when (limitedLight?.effect) {
             SunriseEffect.GRADIENT, null -> Unit
-            SunriseEffect.RISING_SUN -> SunDisc(colors, sunSize, sunTop, sunEnd, animated)
+            // The same small sun for both variants: rays would lie behind the texts of the header.
+            SunriseEffect.RISING_SUN, SunriseEffect.RISING_SUN_EXTENDED -> SunDisc(colors, sunSize, sunTop, sunEnd, animated)
             SunriseEffect.PLASMA -> if (animated) {
                 PlasmaCanvas(limitedLight, SKY_EFFECT_PROGRESS, seed, effectModifier, limitColor)
             } else {

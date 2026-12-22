@@ -19,6 +19,7 @@ import androidx.compose.ui.graphics.nativeCanvas
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.unit.IntSize
 import androidx.core.graphics.createBitmap
+import de.sununtouch.smartsunrise.domain.ExtendedSunScene
 import de.sununtouch.smartsunrise.domain.LightPlayScene
 import de.sununtouch.smartsunrise.domain.MandelbrotZoom
 import de.sununtouch.smartsunrise.domain.PlasmaScene
@@ -68,6 +69,12 @@ fun renderEffectStill(
         SunriseEffect.RISING_SUN -> {
             val frame = SunScene(light).frameAt(SUN_STILL_PROGRESS, width.toFloat(), height.toFloat())
             drawSunFrame(Canvas(bitmap), width.toFloat(), height.toFloat(), frame, sceneryPaint())
+        }
+        SunriseEffect.RISING_SUN_EXTENDED -> {
+            val pixels = IntArray(width * height)
+            ExtendedSunScene(light).fill(pixels, width, height, SUN_STILL_PROGRESS)
+            mapColor?.let { map -> for (index in pixels.indices) pixels[index] = map(pixels[index]) }
+            bitmap.setPixels(pixels, 0, width, 0, 0, width, height)
         }
         // On the processor also for the extended one, as for the light play below.
         SunriseEffect.PLASMA, SunriseEffect.PLASMA_EXTENDED -> {

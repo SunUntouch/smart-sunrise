@@ -58,6 +58,7 @@ the screen, and the alarm screen and the preview share them.
 | Sun | `SunScene` | `SunSceneCanvas` | The frame rate follows the length of the sunrise |
 | Plasma | `PlasmaScene`, `WavePalette` | `PlasmaCanvas` | A small picture scaled up, 15 frames per second on its own clock |
 | Fractal | `MandelbrotZoom`, `WavePalette` | `MandelbrotCanvas` | A new picture only every 20 s at normal speed, enlarged by the screen in between |
+| Extended sun | `SunScene`, `ExtendedSunScene` (values for the shader, stills, text colors) | `ExtendedSunShader`, one pass like the plasma | As the light play, without any buffer |
 | Extended plasma | `PlasmaWaves`, `PlasmaScene` (stills), `WavePalette` | `PlasmaShader`, drawn in one pass by the renderer of the light play | As the light play, without any buffer |
 | Light play | `LightPlayScene` (stills, text colors), `ShaderTuning` | `ui/lightplay`: GLSL ES 3.0 feedback shader on a `GLSurfaceView` | A surface of 1/8, 1/4 or 1/2 the screen size that the display enlarges, a frame rate of 20 to 60 per second asked for by `Choreographer`, nothing drawn while paused; the layered style keeps three feedback buffers |
 
@@ -103,7 +104,13 @@ To add an extended effect:
 4. One composable with its controls beside `ExtendedPlasmaControls`; pulse, resolution and frame rate follow by themselves.
 5. Places the compiler does not name, as they ask for one effect or have an `else`: the colors behind the texts of the
    alarm screen and its turning with the phone (`AlarmScreen`, waves are covered), the header (`Sky`), the sun of the
-   overview (`AlarmOverview`), and the pose and flatness of the preview (`SunrisePreview`). An extended sun needs them all.
+   overview (`AlarmOverview`), and the pose and flatness of the preview (`SunrisePreview`). The extended sun needs them all.
+
+An extended effect that depends on how the phone lies gets `flatness` and `quarterTurns` in its `EffectFrame` and turns its
+own picture: the system draws the surface outside of the layers of Compose, so no layer can turn it.
+
+`ExtendedSunShader` builds its picture from the back to the front with one function per layer (`skyAt`, `withRays`,
+`withSun`), so that a layer in front of the sun can follow them and ask for the color of the sky at any place.
 
 `TestAlarmReceiver` in the debug build takes `--es breakShader <EFFECT>`, which makes the shaders of that effect fail to
 compile, to see its fallback on a device.

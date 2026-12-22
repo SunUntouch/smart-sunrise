@@ -1222,6 +1222,7 @@ internal fun SunriseControls(light: ScreenLight, onChange: (ScreenLight) -> Unit
         SunriseEffect.MANDELBROT -> FractalControls(light, onChange)
         SunriseEffect.LIGHT_PLAY -> LightPlayControls(light, onChange)
         SunriseEffect.PLASMA_EXTENDED -> ExtendedPlasmaControls(light, onChange)
+        SunriseEffect.RISING_SUN_EXTENDED -> ExtendedSunControls(light, onChange)
     }
     if (light.effect.isExtended) SharedExtendedControls(light, onChange)
     EditorDivider()
@@ -1305,6 +1306,29 @@ private fun ExtendedPlasmaControls(light: ScreenLight, onChange: (ScreenLight) -
         valueText = stringResource(R.string.value_percent, effects.plasmaSwirlPercent),
         onValueChange = { onChange(light.copy(extendedEffects = effects.copy(plasmaSwirlPercent = it))) },
     )
+}
+
+/** The settings of the simple sun, which both variants share, and the rays, the shimmer and the glow. */
+@Composable
+private fun ExtendedSunControls(light: ScreenLight, onChange: (ScreenLight) -> Unit) {
+    SunControls(light, onChange)
+    val effects = light.extendedEffects
+    val defaults = ExtendedEffects()
+
+    @Composable
+    fun PercentSlider(label: Int, value: Int, default: Int, changed: (Int) -> ExtendedEffects) = LabeledSlider(
+        label = stringResource(label),
+        value = value,
+        range = ExtendedEffects.PERCENT_RANGE,
+        marks = SliderMarks.of(default, minor = SliderMarks.PERCENT_QUARTERS),
+        valueText = stringResource(R.string.value_percent, value),
+        onValueChange = { onChange(light.copy(extendedEffects = changed(it))) },
+    )
+    PercentSlider(R.string.sunrise_sun_rays, effects.sunRaysPercent, defaults.sunRaysPercent) { effects.copy(sunRaysPercent = it) }
+    PercentSlider(R.string.sunrise_sun_shimmer, effects.sunShimmerPercent, defaults.sunShimmerPercent) {
+        effects.copy(sunShimmerPercent = it)
+    }
+    PercentSlider(R.string.sunrise_sun_glow, effects.sunGlowPercent, defaults.sunGlowPercent) { effects.copy(sunGlowPercent = it) }
 }
 
 /** The style of the light play, a dropdown, as five names do not fit side by side. */
@@ -1526,7 +1550,7 @@ internal fun SunriseEffect.fullLabel(): String {
 internal val SunriseEffect.labelRes: Int
     get() = when (this) {
         SunriseEffect.GRADIENT -> R.string.sunrise_effect_gradient
-        SunriseEffect.RISING_SUN -> R.string.sunrise_effect_sun
+        SunriseEffect.RISING_SUN, SunriseEffect.RISING_SUN_EXTENDED -> R.string.sunrise_effect_sun
         SunriseEffect.PLASMA, SunriseEffect.PLASMA_EXTENDED -> R.string.sunrise_effect_plasma
         SunriseEffect.MANDELBROT -> R.string.sunrise_effect_fractal
         SunriseEffect.LIGHT_PLAY -> R.string.sunrise_effect_light_play

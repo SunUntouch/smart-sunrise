@@ -13,7 +13,7 @@ class ExtendedEffectsTest {
     @Test
     fun `the effects keep their names and order`() {
         assertEquals(
-            listOf("GRADIENT", "RISING_SUN", "PLASMA", "MANDELBROT", "LIGHT_PLAY", "PLASMA_EXTENDED"),
+            listOf("GRADIENT", "RISING_SUN", "PLASMA", "MANDELBROT", "LIGHT_PLAY", "PLASMA_EXTENDED", "RISING_SUN_EXTENDED"),
             SunriseEffect.entries.map { it.name },
         )
     }
@@ -34,6 +34,7 @@ class ExtendedEffectsTest {
         }
         SunriseEffect.SIMPLE.forEach { assertEquals(it, it.simpleVariant) }
         assertEquals(SunriseEffect.PLASMA_EXTENDED, SunriseEffect.PLASMA.extendedVariant)
+        assertEquals(SunriseEffect.RISING_SUN_EXTENDED, SunriseEffect.RISING_SUN.extendedVariant)
         assertNull("the light play has no simple variant", SunriseEffect.LIGHT_PLAY.simpleVariant)
     }
 

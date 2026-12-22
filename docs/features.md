@@ -29,6 +29,7 @@ Each alarm has its own effect. **Simple** effects are computed by the processor,
 
 | Extended | What it shows |
 | --- | --- |
+| **Sun** | The same sun with rays, shimmering air and a softer glow |
 | **Plasma** | The same clouds, swirled into each other |
 | **Light play** | Light flows out of the rising sun and leaves soft trails, drawn on the graphics chip |
 
@@ -43,6 +44,8 @@ All effects can fade between two colors. Switching between simple and extended k
 - Direction: from below or from above
 - Size: constant, growing or shrinking, with its sizes
 - Transition: the width of the glow
+- Extended only: rays (40 % by default), shimmer of hot air at the sun (30 %) and glow, how softly the sun blends into the
+  sky (40 %), each 0 to 100 %
 
 **Plasma**
 

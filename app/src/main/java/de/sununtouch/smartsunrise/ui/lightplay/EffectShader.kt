@@ -32,6 +32,7 @@ internal interface EffectShader {
         /** The shader of [effect], or null for the light play and the simple effects. */
         fun of(effect: SunriseEffect): EffectShader? = when (effect) {
             SunriseEffect.PLASMA_EXTENDED -> PlasmaShader
+            SunriseEffect.RISING_SUN_EXTENDED -> ExtendedSunShader
             SunriseEffect.LIGHT_PLAY,
             SunriseEffect.GRADIENT, SunriseEffect.RISING_SUN, SunriseEffect.PLASMA, SunriseEffect.MANDELBROT,
             -> null
@@ -58,12 +59,23 @@ internal interface EffectScene {
 }
 
 /**
- * When a picture is drawn. What the shader itself needs from the frame (progress, pulse, shape) is in the shared uniforms.
+ * When a picture is drawn, and how the phone lies. Progress and shape are in the shared uniforms as well; they are here for
+ * a scene that works something out from them on the processor.
  *
  * @property timeMillis The time of the picture, the clock of the system as for the simple effects; always 0 while
  * animations are switched off, so that only the sunrise changes the picture.
+ * @property progress How far the sunrise has come, from 0 to 1.
+ * @property aspect Width divided by height of the picture.
+ * @property flatness From 0 for a phone standing upright to 1 for one lying flat.
+ * @property quarterTurns How far the effect is turned clockwise to the edge pointing down, with values between on the way.
  */
-internal class EffectFrame(var timeMillis: Long = 0L)
+internal class EffectFrame(
+    var timeMillis: Long = 0L,
+    var progress: Float = 0f,
+    var aspect: Float = 1f,
+    var flatness: Float = 0f,
+    var quarterTurns: Float = 0f,
+)
 
 /** Sets the uniforms of the program in use by name. A name the program does not have is ignored, as OpenGL does. */
 internal interface UniformWriter {

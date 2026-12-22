@@ -30,6 +30,9 @@ import de.sununtouch.smartsunrise.ui.common.rememberAnimationsEnabled
  * @param pulseSoundUris Sounds to work out ahead of time for the pulse; others are worked out once they play.
  * @param animated False for a still picture that only follows the sunrise, while the system removes animations. The
  * pulse is motion as well and stays off then.
+ * @param flatness From 0 for a phone standing upright to 1 for one lying flat, for the extended sun; read before each frame.
+ * @param quarterTurns How far the sun is turned clockwise to the edge pointing down. The surface itself cannot be turned, as
+ * the system draws it outside of the layers of the screen; read before each frame.
  */
 @Composable
 fun LightPlay(
@@ -39,10 +42,14 @@ fun LightPlay(
     modifier: Modifier = Modifier,
     pulseSoundUris: List<String> = emptyList(),
     animated: Boolean = rememberAnimationsEnabled(),
+    flatness: () -> Float = { 0f },
+    quarterTurns: () -> Float = { 0f },
 ) {
     val context = LocalContext.current
     val lifecycle = LocalLifecycleOwner.current.lifecycle
     val currentProgress by rememberUpdatedState(progress)
+    val currentFlatness by rememberUpdatedState(flatness)
+    val currentQuarterTurns by rememberUpdatedState(quarterTurns)
     val pulses = light.lightPlayPulse != LightPlayPulse.OFF && animated
 
     // The light phase starts minutes before the sound, time enough to work out its loudness in the background.
@@ -54,6 +61,8 @@ fun LightPlay(
         LightPlaySurface(context).apply {
             onFailure = LightPlaySupport::reportFailure
             this.progress = { currentProgress() }
+            this.flatness = { currentFlatness() }
+            this.quarterTurns = { currentQuarterTurns() }
         }
     }
     DisposableEffect(lifecycle, surface) {
