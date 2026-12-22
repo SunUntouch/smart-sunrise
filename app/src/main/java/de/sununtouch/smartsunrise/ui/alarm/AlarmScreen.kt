@@ -6,7 +6,6 @@ import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.BorderStroke
-import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -517,14 +516,16 @@ private fun AlarmContent(
     val statusStyle = type.body.copy(fontSize = 16.sp, lineHeight = 16.sp * 1.3f, shadow = shadow)
 
     // The veil stays transparent unless what passes behind the texts is too different, see AlarmScreenColors.
+    val textVeil = rememberUpdatedState(colors.textVeil)
+    val veil = remember { Modifier.softVeil(VEIL_FADE) { textVeil.value } }
     val texts = @Composable { timeTop: Dp ->
         Column(
             horizontalAlignment = Alignment.CenterHorizontally,
             modifier = Modifier
                 .padding(top = timeTop)
                 .onGloballyPositioned(onTextsPlaced)
-                .background(colors.textVeil, RoundedCornerShape(24.dp))
-                .padding(horizontal = 16.dp, vertical = 8.dp),
+                .padding(horizontal = 16.dp, vertical = 8.dp)
+                .then(veil),
         ) {
             Text(
                 text = clockText(),
@@ -677,6 +678,10 @@ private const val SIDE_COLUMN_CENTER = 0.25f
 private const val TIME_LARGE_SP = 64f
 private const val TITLE_LARGE_SP = 22f
 private const val BUTTON_LINE_HEIGHT = 1.15f
+
+/** How far the veil behind the texts takes to fade out. */
+private val VEIL_FADE = 48.dp
+
 private val SHADOW_COLOR = Color.Black.copy(alpha = 0.5f)
 private val TURNED_PADDING = 16.dp
 private val TASK_PADDING = 24.dp

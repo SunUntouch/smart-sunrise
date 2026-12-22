@@ -10,9 +10,10 @@ import kotlin.math.min
  * everything behind it, the sky as well as the sun disc rising through it. Only at night, while all of that is still
  * dark, the content is mixed back towards the light, and only as far as its limit allows, so that it does not glare.
  *
- * Where the sun disc and the sky behind one element are so different that neither black nor white reaches the limit
- * against both, the element gets the smallest possible veil in the color of the sky behind it ([textScrim],
- * [buttonScrim]), so that it stays readable while the disc passes.
+ * Where what lies behind one element is so different that neither black nor white reaches the limit against all of it,
+ * such as the sun disc and the sky or the valleys and crests of the plasma, the element gets the smallest possible veil
+ * in the color of the sky behind it ([textScrim], [buttonScrim]), or in the typical color of the waves, so that it stays
+ * readable while they pass.
  *
  * All colors are opaque ARGB.
  *
