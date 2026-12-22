@@ -68,6 +68,14 @@ class ExtendedEffectsTest {
     }
 
     @Test
+    fun `a look at the extended effects and back changes nothing`() {
+        SunriseEffect.SIMPLE.forEach { effect ->
+            val light = ScreenLight(effect = effect)
+            assertEquals(effect, light.withVariant(isExtended = true).withVariant(isExtended = false).effect)
+        }
+    }
+
+    @Test
     fun `the way back from the light play leads to the last chosen simple effect`() {
         val light = ScreenLight(effect = SunriseEffect.RISING_SUN).withEffect(SunriseEffect.PLASMA)
             .withEffect(SunriseEffect.MANDELBROT)

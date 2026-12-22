@@ -101,7 +101,9 @@ To add an extended effect:
 3. Its settings: a property with default and range in `ExtendedEffects`, a key in `ExtendedEffectsJson`. What the simple
    variant has already is shared, not copied.
 4. One composable with its controls beside `ExtendedPlasmaControls`; pulse, resolution and frame rate follow by themselves.
-5. The colors behind the texts of the alarm screen (`AlarmScreen`): waves are covered, others need a rule there.
+5. Places the compiler does not name, as they ask for one effect or have an `else`: the colors behind the texts of the
+   alarm screen and its turning with the phone (`AlarmScreen`, waves are covered), the header (`Sky`), the sun of the
+   overview (`AlarmOverview`), and the pose and flatness of the preview (`SunrisePreview`). An extended sun needs them all.
 
 `TestAlarmReceiver` in the debug build takes `--es breakShader <EFFECT>`, which makes the shaders of that effect fail to
 compile, to see its fallback on a device.
