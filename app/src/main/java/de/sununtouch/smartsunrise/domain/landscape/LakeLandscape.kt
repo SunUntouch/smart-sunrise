@@ -139,7 +139,10 @@ vec3 lakeWater(vec2 p, float shore) {
 
     // Two lines behind the swan, and the crests of the rings.
     s = p - lakeSwanPlace(shore);
-    float wake = exp(-pow((abs(s.y) * 3.2 + 0.24 * s.x) * 75.0 / (1.0 - 3.0 * min(s.x, 0.0)), 2.0)) * (1.0 - smoothstep(-0.05, 0.0, s.x)) * exp(s.x * 5.0);
+    float line = (abs(s.y) * 3.2 + 0.24 * s.x) * 75.0 / (1.0 - 3.0 * min(s.x, 0.0));
+    float wake = exp(-line * line) * (1.0 - smoothstep(-0.05, 0.0, s.x)) * exp(s.x * 5.0);
+    // Gone before the swan starts anew on the other side.
+    wake *= 1.0 - smoothstep(0.94, 1.0, landBeat(10.0));
     return mix(water, landAir(p.x), max(0.55 * wake, 0.35 * ring));
 }
 
