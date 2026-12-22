@@ -166,6 +166,91 @@ class AlarmScreenLookTest {
         }
     }
 
+    /** Without a landscape it is what the screen has always taken from the sky and the disc. */
+    @Test
+    fun `without a landscape the backdrop is the plain sun`() {
+        for ((name, light) in lights) {
+            val scene = SunScene(light)
+            for (percent in 0..100 step 5) {
+                for (flat in listOf(0f, 0.5f, 1f)) {
+                    val frame = scene.frameAt(percent / 100f, 360f, 780f, flat)
+                    val moment = SunBackdrop(light).at(percent / 100f, 360f, 780f, flat)
+                    for (box in listOf(Box(40f, 76f, 320f, 330f), Box(24f, 660f, 336f, 756f))) {
+                        assertEquals(
+                            "$name $percent %",
+                            scene.colorsBehind(frame, box.left, box.top, box.right, box.bottom),
+                            moment.colorsBehind(box.left, box.top, box.right, box.bottom),
+                        )
+                        assertEquals(
+                            "$name $percent %",
+                            scene.skyColorAt(frame, (box.left + box.right) / 2, (box.top + box.bottom) / 2),
+                            moment.typicalBehind(box.left, box.top, box.right, box.bottom),
+                        )
+                    }
+                }
+            }
+        }
+    }
+
+    /** Checks every pixel of the still picture, drawn a quarter as large as the screen. */
+    private fun assertLimitsWithLand(light: ScreenLight, width: Int, height: Int, texts: Box, buttons: Box, where: String) {
+        val backdrop = SunBackdrop(light)
+        val scene = ExtendedSunScene(light)
+        val pixels = IntArray(width * height)
+        // The colors behind the glow of the extended sun are an estimate, see `ExtendedSunSceneTest`.
+        val share = if (light.effect.isExtended) 0.9 else 0.99
+        for (percent in 0..100 step 4) {
+            scene.fill(pixels, width, height, percent / 100f)
+            val moment = backdrop.at(percent / 100f, width.toFloat(), height.toFloat(), 0f)
+            fun behind(box: Box) = moment.colorsBehind(box.left, box.top, box.right, box.bottom)
+            fun typical(box: Box) = moment.typicalBehind(box.left, box.top, box.right, box.bottom)
+            val colors = AlarmScreenColors.of(behind(texts), behind(buttons), typical(texts), typical(buttons))
+            fun pixels(box: Box) = sequence {
+                for (y in box.top.toInt() until box.bottom.toInt()) for (x in box.left.toInt() until box.right.toInt()) yield(pixels[y * width + x])
+            }.toSet()
+            for (pixel in pixels(texts)) {
+                val seen = ContrastRule.composite(colors.textScrim, colors.textScrimAlpha.toDouble(), pixel)
+                val contrast = ReadableColor.contrast(colors.time, seen)
+                assertTrue("time at $where $percent %: $contrast", contrast >= ContrastRule.TEXT * share)
+            }
+            for (pixel in pixels(buttons)) {
+                val seen = ContrastRule.composite(colors.buttonScrim, colors.buttonScrimAlpha.toDouble(), pixel)
+                val contrast = ReadableColor.contrast(colors.outline, seen)
+                assertTrue("outline at $where $percent %: $contrast", contrast >= ContrastRule.GRAPHIC * share)
+                val filled = maxOf(ReadableColor.contrast(colors.stopFill, pixel), ReadableColor.contrast(colors.stopEdge, pixel))
+                assertTrue("filled Stop at $where $percent %: $filled", filled >= ContrastRule.GRAPHIC * share)
+            }
+        }
+    }
+
+    @Test
+    fun `the outlined Stop and the texts stay readable in front of a landscape`() {
+        for (landscape in Landscape.AVAILABLE - Landscape.NONE) {
+            for (style in LandscapeStyle.entries) {
+                for ((name, light) in lights) {
+                    for (landHeight in listOf(12, 29, 45)) {
+                        for (effect in listOf(SunriseEffect.RISING_SUN, SunriseEffect.RISING_SUN_EXTENDED)) {
+                            val sun = light.copy(
+                                effect = effect,
+                                // The rays are checked on their own, and here they would only hide the land.
+                                extendedEffects = ExtendedEffects(
+                                    sunRaysPercent = 0,
+                                    sunLandscape = landscape,
+                                    sunLandscapeStyle = style,
+                                    sunLandscapeHeightPercent = landHeight,
+                                ),
+                                sunDirection = if (landHeight == 12) SunDirection.FROM_TOP else SunDirection.FROM_BOTTOM,
+                            )
+                            val where = "$landscape $style $landHeight $name $effect"
+                            assertLimitsWithLand(sun, 90, 195, Box(10f, 19f, 80f, 83f), Box(6f, 165f, 84f, 189f), "$where portrait")
+                            assertLimitsWithLand(sun, 200, 90, Box(10f, 4f, 97f, 86f), Box(103f, 33f, 190f, 57f), "$where landscape")
+                        }
+                    }
+                }
+            }
+        }
+    }
+
     @Test
     fun `the veil only comes where the disc needs it`() {
         val night = 0xFF0A0402.toInt()

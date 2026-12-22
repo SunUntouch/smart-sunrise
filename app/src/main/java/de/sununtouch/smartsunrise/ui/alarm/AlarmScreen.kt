@@ -24,7 +24,6 @@ import androidx.compose.ui.layout.LayoutCoordinates
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.onPlaced
 import de.sununtouch.smartsunrise.domain.SunTurn
-import de.sununtouch.smartsunrise.domain.colorsBehind
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
@@ -71,12 +70,11 @@ import de.sununtouch.smartsunrise.alarm.ActiveRun
 import de.sununtouch.smartsunrise.alarm.RunPhase
 import de.sununtouch.smartsunrise.domain.AlarmScreenColors
 import de.sununtouch.smartsunrise.domain.DismissTask
-import de.sununtouch.smartsunrise.domain.ExtendedSunScene
 import de.sununtouch.smartsunrise.domain.GradientScene
 import de.sununtouch.smartsunrise.domain.LightPlayScene
 import de.sununtouch.smartsunrise.domain.RunStatusKind
 import de.sununtouch.smartsunrise.domain.ScreenLight
-import de.sununtouch.smartsunrise.domain.SunScene
+import de.sununtouch.smartsunrise.domain.SunBackdrop
 import de.sununtouch.smartsunrise.domain.SunriseEffect
 import de.sununtouch.smartsunrise.domain.SunriseFrame
 import de.sununtouch.smartsunrise.domain.SunriseTimeline
@@ -95,7 +93,6 @@ import java.time.format.DateTimeFormatter
 import java.time.format.FormatStyle
 import java.time.temporal.ChronoUnit
 import kotlin.math.abs
-import kotlin.math.min
 import kotlin.random.Random
 
 /**
@@ -252,24 +249,18 @@ internal fun AlarmScreen(
                 // Worked out on every frame, but the screen only composes again when the colors really change.
                 val colors = when {
                     sunLight != null -> {
-                        val scene = remember(sunLight) { SunScene(sunLight) }
-                        val extendedScene = remember(sunLight) {
-                            if (sunLight.effect.isExtended) ExtendedSunScene(sunLight) else null
-                        }
+                        val backdrop = remember(sunLight) { SunBackdrop(sunLight) }
                         // Keyed on the progress state too: a new timeline brings a new one, and the old one stays still.
-                        remember(scene, progress, widthPx, heightPx, isLandscape) {
+                        remember(backdrop, progress, widthPx, heightPx, isLandscape) {
                             derivedStateOf {
                                 val texts = textBounds ?: fallbackBounds(isLandscape, isText = true, widthPx, heightPx)
                                 val buttons = buttonBounds ?: fallbackBounds(isLandscape, isText = false, widthPx, heightPx)
-                                val sunFrame = scene.frameAt(progress.floatValue, widthPx, heightPx, flatness.value)
-                                fun colorsBehind(area: Rect) = extendedScene?.colorsBehind(
-                                    sunFrame, progress.floatValue, min(widthPx, heightPx), area.left, area.top, area.right, area.bottom,
-                                ) ?: scene.colorsBehind(sunFrame, area.left, area.top, area.right, area.bottom)
+                                val moment = backdrop.at(progress.floatValue, widthPx, heightPx, flatness.value)
                                 AlarmScreenColors.of(
-                                    textBackgrounds = colorsBehind(texts),
-                                    buttonBackgrounds = colorsBehind(buttons),
-                                    textSky = scene.skyColorAt(sunFrame, texts.center.x, texts.center.y),
-                                    buttonSky = scene.skyColorAt(sunFrame, buttons.center.x, buttons.center.y),
+                                    textBackgrounds = texts.run { moment.colorsBehind(left, top, right, bottom) },
+                                    buttonBackgrounds = buttons.run { moment.colorsBehind(left, top, right, bottom) },
+                                    textSky = texts.run { moment.typicalBehind(left, top, right, bottom) },
+                                    buttonSky = buttons.run { moment.typicalBehind(left, top, right, bottom) },
                                 )
                             }
                         }
