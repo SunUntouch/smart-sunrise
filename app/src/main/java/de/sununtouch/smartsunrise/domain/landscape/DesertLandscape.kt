@@ -302,6 +302,8 @@ vec3 land(vec2 p, vec3 color) {
                     light.landColor(shadeTone, dune.near, x, sand)
                     bright(dune.near, x)
                     foundUpTo(sand, 0.90f * (1f - 0.35f * ripple), air, mist, found)
+                    // Away from the crest, the shaded side is a little brighter.
+                    foundUpTo(sand, (0.90f + mix(0.08f, 0.22f, dune.near)) * (1f + 0.35f * ripple), air, mist, found)
                     for (channel in 0..2) bright[channel] = mix(sand[channel], bright[channel], dawn)
                     foundUpTo(bright, 1f + ripple, air, mist, found)
                 }
