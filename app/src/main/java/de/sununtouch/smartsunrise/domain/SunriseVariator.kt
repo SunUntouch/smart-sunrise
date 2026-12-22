@@ -62,7 +62,7 @@ object SunriseVariator {
     private fun randomized(light: ScreenLight, random: Random): ScreenLight {
         val largeSize = random.nextInt(MIN_SUN_SIZE, MAX_SUN_SIZE + 1)
         val varied = light.copy(
-            effect = SunriseEffect.entries.random(random),
+            effect = SunriseEffect.AUTOMATIC.random(random),
             sunStyle = SunStyle.entries.random(random),
             sunDirection = SunDirection.entries.random(random),
             sunSizeMode = SunSizeMode.entries.random(random),

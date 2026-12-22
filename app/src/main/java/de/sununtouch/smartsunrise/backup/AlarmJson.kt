@@ -104,6 +104,12 @@ internal object AlarmJson {
         int("leadSoundStartVolumePercent", { it.leadSoundStartVolumePercent }) { e, v -> e.copy(leadSoundStartVolumePercent = v) },
         int("leadSoundEndVolumePercent", { it.leadSoundEndVolumePercent }) { e, v -> e.copy(leadSoundEndVolumePercent = v) },
         boolean("leadSoundBlendRepeats", { it.leadSoundBlendRepeats }) { e, v -> e.copy(leadSoundBlendRepeats = v) },
+        string("screenLightPlayStyle", { it.screenLightPlayStyle }) { e, v -> e.copy(screenLightPlayStyle = v) },
+        string("screenLightPlayPulse", { it.screenLightPlayPulse }) { e, v -> e.copy(screenLightPlayPulse = v) },
+        string("screenLightPlayScale", { it.screenLightPlayScale }) { e, v -> e.copy(screenLightPlayScale = v) },
+        int("screenLightPlayFramesPerSecond", { it.screenLightPlayFramesPerSecond }) { e, v ->
+            e.copy(screenLightPlayFramesPerSecond = v)
+        },
     )
 
     /** The columns that go into the file, in the order they are written. */

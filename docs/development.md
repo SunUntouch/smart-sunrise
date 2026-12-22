@@ -84,7 +84,7 @@ Icons with "Material Icons" in a comment at the top of `res/drawable/ic_*.xml` c
 
 ## License texts
 
-The texts in `res/raw/license_*.txt` are shown on the about page, as the licenses ask for a copy with the app. `license_gpl_3.txt` is a copy of `LICENSE`, and a test checks that they match. A new library with another license needs its text there and a credit in the README and on the about page. All libraries in the app are under the Apache License 2.0, except for `datastore-preferences-external-protobuf`, which contains Protocol Buffers (BSD-3-Clause).
+The texts in `res/raw/license_*.txt` are shown on the about page, as the licenses ask for a copy with the app. `license_gpl_3.txt` is a copy of `LICENSE`, and a test checks that they match. A new library with another license needs its text there and a credit in the README and on the about page. All libraries in the app are under the Apache License 2.0, except for `datastore-preferences-external-protobuf`, which contains Protocol Buffers (BSD-3-Clause). The noise hash in the light play shader comes from webgl-noise (MIT), so its text is there too.
 
 ## Store graphics
 

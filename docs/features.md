@@ -18,7 +18,7 @@ The complete feature list of Smart Sunrise. For a short overview see the [README
 
 ## 🌅 Effects
 
-Each alarm has its own effect, with a choice of four:
+Each alarm has its own effect, with a choice of five:
 
 | Effect | What it shows |
 | --- | --- |
@@ -26,6 +26,7 @@ Each alarm has its own effect, with a choice of four:
 | **Sun** | A sun rises from the edge pointing down, or stands in the middle of a phone lying flat |
 | **Plasma** | Soft clouds of color drift across the screen, different on every run |
 | **Fractal** | An endless zoom into the Mandelbrot set, at a random place on every run |
+| **Light play** | Light flows out of the rising sun and leaves soft trails, drawn on the graphics chip |
 
 All effects can fade between two colors.
 
@@ -53,6 +54,17 @@ All effects can fade between two colors.
 - Quality: 320, 640 or 960 pixels on the short side of the screen, medium by default
 - Automatic rotation
 
+**Light play**
+
+- Style: rays, aurora, clouds, journey (aurora at night, clouds at dawn, rays once the sun is up) or layered (all
+  three at once)
+- Pulse with the sound: off, gentle, medium or strong. The light follows the loudness of the alarm sound and of the
+  sound before the alarm, off by default. The app works out the loudness from the sound file ahead of time, so it
+  needs no microphone.
+- Resolution (1/8, 1/4 or 1/2 of the screen, 1/8 by default) and frame rate (20, 24, 30 or 60 per second, 24 by
+  default): more costs battery, the soft light rarely shows a difference.
+- Phones without OpenGL ES 3.0 show the plasma instead.
+
 </details>
 
 ## 🎛️ Adjust and preview
@@ -73,8 +85,8 @@ An alarm with weekdays can change its look from run to run:
 | Mode | What it does |
 | --- | --- |
 | **Off** | The same look on every run |
-| **Rotate** | Each run shows the next of the chosen effects |
-| **Random** | Effect and settings change on every run, optionally the colors too |
+| **Rotate** | Each run shows the next of the chosen effects; the light play only when ticked |
+| **Random** | Effect and settings change on every run, optionally the colors too; the light play is not drawn |
 | **Per day** | Each weekday has its own look, and a single day can also be random |
 
 Brightness and lead time always stay as set, so an alarm can neither wake you more harshly than chosen nor start

@@ -12,6 +12,7 @@ import android.net.Uri
 import android.os.Build
 import android.os.IBinder
 import android.os.PowerManager
+import android.provider.Settings
 import android.text.format.DateFormat
 import android.widget.Toast
 import de.sununtouch.smartsunrise.data.AppLog
@@ -554,7 +555,8 @@ class SunriseService : Service() {
             SunriseTimeline(light, startAt, run.wake.wakeAt, steps)
         }
         // Snoozing is only offered while ringing. During the light phase, Stop ends the run.
-        val published = ActiveRun(alarm.id, name, RunPhase.LIGHT, canSnooze = false, timeline, alarm.dismissTask)
+        val pulseSounds = pulseSoundUris(alarm, timeline?.light, Settings.System.DEFAULT_ALARM_ALERT_URI.toString())
+        val published = ActiveRun(alarm.id, name, RunPhase.LIGHT, canSnooze = false, timeline, alarm.dismissTask, pulseSounds)
         container.alarmRunStore.publish(published)
 
         val lightStartsAt = listOfNotNull(run.wake.screenStartAt, run.wake.ledStartAt).minOrNull()

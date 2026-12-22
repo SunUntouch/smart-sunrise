@@ -66,6 +66,7 @@ import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.res.painterResource
@@ -95,6 +96,8 @@ import de.sununtouch.smartsunrise.ui.common.LabeledSlider
 import de.sununtouch.smartsunrise.ui.common.LabeledSwitch
 import de.sununtouch.smartsunrise.ui.common.MandelbrotCanvas
 import de.sununtouch.smartsunrise.ui.common.PlasmaCanvas
+import de.sununtouch.smartsunrise.ui.lightplay.LightPlay
+import de.sununtouch.smartsunrise.ui.lightplay.LightPlaySupport
 import de.sununtouch.smartsunrise.ui.common.SunSceneCanvas
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.first
@@ -203,6 +206,7 @@ private fun TimeLapseContent(
     var progress by remember { mutableFloatStateOf(0f) }
     var fractalPicture by remember { mutableIntStateOf(0) }
     val currentEffect by rememberUpdatedState(light.effect)
+    val isLightPlayAvailable = LightPlaySupport.isAvailable(LocalContext.current)
     val previewPictures by rememberUpdatedState(light.fractalJumps * PREVIEW_FRACTAL_PLACES)
     // Follows the phone like the alarm screen does, so that the preview shows what the alarm would show.
     val isFlat = rememberDevicePose(enabled = light.effect == SunriseEffect.RISING_SUN).isFlat
@@ -259,7 +263,10 @@ private fun TimeLapseContent(
         Box(modifier = Modifier.fillMaxSize()) {
             if (light.effect == SunriseEffect.RISING_SUN) {
                 SunSceneCanvas(light, progress, flatness, Modifier.fillMaxSize())
-            } else if (light.effect == SunriseEffect.PLASMA) {
+            } else if (light.effect == SunriseEffect.LIGHT_PLAY && isLightPlayAvailable) {
+                // The real renderer, as a still would not show what this effect is about.
+                LightPlay(light, { progress }, Modifier.fillMaxSize())
+            } else if (light.effect == SunriseEffect.PLASMA || light.effect == SunriseEffect.LIGHT_PLAY) {
                 PlasmaCanvas(light, progress, effectSeed, Modifier.fillMaxSize())
             } else if (light.effect == SunriseEffect.MANDELBROT) {
                 MandelbrotCanvas(

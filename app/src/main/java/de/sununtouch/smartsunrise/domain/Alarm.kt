@@ -213,6 +213,12 @@ data class AlarmVibration(
  * @property sunDirection The edge the sun comes from, in relation to how the phone lies.
  * @property glowPercent Width of the glow around the sun in the range 0..100, from a sharp disc to a
  * glow across the whole sky, for [SunriseEffect.RISING_SUN].
+ * @property lightPlayStyle What the light adds to its picture, for [SunriseEffect.LIGHT_PLAY].
+ * @property lightPlayPulse How strongly the light pulses with the playing sound of the alarm, for
+ * [SunriseEffect.LIGHT_PLAY]. Off by default, as a new optional feature.
+ * @property lightPlayScale How large the computed picture is, for [SunriseEffect.LIGHT_PLAY].
+ * @property lightPlayFramesPerSecond How often the light is drawn, one of [ShaderTuning.FRAME_RATES], for
+ * [SunriseEffect.LIGHT_PLAY].
  */
 data class ScreenLight(
     val enabled: Boolean = true,
@@ -241,6 +247,10 @@ data class ScreenLight(
     val randomColors: Boolean = false,
     val randomSeed: Int = 0,
     val glowPercent: Int = 50,
+    val lightPlayStyle: LightPlayStyle = ShaderTuning.DEFAULT_STYLE,
+    val lightPlayPulse: LightPlayPulse = ShaderTuning.DEFAULT_PULSE,
+    val lightPlayScale: LightPlayScale = ShaderTuning.DEFAULT_SCALE,
+    val lightPlayFramesPerSecond: Int = ShaderTuning.DEFAULT_FRAMES_PER_SECOND,
     val dayLooks: Map<DayOfWeek, ScreenLight> = emptyMap(),
 ) {
     /**
@@ -308,6 +318,22 @@ enum class SunriseEffect {
 
     /** An endless, slow zoom into the Mandelbrot set in the sunrise colors. */
     MANDELBROT,
+
+    /**
+     * Light that flows out of the rising sun and leaves trails, drawn on the graphics chip: each picture is the one
+     * before, moved and dimmed a little, with new light on top (smart-sunrise#104). See [LightPlayStyle].
+     */
+    LIGHT_PLAY,
+    ;
+
+    companion object {
+        /**
+         * The effects the app may pick by itself: the random look and the first choice of a rotation. A newer effect
+         * comes in only where the user chooses it, as new features start switched off. The list is fixed and in its
+         * old order, so the random looks of existing alarms stay what they were before the light play came.
+         */
+        val AUTOMATIC: List<SunriseEffect> = listOf(GRADIENT, RISING_SUN, PLASMA, MANDELBROT)
+    }
 }
 
 /**

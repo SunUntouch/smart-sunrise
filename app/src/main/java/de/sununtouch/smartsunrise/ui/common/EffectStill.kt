@@ -19,6 +19,7 @@ import androidx.compose.ui.graphics.nativeCanvas
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.unit.IntSize
 import androidx.core.graphics.createBitmap
+import de.sununtouch.smartsunrise.domain.LightPlayScene
 import de.sununtouch.smartsunrise.domain.MandelbrotZoom
 import de.sununtouch.smartsunrise.domain.PlasmaScene
 import de.sununtouch.smartsunrise.domain.ScreenLight
@@ -33,6 +34,9 @@ private const val SUN_STILL_PROGRESS = 0.8f
 
 /** The middle of the sunrise, where plasma and fractal show both colors. By the end, the second one is all there is. */
 private const val WAVE_STILL_PROGRESS = 0.55f
+/** The light play shows its sun well up, with the sky already lit. */
+private const val LIGHT_PLAY_STILL_PROGRESS = 0.6f
+
 /** How much deeper the still of the fractal goes than its zoom starts, as a small card needs a close view to show shapes. */
 private const val STILL_EXTRA_DEPTH = 5
 private const val PALETTE_SIZE = 256
@@ -78,6 +82,13 @@ fun renderEffectStill(
             val table = IntArray(PALETTE_SIZE).also { WavePalette(light).fillTable(it, WAVE_STILL_PROGRESS, lightLevel = 1f) }
             mapColor?.let { map -> for (index in table.indices) table[index] = map(table[index]) }
             val pixels = IntArray(width * height) { table[(waves[it] * (PALETTE_SIZE - 1)).toInt()] }
+            bitmap.setPixels(pixels, 0, width, 0, 0, width, height)
+        }
+        SunriseEffect.LIGHT_PLAY -> {
+            // One frame without its trails, computed on the processor: a list of cards needs no graphics context.
+            val pixels = IntArray(width * height)
+            LightPlayScene(light).fill(pixels, width, height, LIGHT_PLAY_STILL_PROGRESS)
+            mapColor?.let { map -> for (index in pixels.indices) pixels[index] = map(pixels[index]) }
             bitmap.setPixels(pixels, 0, width, 0, 0, width, height)
         }
     }

@@ -158,11 +158,15 @@ All das findest du im ausführlichen Editor. Im einfachen Editor tippst du zuers
 1. Tippe im Abschnitt **Sonnenaufgang** auf **Anpassen und Vorschau**. Der Sonnenaufgang läuft jetzt auf dem ganzen
    Bildschirm, schneller als in der Nacht.
 2. Tippe auf **Anpassen**. Ein kleines Fenster öffnet sich. Zieh es an seinem Titel zur Seite, wenn es stört.
-3. Wähle einen von vier Effekten:
+3. Wähle einen von fünf Effekten:
    - **Verlauf**: Der ganze Bildschirm wechselt die Farbe.
    - **Sonne**: Eine Sonne geht vom Rand her auf.
    - **Plasma**: Weiche Farbwolken ziehen über den Bildschirm.
    - **Fraktal**: Ein endloser Zoom in ein buntes Muster.
+   - **Lichtspiel**: Licht strömt aus der aufgehenden Sonne, als Strahlen, Polarlicht oder Wolken. **Wandel** geht
+     vom Polarlicht über Wolken zu Strahlen, **Überlagert** zeigt alle drei zugleich. Mit **Im Takt des Tons
+     pulsieren** (Aus, Sanft, Mittel, Stark) bewegt es sich mit dem Weckton. **Auflösung** und **Bildrate** kannst du
+     erhöhen, das kostet aber mehr Akku.
 
    Jeder Effekt hat darunter ein paar eigene Einstellungen.
 4. Tippe auf einen runden Farbknopf, um eine Farbe im Farbkreis zu wählen. Ist **Zwischen zwei Farben überblenden**
@@ -183,8 +187,9 @@ Ein Wecker mit Tagen kann jeden Morgen anders aussehen. Wähle im Abschnitt **So
 Tag zu Tag**:
 
 - **Aus**: jeden Tag dasselbe Aussehen.
-- **Rotieren**: Jeder Tag zeigt den nächsten der Effekte, die du ankreuzt.
-- **Zufall**: jeden Tag ein neuer Effekt. Schalte **Auch zufällige Farben** ein, wenn auch die Farben wechseln sollen.
+- **Rotieren**: Jeder Tag zeigt den nächsten der Effekte, die du ankreuzt. Das Lichtspiel ist nur dabei, wenn du es
+  ankreuzt.
+- **Zufall**: jeden Tag ein neuer Effekt aus Verlauf, Sonne, Plasma und Fraktal. Schalte **Auch zufällige Farben** ein, wenn auch die Farben wechseln sollen.
 - **Pro Tag**: Jeder Wochentag bekommt sein eigenes Aussehen. Den Tag wählst du in der Vorschau unter **Anpassen und
   Vorschau**. Dort gibt es auch **Zufall an diesem Tag**, und mit **Auf alle Tage anwenden** übernimmst du ein
   Aussehen für alle Tage.

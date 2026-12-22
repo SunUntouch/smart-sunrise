@@ -115,11 +115,31 @@ class SunriseVariatorTest {
     }
 
     @Test
-    fun `other days give other looks and every effect`() {
+    fun `other days give other looks and every effect the app may pick by itself`() {
         val results = days.map { SunriseVariator.lightFor(alarm(random), it) }
 
         assertTrue(results.toSet().size > 50)
-        assertEquals(SunriseEffect.entries.toSet(), results.map { it.effect }.toSet())
+        assertEquals(SunriseEffect.AUTOMATIC.toSet(), results.map { it.effect }.toSet())
+    }
+
+    /** New effects start switched off: the light play is never drawn unasked. */
+    @Test
+    fun `the random look never picks the light play`() {
+        val effects = (0 until 2000).map { SunriseVariator.randomSample(random, seed = it).effect }
+        assertTrue(SunriseEffect.LIGHT_PLAY !in effects)
+        assertEquals(SunriseEffect.AUTOMATIC, SunriseEffect.entries.take(SunriseEffect.AUTOMATIC.size))
+    }
+
+    /**
+     * The looks of existing random alarms stay what they were before the light play came (release 1.1.0): pinned
+     * values of a few days.
+     */
+    @Test
+    fun `existing random alarms keep their looks`() {
+        val looks = days.take(8).map { SunriseVariator.lightFor(alarm(random), it) }
+        assertEquals(PINNED_EFFECTS, looks.map { it.effect.name })
+        assertEquals(PINNED_SUN_SIZES, looks.map { it.sunSizePercent })
+        assertEquals(PINNED_STYLES, looks.map { it.sunStyle.name })
     }
 
     @Test
@@ -241,3 +261,10 @@ class SunriseVariatorTest {
         }
     }
 }
+
+/** What release 1.1.0 draws for the random alarm of the test on its first eight days, before the light play. */
+private val PINNED_EFFECTS =
+    listOf("GRADIENT", "MANDELBROT", "RISING_SUN", "PLASMA", "RISING_SUN", "PLASMA", "GRADIENT", "MANDELBROT")
+private val PINNED_SUN_SIZES = listOf(12, 94, 15, 91, 88, 43, 63, 80)
+private val PINNED_STYLES =
+    listOf("CLASSIC", "CLASSIC", "CLASSIC", "CLASSIC", "CLASSIC", "CLASSIC", "NATURAL", "NATURAL")

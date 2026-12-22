@@ -5,6 +5,7 @@ import androidx.room.Room
 import androidx.test.core.app.ApplicationProvider
 import de.sununtouch.smartsunrise.domain.DismissTask
 import de.sununtouch.smartsunrise.domain.RingBehavior
+import de.sununtouch.smartsunrise.domain.ShaderTuning
 import de.sununtouch.smartsunrise.domain.SunriseEffect
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
@@ -43,6 +44,10 @@ class AlarmDatabaseMigrationTest {
             assertEquals(0, alarm.unansweredRuns)
             assertEquals(false, alarm.deleteAfterRinging)
             assertEquals(SunriseEffect.GRADIENT, alarm.screenLight.effect)
+            assertEquals(ShaderTuning.DEFAULT_STYLE, alarm.screenLight.lightPlayStyle)
+            assertEquals(ShaderTuning.DEFAULT_PULSE, alarm.screenLight.lightPlayPulse)
+            assertEquals(ShaderTuning.DEFAULT_SCALE, alarm.screenLight.lightPlayScale)
+            assertEquals(ShaderTuning.DEFAULT_FRAMES_PER_SECOND, alarm.screenLight.lightPlayFramesPerSecond)
             assertEquals(DismissTask(), alarm.dismissTask)
         } finally {
             database.close()

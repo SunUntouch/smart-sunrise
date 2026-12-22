@@ -61,7 +61,7 @@ private const val HILLS_VIEW_HEIGHT = 40f
  *
  * Performance: the sun is a gradient and a disc, which costs nothing. The plasma moves at 15 frames per second on a
  * picture of 64 pixels along its short side, about as much as a small list scroll; the fractal is always a still,
- * as its zoom would need a full computation per frame. With the system setting "Remove animations" the sun does not
+ * as its zoom would need a full computation per frame, and so is the light play. With the system setting "Remove animations" the sun does not
  * rise and the plasma stands still.
  *
  * @param light The sunrise of the next alarm, or null for the color of the app (then without an effect).
@@ -122,7 +122,8 @@ fun Sky(
             } else {
                 EffectStill(limitedLight, seed, effectModifier, limitColor)
             }
-            SunriseEffect.MANDELBROT -> EffectStill(limitedLight, seed, effectModifier, limitColor)
+            // The light play needs a graphics context of its own, too much for a header: always a still, like the fractal.
+            SunriseEffect.MANDELBROT, SunriseEffect.LIGHT_PLAY -> EffectStill(limitedLight, seed, effectModifier, limitColor)
             SunriseEffect.GRADIENT, null -> Unit
         }
         if (showHills) Hills(scheme.surface, Modifier.align(Alignment.BottomCenter))

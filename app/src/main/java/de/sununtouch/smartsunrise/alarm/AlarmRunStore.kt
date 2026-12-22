@@ -31,6 +31,8 @@ enum class NextRun {
  *
  * @property timeline The sunrise, or null if the alarm has no screen light.
  * @property dismissTask What stopping needs, which the screen asks for before it sends the stop.
+ * @property pulseSoundUris The sounds of this run whose loudness the screen works out ahead of time, for a light play
+ * that pulses with them, see [pulseSoundUris]; empty otherwise.
  */
 data class ActiveRun(
     val alarmId: Long,
@@ -39,6 +41,7 @@ data class ActiveRun(
     val canSnooze: Boolean,
     val timeline: SunriseTimeline?,
     val dismissTask: DismissTask = DismissTask(),
+    val pulseSoundUris: List<String> = emptyList(),
 )
 
 /**

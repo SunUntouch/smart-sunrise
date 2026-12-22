@@ -17,6 +17,9 @@ import de.sununtouch.smartsunrise.domain.DismissTaskLevel
 import de.sununtouch.smartsunrise.domain.FractalQuality
 import de.sununtouch.smartsunrise.domain.LeadSound
 import de.sununtouch.smartsunrise.domain.LedLight
+import de.sununtouch.smartsunrise.domain.LightPlayPulse
+import de.sununtouch.smartsunrise.domain.LightPlayScale
+import de.sununtouch.smartsunrise.domain.LightPlayStyle
 import de.sununtouch.smartsunrise.domain.RingBehavior
 import de.sununtouch.smartsunrise.domain.ScheduledRun
 import de.sununtouch.smartsunrise.domain.ScheduledWake
@@ -78,6 +81,15 @@ class TestAlarmReceiver : BroadcastReceiver() {
                     fractalQuality = intent.getStringExtra("quality")?.let(FractalQuality::valueOf)
                         ?: light.fractalQuality,
                     fractalRotation = intent.getBooleanExtra("rotation", false),
+                    // For example --es effect LIGHT_PLAY --es lightPlayStyle JOURNEY --es lightPlayPulse GENTLE
+                    // --es lightPlayScale QUARTER --ei lightPlayFps 30.
+                    lightPlayStyle = intent.getStringExtra("lightPlayStyle")?.let(LightPlayStyle::valueOf)
+                        ?: light.lightPlayStyle,
+                    lightPlayPulse = intent.getStringExtra("lightPlayPulse")?.let(LightPlayPulse::valueOf)
+                        ?: light.lightPlayPulse,
+                    lightPlayScale = intent.getStringExtra("lightPlayScale")?.let(LightPlayScale::valueOf)
+                        ?: light.lightPlayScale,
+                    lightPlayFramesPerSecond = intent.getIntExtra("lightPlayFps", light.lightPlayFramesPerSecond),
                 )
             },
             ledLight = LedLight(enabled = ledAt != null, gradual = intent.getBooleanExtra("ledGradual", false)),

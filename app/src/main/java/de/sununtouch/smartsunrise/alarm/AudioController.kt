@@ -167,6 +167,8 @@ class AudioController(private val context: Context, private val scope: Coroutine
 
         setGain(gainOverride ?: VolumeCurve.gainAt(sound, 0))
         mediaPlayer.start()
+        // Reads whichever player is current, so it follows the blended repeats on its own.
+        PlayingSounds.started(this, uri.toString()) { player?.currentPosition }
 
         if (gainOverride == null && sound.fadeInEnabled && sound.fadeInSeconds > 0) fadeIn(sound)
         if (sound.blendRepeats && mediaPlayer.duration >= MIN_BLEND_LENGTH_MILLIS) blendRepeats(uri, startMillis, onFailure)
@@ -250,6 +252,7 @@ class AudioController(private val context: Context, private val scope: Coroutine
     }
 
     private fun releasePlayer() {
+        PlayingSounds.stopped(this)
         player?.setOnErrorListener(null)
         player?.release()
         player = null

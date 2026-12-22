@@ -58,8 +58,42 @@ the screen, and the alarm screen and the preview share them.
 | Sun | `SunScene` | `SunSceneCanvas` | The frame rate follows the length of the sunrise |
 | Plasma | `PlasmaScene`, `WavePalette` | `PlasmaCanvas` | A small picture scaled up, 15 frames per second on its own clock |
 | Fractal | `MandelbrotZoom`, `WavePalette` | `MandelbrotCanvas` | A new picture only every 20 s at normal speed, enlarged by the screen in between |
+| Light play | `LightPlayScene` (stills, text colors), `ShaderTuning` | `ui/lightplay`: GLSL ES 3.0 feedback shader on a `GLSurfaceView` | A surface of 1/8, 1/4 or 1/2 the screen size that the display enlarges, a frame rate of 20 to 60 per second asked for by `Choreographer`, nothing drawn while paused; the layered style keeps three feedback buffers |
 
 The stills on the alarm cards and the widget come from `renderEffectStill`.
+
+The pulse of the light play needs no microphone: `SoundEnvelopes` decodes the alarm sound once with `MediaCodec` into
+its loudness, 50 values per second, while the light phase runs, and the screen reads that envelope at the playback
+position that `AudioController` publishes in `PlayingSounds`. A sound that cannot be decoded simply gives no pulse.
+The default alarm sound (`content://settings/system/alarm_alert`) cannot be opened by `MediaExtractor` itself, so
+`SoundEnvelopes` reads it the way `MediaPlayer` does: the copy the system keeps of it (`alarm_alert_cache`), then the
+sound the setting points to.
+
+### Light play styles as snippets
+
+Each style of the light play is a `LightPlaySnippet`: a piece of GLSL ES 3.00 with a fixed contract, so that the
+built-in styles are building blocks and a style of one's own could later be checked and compiled the same way. A
+snippet defines exactly three functions:
+
+| Function | Meaning |
+| --- | --- |
+| `float decay()` | How much of the old light stays per 1/30 s, below 1 |
+| `vec2 warp(vec2 uv, float amount)` | Where a pixel takes the old picture from after `amount` thirtieths of a second |
+| `vec3 light(vec2 uv, vec2 p)` | The light added per 1/30 s; `p` is the position relative to the sun |
+
+It may use only the shared uniforms (`uTime`, `uProgress`, `uAspect`, `uStep`, `uFeedback`, `uBeat`, `uLevel`,
+`uStartColor`, `uEndColor`) and helpers (`sunCenter`, `fromSun`, `sunColor`, `hash`, `noise`) of
+`LightPlayShaders.HEADER`; its own helpers start with its name. A program is the header, the snippet and a common
+main (feedback, decay step, new light); the present pass adds the sky, the sun disc and the tone mapping.
+
+- **Rays, aurora, clouds:** one snippet each, one program each.
+- **Journey:** a generated wrapper renames the three snippets' functions with the preprocessor (`rays_warp`, ...) and
+  blends decay, warp and light by weights over the progress, in one feedback picture.
+- **Layered:** the three single programs, each into a feedback pair of its own, added up in the present pass. Its
+  still uses a wrapper that adds the three lights.
+
+Programs are built on first use. One that fails to compile or link makes the screen fall back to the plasma, so a
+broken snippet never leaves the alarm dark.
 
 ## Other building blocks
 

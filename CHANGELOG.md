@@ -10,6 +10,13 @@ version scheme existed.
 
 ## [Unreleased]
 
+### Added
+
+- A fifth light effect, Light play: light flows out of the rising sun and leaves soft trails, in the styles rays,
+  aurora, clouds, journey (from aurora to rays) or layered, drawn on the graphics chip. It can pulse with the alarm
+  sound in three strengths (off by default, no microphone needed); resolution and frame rate can be set per alarm.
+  Phones without OpenGL ES 3.0 show the plasma instead.
+
 ## [1.1.0] - 2026-12-22
 
 ### Added
