@@ -56,7 +56,9 @@ import java.time.temporal.ChronoUnit
 class TestAlarmReceiver : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent) {
         if (intent.getBooleanExtra("stop", false)) {
-            context.startService(SunriseService.stopIntent(context, null))
+            // Without a run the app may be in the background, where Android forbids to start the service.
+            runCatching { context.startService(SunriseService.stopIntent(context, null)) }
+                .onFailure { Log.w(TAG, "Nothing to stop", it) }
             return
         }
         val container = (context.applicationContext as SmartSunriseApplication).container

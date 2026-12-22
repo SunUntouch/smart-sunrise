@@ -2,7 +2,7 @@ package de.sununtouch.smartsunrise.domain
 
 /**
  * The settings that only the extended effects have (smart-sunrise#114), next to what they share with their simple
- * variants and with each other (pulse, resolution and frame rate, see [ScreenLight]).
+ * variants and with each other (pulse, frame rate and, but for the fractal, resolution, see [ScreenLight]).
  *
  * All of it is stored as one JSON text (`ExtendedEffectsJson`), so that a new setting needs no new version of the
  * database: add a property with its default and range here, and its key there.

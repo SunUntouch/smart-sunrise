@@ -18,7 +18,7 @@ version scheme existed.
   Phones without OpenGL ES 3.0 show the plasma instead.
 - Extended effects: "Adjust" now starts with a choice of Simple or Extended, with a list of the effects below it. The
   first extended effect beside the light play is Plasma, drawn on the graphics chip, with an adjustable swirl and the
-  pulse, resolution and frame rate that all extended effects share. A phone that cannot draw an extended effect shows its
+  pulse, resolution (but for the fractal) and frame rate that all extended effects share. A phone that cannot draw an extended effect shows its
   simple variant. Rotating lists simple and extended effects separately; existing alarms keep their look.
 - Extended Sun: the rising sun with rays, shimmering air and a softer glow, each adjustable from 0 to 100 %, and
   the pulse with the alarm sound. Style, direction, size and transition are those of the simple sun, and it follows a

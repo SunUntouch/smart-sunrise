@@ -253,7 +253,8 @@ data class AlarmVibration(
  * @property lightPlayStyle What the light adds to its picture, for [SunriseEffect.LIGHT_PLAY].
  * @property lightPlayPulse How strongly the light pulses with the playing sound of the alarm, shared by all extended
  * effects like the two below, which came with the light play. Off by default, as a new optional feature.
- * @property lightPlayScale How large the computed picture is, for all extended effects.
+ * @property lightPlayScale How large the computed picture is, for all extended effects but the fractal, which
+ * has its [fractalQuality].
  * @property lightPlayFramesPerSecond How often the light is drawn, one of [ShaderTuning.FRAME_RATES], for all extended
  * effects.
  * @property extendedEffects What only the extended effects have, see [ExtendedEffects].

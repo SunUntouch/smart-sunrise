@@ -58,8 +58,8 @@ internal object LightPlaySupport {
 
 /**
  * The view that draws the extended effects. It asks for a frame at the frame rate of the alarm instead of once per display
- * refresh, as the renderer only draws when asked, and lets the display enlarge a small surface (the scale of the
- * alarm), which costs nothing. Both halve the power against a full-size picture at the display
+ * refresh, as the renderer only draws when asked, and lets the display enlarge a small surface (see
+ * [ShaderTuning.pictureSize]), which costs nothing. Both halve the power against a full-size picture at the display
  * rate many times over (measured in smart-sunrise#104).
  *
  * The owner calls [resume] and [pause] with the lifecycle; while paused, or once off the window, nothing is drawn and

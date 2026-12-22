@@ -1384,8 +1384,8 @@ private fun LightPlayControls(light: ScreenLight, onChange: (ScreenLight) -> Uni
 }
 
 /**
- * What all extended effects share: the pulse with the sound (off by default), and the size and rate of the pictures. At
- * the end a note if this device cannot draw the chosen effect.
+ * What all extended effects share: the pulse with the sound (off by default), and the size (not for the fractal)
+ * and rate of the pictures. At the end a note if this device cannot draw the chosen effect.
  */
 @Composable
 private fun SharedExtendedControls(light: ScreenLight, onChange: (ScreenLight) -> Unit) {
