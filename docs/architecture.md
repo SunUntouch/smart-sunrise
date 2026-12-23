@@ -61,7 +61,7 @@ the screen, and the alarm screen and the preview share them.
 | Fractal | `MandelbrotZoom`, `WavePalette` | `MandelbrotCanvas` | A new picture only every 20 s at normal speed, enlarged by the screen in between |
 | Extended sun | `SunScene`, `ExtendedSunScene` (values for the shader, stills, text colors) | `ExtendedSunShader`, one pass like the plasma | As the light play, without any buffer |
 | Extended plasma | `PlasmaWaves`, `PlasmaScene` (stills), `WavePalette` | `PlasmaShader`, drawn in one pass by the renderer of the light play | As the light play, without any buffer |
-| Extended fractal | `MandelbrotCourse` (zoom and reference orbit), `MandelbrotZoom` (stills), `WavePalette` | `MandelbrotShader`, drawn in two passes while it moves by the renderer of the light play | As the light play, with one feedback pair; a pixel stops early where the rings are finer than the picture, at most after 560 steps |
+| Extended fractal | `MandelbrotCourse` (zoom and reference orbit), `MandelbrotZoom` (stills), `WavePalette` | `MandelbrotShader`, drawn by the renderer of the light play, in two passes while it moves | As the light play, with one feedback pair; a pixel stops early where the rings are finer than the picture, at most after 560 steps |
 | Light play | `LightPlayScene` (stills, text colors), `ShaderTuning` | `ui/lightplay`: GLSL ES 3.0 feedback shader on a `GLSurfaceView` | A surface of 1/8, 1/4 or 1/2 the screen size that the display enlarges, a frame rate of 20 to 60 per second asked for by `Choreographer`, nothing drawn while paused; the layered style keeps three feedback buffers |
 
 The stills on the alarm cards and the widget come from `renderEffectStill`.
@@ -74,7 +74,8 @@ the orbit starts over on the orbit with its whole value, which keeps the result 
 Its fine threads are thinner than a pixel, so each picture samples different ones, and a higher resolution flickers just as much. A
 moving picture is therefore mixed with the one before (temporal antialiasing, `SmoothedSource`): 80 % of the old picture,
 moved along by the known zoom and turn, and 20 % of a new one that looks at a slightly different spot of each pixel. Only
-the height of the wave is kept, with 10 bits; the colors come in a second pass, so the pulse and the sunrise do not lag.
+the height of the wave is kept, with 10 bits; the colors come in a second pass, so the pulse and the sunrise do not lag. The old
+picture is read with a Catmull-Rom filter, as a linear one would blur it a little more with every picture.
 
 The pulse of the extended effects needs no microphone: `SoundEnvelopes` decodes the alarm sound once with `MediaCodec` into
 its loudness, 50 values per second, while the light phase runs, and the screen reads that envelope at the playback
