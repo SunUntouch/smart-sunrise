@@ -2,7 +2,7 @@
   <img src="docs/icon.svg" alt="The Smart Sunrise icon, a sun rising over the horizon" width="96">
   <h1>Smart Sunrise</h1>
   <p>An Android alarm clock that wakes you gradually<br>with screen light, the camera LED and sound,<br>with a world clock, stopwatch, timer and clock widget.</p>
-  <p><strong>Version 1.1.0</strong> · Android 8.0 and newer · Works without internet access</p>
+  <p><strong>Version 1.2.0</strong> · Android 8.0 and newer · Works without internet access</p>
 </div>
 
 <p align="center"><img src="app/fastlane/metadata/android/en-US/images/phoneScreenshots/1_alarm.png" alt="The alarm screen at 6:45 with an orange sun rising, waking at 7:00" width="280"></p>

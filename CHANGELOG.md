@@ -10,47 +10,40 @@ version scheme existed.
 
 ## [Unreleased]
 
+## [1.2.0] - 2026-12-23
+
+The sunrise looks better, and existing alarms keep their look.
+
 ### Added
 
-- A fifth light effect, Light play: light flows out of the rising sun and leaves soft trails, in the styles rays,
-  aurora, clouds, journey (from aurora to rays) or layered, drawn on the graphics chip. It can pulse with the alarm
-  sound in three strengths (off by default, no microphone needed); resolution and frame rate can be set per alarm.
-  Phones without OpenGL ES 3.0 show the plasma instead.
-- Extended effects: "Adjust" now starts with a choice of Simple or Extended, with a list of the effects below it. The
-  first extended effect beside the light play is Plasma, drawn on the graphics chip, with an adjustable swirl and the
-  pulse, resolution (but for the fractal) and frame rate that all extended effects share. A phone that cannot draw an
-  extended effect shows its simple variant. Rotating lists simple and extended effects separately; existing alarms
-  keep their look.
-- Extended Sun: the rising sun with rays, shimmering air and a softer glow, each adjustable from 0 to 100 %, and
-  the pulse with the alarm sound. Style, direction, size and transition are those of the simple sun, and it follows a
-  phone that lies flat or stands on its side as well.
-- Extended Fractal: the zoom is computed anew for every picture on the graphics chip, so that it moves evenly and stays
-  sharp. The new setting Depth lets it go deeper at each place than the simple fractal. How fine the picture is follows
-  the quality, as with the simple fractal. Each picture is mixed with the one before, so that fine threads do not flicker.
-- Extended Fade: soft clouds drift slowly across the colors, with adjustable thickness and speed. Fine noise hides the
-  steps between dark shades in the first minutes. With clouds at 0 % it looks like the simple Fade.
-- Landscapes for the Sun: it can rise over the sea, a desert, a forest, a lake, a city, low mountains or high mountains,
-  as a silhouette or in haze. Height and haze are adjustable. The simple Sun shows a still picture, in the extended one
-  the landscape moves: waves reflect the light, a caravan walks on, mist drifts by and windows light up. Off by default.
-- Start without a bright moment, in the settings of the alarms: some phones light up at their normal brightness for a
-  moment before the sunrise. With this, the display only turns on once the dark alarm screen is ready. Needs the
-  permission to display over other apps. Off by default.
+- Extended effects: Sun, Fade, Plasma and Fractal can also be drawn on the graphics chip. The sun gets rays, shimmering
+  air and a softer glow, soft clouds drift across the fade, the plasma swirls, and the fractal moves evenly, stays sharp
+  and goes deeper. "Adjust" starts with the choice of Simple or Extended. A phone that cannot draw an extended effect
+  shows its simple variant. On a Poco F5 Pro the extended effects took less than 1 % more battery in half an hour of
+  light with the default settings; other phones and the warmth of the phone over the whole light were not measured. The
+  extended fractal with high quality and 60 pictures per second can take up to 10 % in that time
+- Landscapes for the sun: it can rise over the sea, a desert, a forest, a lake, a city, low mountains or high mountains,
+  as a silhouette or in haze. In the extended sun the landscape moves. Off by default
+- Light play, an effect of its own: light flows out of the rising sun as rays, an aurora or clouds, one after the other
+  or all at once
+- Extended effects can pulse with the alarm sound in three strengths. This needs no microphone. Off by default
+- Start without a bright moment, in the settings of the alarms: some phones light up for a moment before the sunrise.
+  With this, the display only turns on once the dark alarm screen is ready. It needs the new permission to display over
+  other apps, which the app uses for nothing else and only asks for when this is switched on. Off by default
 
 ### Changed
 
-- The app and the bridge contain only the languages they are translated into. The few texts that came from libraries in
-  other languages are now in English like the rest, and a phone set to another language first and German second should
-  show German
-- New alarms start with the extended sun. Existing alarms keep their look, and Simple can be chosen at any time
+- New alarms start with the extended sun. Existing alarms and templates keep their look, and Simple can be chosen at any
+  time
+- A phone set to a language the app does not have, with German second, now shows the app in German instead of English.
+  The few texts that came from libraries no longer appear in languages the app does not have
 
 ### Fixed
 
-- Saving an alarm in the editor, or changing it through the remote control, only writes what was changed there. A skip or
-  a switch from the list or a notification while the editor was open is no longer undone
-- On the alarm screen with the light play, the plasma or the fractal, simple or extended, the texts and the outlined
-  buttons stay readable where a darker or brighter part of the picture passes behind them: where needed, they get a
-  veil, as with the sun
-- The veil behind the texts of the alarm screen fades out softly instead of ending in a box, also with the sun
+- Skipping an alarm or switching it on or off while its editor was open is no longer undone by saving. The editor and the
+  remote control only write what was changed there
+- On the alarm screen the texts and buttons stay readable where a darker or brighter part of the plasma or the fractal
+  passes behind them, and the veil behind the texts fades out softly instead of ending in a box
 
 ## [1.1.0] - 2026-12-22
 

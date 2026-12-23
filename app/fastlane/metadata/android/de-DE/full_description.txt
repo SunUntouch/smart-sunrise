@@ -3,7 +3,8 @@
 <p><b>Wecker</b></p>
 <ul>
 <li>Einmalig oder an gewählten Wochentagen, mit Vorlaufzeit für das Licht, Helligkeit, Schlummern, Vibration und Klingeldauer</li>
-<li>Vier Lichteffekte mit eigenen Einstellungen: Verlauf, Sonne, Plasma und Fraktal, jeweils mit Vollbild-Vorschau, die beim Einstellen live mitläuft</li>
+<li>Lichteffekte mit eigenen Einstellungen: Verlauf, Sonne, Plasma und Fraktal, einfach oder erweitert, und das Lichtspiel, jeweils mit Live-Vorschau im Vollbild</li>
+<li>Sieben Landschaften, über denen die Sonne aufgeht</li>
 <li>Abwechslung von Tag zu Tag: immer gleich, der Reihe nach, zufällig oder ein eigener Look je Wochentag</li>
 <li>Klang: Systemtöne, eine eigene Audiodatei, mitgelieferte Vogel- und Meeresaufnahmen, ein Gong oder künstlicher Vogelgesang, Meer und Wind, die die App selbst erzeugt</li>
 <li>Ein leiser Klang vor dem Wecken und auf Wunsch Licht nur, solange es im Zimmer noch dunkel ist</li>
@@ -41,5 +42,6 @@
 <li>Hervorgehobene Benachrichtigungen: Live-Anzeige in der Statusleiste ab Android 16</li>
 <li>Vibration: für Wecker, Timer und das Einrasten der Schieberegler</li>
 <li>Akku-Optimierung ignorieren: damit kein Energiesparmodus einen Wecker verzögert</li>
+<li>Über anderen Apps anzeigen: nur für den optionalen Start ohne hellen Moment und erst dann abgefragt, wenn du ihn einschaltest</li>
 <li>Ungefährer Standort: nur für die optionale Lichteinstellung „Sonne nach letztem bekannten Standort“ und erst dann abgefragt, wenn du sie wählst</li>
 </ul>
