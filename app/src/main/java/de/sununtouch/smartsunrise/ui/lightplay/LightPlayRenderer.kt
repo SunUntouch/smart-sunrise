@@ -34,7 +34,7 @@ internal class LightPlayLook(
 
 /**
  * Draws the extended effects: the light play (smart-sunrise#104) with its feedback, and each effect with an [EffectShader]
- * in one pass straight to the screen (smart-sunrise#114).
+ * in one pass straight to the screen (smart-sunrise#114), or in two where it has a [SmoothedSource] (smart-sunrise#128).
  *
  * Each style of the light play keeps a feedback pair of textures that take turns: one holds the
  * newest step of the light, the other the one before; a step reads the newest and overwrites the older one. The
@@ -90,6 +90,7 @@ internal class LightPlayRenderer(private val onFailure: (Throwable) -> Unit) : G
     private val textures = IntArray(2 * MAX_LAYERS)
     private val framebuffers = IntArray(2 * MAX_LAYERS)
     private var allocatedLayers = 0
+    private var allocatedFormat = 0
     private var needsClear = false
 
     /** Per layer, which of its two textures holds the newest step. */
@@ -137,11 +138,16 @@ internal class LightPlayRenderer(private val onFailure: (Throwable) -> Unit) : G
     private fun scene(style: LightPlayStyle): GlProgram =
         programs.of(SunriseEffect.LIGHT_PLAY, style) { LightPlayShaders.scene(style) }
 
-    /** One picture of an effect with an [EffectShader], which needs nothing of the picture before. */
+    /** One picture of an effect with an [EffectShader]. */
     private fun drawEffect(current: LightPlayLook, scene: EffectScene, now: Long) {
-        // The light play may have been shown before, and may come back: its trails start anew then.
-        releaseTargets()
+        // The light play may come back: its trails start anew then.
         lastStepNanos = 0L
+        val smoothed = if (current.moves) EffectShader.of(current.effect)?.smoothed else null
+        if (smoothed != null) {
+            drawSmoothed(current, scene, smoothed, now)
+            return
+        }
+        releaseTargets()
         val ownSource = scene.ownSource
         val program = programs.of(current.effect, ownSource ?: current.effect) {
             EffectShader.program(ownSource ?: requireNotNull(EffectShader.of(current.effect)).source)
@@ -150,6 +156,43 @@ internal class LightPlayRenderer(private val onFailure: (Throwable) -> Unit) : G
         GLES30.glViewport(0, 0, width, height)
         GLES30.glUseProgram(program.id)
         setShared(program.shared, current, if (current.moves) time(now) else 0f, step = 1f, now = now.takeIf { current.moves })
+        prepareFrame(current, scene)
+        scene.write(frame, program)
+        GLES30.glDrawArrays(GLES30.GL_TRIANGLES, 0, 3)
+    }
+
+    /** One moving picture mixed with the one before, which the feedback pair keeps, and then its colors on the screen. */
+    private fun drawSmoothed(current: LightPlayLook, scene: EffectScene, source: SmoothedSource, now: Long) {
+        val hasKept = allocatedLayers == 1 && allocatedFormat == KEPT_FORMAT
+        if (!hasKept) allocateTargets(1, KEPT_FORMAT)
+        prepareFrame(current, scene)
+        frame.hasKept = hasKept
+        GLES30.glViewport(0, 0, width, height)
+        GLES30.glActiveTexture(GLES30.GL_TEXTURE0)
+
+        val step = programs.of(current.effect, current.effect to STEP_KEY) { EffectShader.stepProgram(source) }
+        val target = 1 - newest[0]
+        GLES30.glBindFramebuffer(GLES30.GL_FRAMEBUFFER, framebuffers[target])
+        GLES30.glBindTexture(GLES30.GL_TEXTURE_2D, textures[newest[0]])
+        GLES30.glUseProgram(step.id)
+        setShared(step.shared, current, time(now), step = 1f, now = now)
+        GLES30.glUniform1i(step.shared.kept, 0)
+        scene.writeStep(frame, step)
+        GLES30.glDrawArrays(GLES30.GL_TRIANGLES, 0, 3)
+        newest[0] = target
+
+        val show = programs.of(current.effect, current.effect to PRESENT_KEY) { EffectShader.showProgram(source) }
+        GLES30.glBindFramebuffer(GLES30.GL_FRAMEBUFFER, 0)
+        GLES30.glBindTexture(GLES30.GL_TEXTURE_2D, textures[target])
+        GLES30.glUseProgram(show.id)
+        setShared(show.shared, current, time(now), step = 1f, now = now)
+        GLES30.glUniform1i(show.shared.kept, 0)
+        scene.write(frame, show)
+        GLES30.glDrawArrays(GLES30.GL_TRIANGLES, 0, 3)
+    }
+
+    /** Fills [frame] for the next picture, and lets [scene] go on where the one before it was. */
+    private fun prepareFrame(current: LightPlayLook, scene: EffectScene) {
         frame.timeMillis = if (current.moves) System.currentTimeMillis() else 0L
         frame.progress = progress.coerceIn(0f, 1f)
         frame.aspect = width.toFloat() / height
@@ -159,14 +202,12 @@ internal class LightPlayRenderer(private val onFailure: (Throwable) -> Unit) : G
             drawnScene?.let(scene::continueFrom)
             drawnScene = scene
         }
-        scene.write(frame, program)
-        GLES30.glDrawArrays(GLES30.GL_TRIANGLES, 0, 3)
     }
 
     private fun drawMoving(current: LightPlayLook, now: Long) {
         val styles = LightPlayShaders.layers(current.style)
         val layers = styles.size
-        if (allocatedLayers != layers) allocateTargets(layers)
+        if (allocatedLayers != layers || allocatedFormat != GLES30.GL_RGBA8) allocateTargets(layers, GLES30.GL_RGBA8)
         // After a still, the trails start from black instead of from the light of long ago.
         if (needsClear) clearTargets()
         val step = ShaderTuning.stepLength(if (lastStepNanos == 0L) 0L else now - lastStepNanos, current.framesPerSecond)
@@ -244,18 +285,15 @@ internal class LightPlayRenderer(private val onFailure: (Throwable) -> Unit) : G
         GLES30.glUniform1f(uniforms.step, step)
     }
 
-    /** Creates the textures of [layers] feedback pairs at the size of the surface, cleared to black. */
-    private fun allocateTargets(layers: Int) {
+    /** Creates the textures of [layers] feedback pairs in [format] at the size of the surface, cleared to black. */
+    private fun allocateTargets(layers: Int, format: Int) {
         releaseTargets()
         val count = 2 * layers
         GLES30.glGenTextures(count, textures, 0)
         GLES30.glGenFramebuffers(count, framebuffers, 0)
         for (index in 0 until count) {
             GLES30.glBindTexture(GLES30.GL_TEXTURE_2D, textures[index])
-            GLES30.glTexImage2D(
-                GLES30.GL_TEXTURE_2D, 0, GLES30.GL_RGBA8, width, height, 0,
-                GLES30.GL_RGBA, GLES30.GL_UNSIGNED_BYTE, null,
-            )
+            GLES30.glTexStorage2D(GLES30.GL_TEXTURE_2D, 1, format, width, height)
             // Linear filtering gives the smooth sub-pixel warp.
             GLES30.glTexParameteri(GLES30.GL_TEXTURE_2D, GLES30.GL_TEXTURE_MIN_FILTER, GLES30.GL_LINEAR)
             GLES30.glTexParameteri(GLES30.GL_TEXTURE_2D, GLES30.GL_TEXTURE_MAG_FILTER, GLES30.GL_LINEAR)
@@ -269,6 +307,7 @@ internal class LightPlayRenderer(private val onFailure: (Throwable) -> Unit) : G
             check(status == GLES30.GL_FRAMEBUFFER_COMPLETE) { "framebuffer $index incomplete: 0x${status.toString(16)}" }
         }
         allocatedLayers = layers
+        allocatedFormat = format
         clearTargets()
     }
 
@@ -312,6 +351,12 @@ internal class LightPlayRenderer(private val onFailure: (Throwable) -> Unit) : G
 
         /** The key of the program that puts the light play on the screen, beside those of its styles. */
         const val PRESENT_KEY = "present"
+
+        /** With [PRESENT_KEY] the keys of the two programs of a [SmoothedSource], beside its effect. */
+        const val STEP_KEY = "step"
+
+        /** 10 bits, as 8 would leave visible steps after mixing many pictures. Every OpenGL ES 3.0 device can draw to it. */
+        const val KEPT_FORMAT = GLES30.GL_RGB10_A2
     }
 }
 
@@ -350,6 +395,7 @@ private data class Uniforms(
     val texture1: Int = -1,
     val texture2: Int = -1,
     val layers: Int = -1,
+    val kept: Int = -1,
 ) {
     companion object {
         fun of(program: Int): Uniforms {
@@ -359,6 +405,7 @@ private data class Uniforms(
                 level = at("uLevel"), startColor = at("uStartColor"), endColor = at("uEndColor"),
                 step = at("uStep"), previous = at("uPrev"), feedback = at("uFeedback"), final = at("uFinal"),
                 texture0 = at("uTex0"), texture1 = at("uTex1"), texture2 = at("uTex2"), layers = at("uLayers"),
+                kept = at("uKept"),
             )
         }
     }

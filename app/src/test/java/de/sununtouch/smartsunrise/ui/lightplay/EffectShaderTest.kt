@@ -62,6 +62,89 @@ class EffectShaderTest {
         }
     }
 
+    private val smoothed = shaders.mapNotNull { effect -> requireNotNull(EffectShader.of(effect)).smoothed?.let { effect to it } }
+
+    @Test
+    fun `a smoothed effect keeps to the contract in both passes`() {
+        assertEquals(listOf(SunriseEffect.MANDELBROT_EXTENDED), smoothed.map { it.first })
+        smoothed.forEach { (effect, source) ->
+            listOf(EffectShader.stepProgram(source), EffectShader.showProgram(source)).forEach { program ->
+                assertTrue(program.startsWith("#version 300 es\n"))
+                assertEquals("$effect", 1, program.count("void main()"))
+                assertEquals("$effect", 1, program.count("uniform highp sampler2D uKept;"))
+                assertFalse("$effect uses a hash that fails on Adreno", (source.step + source.show).contains("43758"))
+                assertFalse("$effect uses integers that fail on Adreno", (source.step + source.show).contains("uint"))
+            }
+            assertEquals("$effect", 1, source.step.count("float effectStep(vec2 uv)"))
+            assertEquals("$effect", 1, source.show.count("vec3 effect(vec2 uv)"))
+        }
+    }
+
+    @Test
+    fun `every scene sets the uniforms of both passes`() {
+        fun declared(source: String) = Regex("uniform (float|vec4) (\\w+)(?:\\[(\\d+)])?;").findAll(source)
+            .associate { it.groupValues[2] to (it.groupValues[3].toIntOrNull() ?: 1) * if (it.groupValues[1] == "vec4") 4 else 1 }
+        fun sizes(write: (UniformWriter) -> Unit) = Recorder().also(write).values.mapValues { it.value.size }
+        smoothed.forEach { (effect, source) ->
+            val scene = requireNotNull(EffectShader.of(effect)).scene(ScreenLight(effect = effect), seed = 1)
+            val step = sizes { scene.writeStep(EffectFrame(), it) }
+            val show = sizes { scene.write(EffectFrame(), it) }
+
+            assertEquals("$effect", declared(source.step), step.filterKeys { it in declared(source.step) })
+            assertEquals("$effect", declared(source.show), show.filterKeys { it in declared(source.show) })
+        }
+    }
+
+    private val fractal = ScreenLight(effect = SunriseEffect.MANDELBROT_EXTENDED)
+
+    private fun EffectScene.step(timeMillis: Long, hasKept: Boolean = true) =
+        Recorder().also { writeStep(EffectFrame(timeMillis, hasKept = hasKept), it) }.values
+
+    /** The spot of the plane that the shader shows at x and y from the center, y up, less the target of the zoom. */
+    private fun Map<String, FloatArray>.spot(x: Float, y: Float): Pair<Float, Float> {
+        val (width, cosine, sine) = listOf("uFractalWidth", "uFractalCosine", "uFractalSine").map { getValue(it).single() }
+        return width * (cosine * x - sine * y) to width * (-cosine * y - sine * x)
+    }
+
+    @Test
+    fun `the picture before is moved to the same spots of the fractal`() {
+        val scene = MandelbrotShader.scene(fractal.copy(fractalRotation = true, fractalSpeedPercent = 300), seed = 1)
+        val before = scene.step(0L)
+        val now = scene.step(1_000L)
+        val (cosine, sine) = now.getValue("uFractalBack").toList()
+
+        listOf(0.5f to 1.1f, -0.4f to 0.2f, 0.1f to -0.9f).forEach { (x, y) ->
+            val (planeX, planeY) = now.spot(x, y)
+            val (beforeX, beforeY) = before.spot(cosine * x - sine * y, sine * x + cosine * y)
+            assertEquals(planeX, beforeX, 1e-5f)
+            assertEquals(planeY, beforeY, 1e-5f)
+        }
+        assertTrue("it turns", kotlin.math.abs(sine) > 0.01f)
+    }
+
+    @Test
+    fun `only a picture of the same fractal and place is kept`() {
+        fun keep(scene: EffectScene, timeMillis: Long, hasKept: Boolean = true) =
+            scene.step(timeMillis, hasKept).getValue("uFractalKeep").single()
+        val scene = MandelbrotShader.scene(fractal, seed = 1)
+        fun changed(light: ScreenLight) = MandelbrotShader.scene(light, seed = 1).apply { continueFrom(scene) }
+
+        assertEquals("the first picture", 0f, keep(scene, 0L), 0f)
+        assertEquals(0.8f, keep(scene, 40L), 0f)
+        assertEquals("after a new size", 0f, keep(scene, 80L, hasKept = false), 0f)
+        assertEquals(0.8f, keep(scene, 120L), 0f)
+        assertEquals("another setting", 0.8f, keep(changed(fractal.copy(startColor = 0)), 160L), 0f)
+        assertEquals("another depth", 0f, keep(changed(fractal.copy(fractalStartLevel = 5)), 160L), 0f)
+        assertEquals("other rings", 0f, keep(changed(fractal.copy(fractalRingsPercent = 50)), 160L), 0f)
+        assertEquals("another seed", 0f, keep(MandelbrotShader.scene(fractal, 2).apply { continueFrom(scene) }, 160L), 0f)
+
+        val steps = (1_000L..600_000L step 1_000L).associateWith { scene.step(it) }.values.toList()
+        val jumps = steps.zipWithNext().filter { (from, to) -> to.getValue("uFractalWidth").single() > from.getValue("uFractalWidth").single() }
+        assertTrue("it comes to another place", jumps.isNotEmpty())
+        assertTrue(jumps.all { (_, to) -> to.getValue("uFractalKeep").single() == 0f })
+        assertEquals("only there", jumps.size, steps.count { it.getValue("uFractalKeep").single() == 0f })
+    }
+
     @Test
     fun `the plasma passes on its settings`() {
         val light = ScreenLight(effect = SunriseEffect.PLASMA_EXTENDED, extendedEffects = ExtendedEffects(plasmaSwirlPercent = 25))

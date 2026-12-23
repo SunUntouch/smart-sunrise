@@ -4,7 +4,8 @@ import de.sununtouch.smartsunrise.domain.ScreenLight
 import de.sununtouch.smartsunrise.domain.SunriseEffect
 
 /**
- * An extended effect that computes each picture on its own, in one pass straight to the screen (smart-sunrise#114).
+ * An extended effect that computes each picture on its own, in one pass straight to the screen (smart-sunrise#114),
+ * except for a moving picture with a [smoothed] source.
  * [LightPlayRenderer] draws all of them; the light play has a path of its own there, as it feeds its pictures back.
  *
  * ## The contract
@@ -25,6 +26,9 @@ internal interface EffectShader {
     /** The GLSL source of `effect` with its uniforms and helpers. */
     val source: String
 
+    /** The two sources of a moving picture that is mixed with the one before, or null where every picture stands alone. */
+    val smoothed: SmoothedSource? get() = null
+
     /** The settings of [light] as this shader needs them. [seed] chooses the pattern, as for the simple variant. */
     fun scene(light: ScreenLight, seed: Int): EffectScene
 
@@ -43,6 +47,26 @@ internal interface EffectShader {
         /** The whole fragment shader around the [source] of an effect. */
         fun program(source: String): String = LightPlayShaders.HEADER + source + MAIN
 
+        /** The whole fragment shader for [SmoothedSource.step]. */
+        fun stepProgram(source: SmoothedSource): String = LightPlayShaders.HEADER + KEPT + source.step + STEP_MAIN
+
+        /** The whole fragment shader for [SmoothedSource.show]. */
+        fun showProgram(source: SmoothedSource): String = LightPlayShaders.HEADER + KEPT + source.show + MAIN
+
+        // Without the precision, a texture may be read with 8 bits only.
+        private const val KEPT = """
+uniform highp sampler2D uKept;
+"""
+
+        private const val STEP_MAIN = """
+in vec2 vUv;
+out vec4 outColor;
+
+void main() {
+    outColor = vec4(clamp(effectStep(vUv), 0.0, 1.0), 0.0, 0.0, 1.0);
+}
+"""
+
         private const val MAIN = """
 in vec2 vUv;
 out vec4 outColor;
@@ -54,6 +78,15 @@ void main() {
     }
 }
 
+/**
+ * An effect in two passes for a moving picture (smart-sunrise#128). Both may use what [EffectShader.source] may, and `uKept`,
+ * a texture of the size of the picture with 10 bits in its red channel.
+ *
+ * @property step Defines `float effectStep(vec2 uv)` from 0 to 1, the value to keep; `uKept` holds that of the picture before.
+ * @property show Defines `vec3 effect(vec2 uv)`, the color; `uKept` holds the value of this picture.
+ */
+internal class SmoothedSource(val step: String, val show: String)
+
 /** The settings of one alarm for an [EffectShader]. Made on the main thread, used on the GL thread. */
 internal interface EffectScene {
     /**
@@ -64,6 +97,12 @@ internal interface EffectScene {
 
     /** Sets the uniforms of the effect for the picture [frame]. Called for every picture, so it should not allocate. */
     fun write(frame: EffectFrame, uniforms: UniformWriter)
+
+    /**
+     * Sets the uniforms of [SmoothedSource.step] for the picture [frame], called once for each picture. [write] follows with
+     * the same frame for [SmoothedSource.show].
+     */
+    fun writeStep(frame: EffectFrame, uniforms: UniformWriter) = write(frame, uniforms)
 
     /**
      * Takes over the motion of the scene drawn before this one, for an effect whose motion does not follow from the time
@@ -82,6 +121,7 @@ internal interface EffectScene {
  * @property aspect Width divided by height of the picture.
  * @property flatness From 0 for a phone standing upright to 1 for one lying flat.
  * @property quarterTurns How far the effect is turned clockwise to the edge pointing down, with values between on the way.
+ * @property hasKept Whether the picture before is still there for [EffectScene.writeStep].
  */
 internal class EffectFrame(
     var timeMillis: Long = 0L,
@@ -89,6 +129,7 @@ internal class EffectFrame(
     var aspect: Float = 1f,
     var flatness: Float = 0f,
     var quarterTurns: Float = 0f,
+    var hasKept: Boolean = false,
 )
 
 /** Sets the uniforms of the program in use by name. A name the program does not have is ignored, as OpenGL does. */

@@ -101,14 +101,19 @@ class MandelbrotCourse(light: ScreenLight, private val seed: Int) {
         startPlace()
     }
 
-    /** Goes on where [previous] is, so that changing a setting does not start the zoom over. A new seed does. */
-    fun continueFrom(previous: MandelbrotCourse) {
-        if (previous.seed != seed) return
+    /**
+     * Goes on where [previous] is, so that changing a setting does not start the zoom over. A new seed does.
+     *
+     * @return Whether it goes on.
+     */
+    fun continueFrom(previous: MandelbrotCourse): Boolean {
+        if (previous.seed != seed) return false
         place = previous.place
         halvings = previous.halvings
         turn = previous.turn
         lastMillis = previous.lastMillis
         startPlace()
+        return true
     }
 
     /** How long the zoom stays at the first [places] places. */
