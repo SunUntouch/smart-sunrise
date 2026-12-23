@@ -73,6 +73,7 @@ class EffectShaderTest {
                 assertEquals("$effect", 1, program.count("void main()"))
                 assertEquals("$effect", 1, program.count("uniform highp sampler2D uKept;"))
                 assertFalse("$effect uses a hash that fails on Adreno", (source.step + source.show).contains("43758"))
+                assertFalse("$effect uses integers that fail on Adreno", (source.step + source.show).contains("uint"))
             }
             assertEquals("$effect", 1, source.step.count("float effectStep(vec2 uv)"))
             assertEquals("$effect", 1, source.show.count("vec3 effect(vec2 uv)"))
@@ -81,14 +82,16 @@ class EffectShaderTest {
 
     @Test
     fun `every scene sets the uniforms of both passes`() {
-        fun declared(source: String) = Regex("uniform (?:float|vec4) (\\w+)").findAll(source).map { it.groupValues[1] }.toSet()
+        fun declared(source: String) = Regex("uniform (float|vec4) (\\w+)(?:\\[(\\d+)])?;").findAll(source)
+            .associate { it.groupValues[2] to (it.groupValues[3].toIntOrNull() ?: 1) * if (it.groupValues[1] == "vec4") 4 else 1 }
+        fun sizes(write: (UniformWriter) -> Unit) = Recorder().also(write).values.mapValues { it.value.size }
         smoothed.forEach { (effect, source) ->
             val scene = requireNotNull(EffectShader.of(effect)).scene(ScreenLight(effect = effect), seed = 1)
-            val step = Recorder().also { scene.writeStep(EffectFrame(), it) }.values.keys
-            val show = Recorder().also { scene.write(EffectFrame(), it) }.values.keys
+            val step = sizes { scene.writeStep(EffectFrame(), it) }
+            val show = sizes { scene.write(EffectFrame(), it) }
 
-            assertEquals("$effect", emptySet<String>(), declared(source.step) - step)
-            assertEquals("$effect", emptySet<String>(), declared(source.show) - show)
+            assertEquals("$effect", declared(source.step), step.filterKeys { it in declared(source.step) })
+            assertEquals("$effect", declared(source.show), show.filterKeys { it in declared(source.show) })
         }
     }
 
@@ -124,12 +127,15 @@ class EffectShaderTest {
         fun keep(scene: EffectScene, timeMillis: Long, hasKept: Boolean = true) =
             scene.step(timeMillis, hasKept).getValue("uFractalKeep").single()
         val scene = MandelbrotShader.scene(fractal, seed = 1)
+        fun changed(light: ScreenLight) = MandelbrotShader.scene(light, seed = 1).apply { continueFrom(scene) }
 
         assertEquals("the first picture", 0f, keep(scene, 0L), 0f)
         assertEquals(0.8f, keep(scene, 40L), 0f)
         assertEquals("after a new size", 0f, keep(scene, 80L, hasKept = false), 0f)
         assertEquals(0.8f, keep(scene, 120L), 0f)
-        assertEquals("another setting", 0.8f, keep(MandelbrotShader.scene(fractal, 1).apply { continueFrom(scene) }, 160L), 0f)
+        assertEquals("another setting", 0.8f, keep(changed(fractal.copy(startColor = 0)), 160L), 0f)
+        assertEquals("another depth", 0f, keep(changed(fractal.copy(fractalStartLevel = 5)), 160L), 0f)
+        assertEquals("other rings", 0f, keep(changed(fractal.copy(fractalRingsPercent = 50)), 160L), 0f)
         assertEquals("another seed", 0f, keep(MandelbrotShader.scene(fractal, 2).apply { continueFrom(scene) }, 160L), 0f)
 
         val steps = (1_000L..600_000L step 1_000L).associateWith { scene.step(it) }.values.toList()

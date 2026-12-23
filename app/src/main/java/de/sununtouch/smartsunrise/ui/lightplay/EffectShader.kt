@@ -4,7 +4,8 @@ import de.sununtouch.smartsunrise.domain.ScreenLight
 import de.sununtouch.smartsunrise.domain.SunriseEffect
 
 /**
- * An extended effect that computes each picture on its own, in one pass straight to the screen (smart-sunrise#114).
+ * An extended effect that computes each picture on its own, in one pass straight to the screen (smart-sunrise#114),
+ * except for a moving picture with a [smoothed] source.
  * [LightPlayRenderer] draws all of them; the light play has a path of its own there, as it feeds its pictures back.
  *
  * ## The contract

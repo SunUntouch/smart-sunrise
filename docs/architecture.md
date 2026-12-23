@@ -61,7 +61,7 @@ the screen, and the alarm screen and the preview share them.
 | Fractal | `MandelbrotZoom`, `WavePalette` | `MandelbrotCanvas` | A new picture only every 20 s at normal speed, enlarged by the screen in between |
 | Extended sun | `SunScene`, `ExtendedSunScene` (values for the shader, stills, text colors) | `ExtendedSunShader`, one pass like the plasma | As the light play, without any buffer |
 | Extended plasma | `PlasmaWaves`, `PlasmaScene` (stills), `WavePalette` | `PlasmaShader`, drawn in one pass by the renderer of the light play | As the light play, without any buffer |
-| Extended fractal | `MandelbrotCourse` (zoom and reference orbit), `MandelbrotZoom` (stills), `WavePalette` | `MandelbrotShader`, drawn in two passes by the renderer of the light play | As the light play, with one feedback pair; a pixel stops early where the rings are finer than the picture, at most after 560 steps |
+| Extended fractal | `MandelbrotCourse` (zoom and reference orbit), `MandelbrotZoom` (stills), `WavePalette` | `MandelbrotShader`, drawn in two passes while it moves by the renderer of the light play | As the light play, with one feedback pair; a pixel stops early where the rings are finer than the picture, at most after 560 steps |
 | Light play | `LightPlayScene` (stills, text colors), `ShaderTuning` | `ui/lightplay`: GLSL ES 3.0 feedback shader on a `GLSurfaceView` | A surface of 1/8, 1/4 or 1/2 the screen size that the display enlarges, a frame rate of 20 to 60 per second asked for by `Choreographer`, nothing drawn while paused; the layered style keeps three feedback buffers |
 
 The stills on the alarm cards and the widget come from `renderEffectStill`.
@@ -71,7 +71,7 @@ zoom, less than the settings of the simple fractal allow. So `MandelbrotCourse` 
 heads for in double precision, and the shader only the distance of each pixel to it. A pixel that comes nearer to 0 than to
 the orbit starts over on the orbit with its whole value, which keeps the result exact.
 
-Its fine threads are thinner than a pixel, so each picture hits other ones, and a higher resolution flickers just as much. A
+Its fine threads are thinner than a pixel, so each picture samples different ones, and a higher resolution flickers just as much. A
 moving picture is therefore mixed with the one before (temporal antialiasing, `SmoothedSource`): 80 % of the old picture,
 moved along by the known zoom and turn, and 20 % of a new one that looks at a slightly different spot of each pixel. Only
 the height of the wave is kept, with 10 bits; the colors come in a second pass, so the pulse and the sunrise do not lag.
@@ -93,7 +93,7 @@ picks from `SunriseEffect.AUTOMATIC`, a fixed list. Tests pin both, so that exis
 **One renderer.** `LightPlayRenderer` on its `LightPlaySurface` draws every extended effect. Resolution, frame rate and
 pulse are the `lightPlay...` settings of `ScreenLight`, shared by all of them; only the fractal takes its resolution from
 its quality (`ShaderTuning.pictureSize`), as fine lines need more pixels than soft light. The light play feeds its pictures back (see
-below); any other effect is an `EffectShader`, which computes each picture on its own in one pass, but for the
+below); any other effect is an `EffectShader`, which computes each picture on its own in one pass, except for the
 moving fractal (see above).
 
 **Fallback.** Without OpenGL ES 3.0 or after a failure, `LightPlaySupport.shownLight` puts `SunriseEffect.fallback` in the

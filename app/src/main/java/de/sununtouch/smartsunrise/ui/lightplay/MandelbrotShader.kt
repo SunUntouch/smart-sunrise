@@ -153,7 +153,7 @@ vec3 effect(vec2 uv) {
 
     /**
      * How much of the picture before stays in the next one. Measured on a computer at 24 pictures per second (#128): strong
-     * jumps fall from 5.9 to 1.2 % of the pixels; at 0.9 to 0.1 %, but the threads get visibly softer.
+     * jumps fall from 5.9 to 1.2 % of the pixels. With 0.9 they fall to 0.1 %, but the threads get visibly softer.
      */
     private const val KEEP = 0.8f
 
@@ -203,7 +203,11 @@ vec3 effect(vec2 uv) {
         }
 
         override fun continueFrom(previous: EffectScene) {
-            if (previous is Scene) kept = course.continueFrom(previous.course) && previous.kept
+            if (previous !is Scene) return
+            val goesOn = course.continueFrom(previous.course)
+            // Another depth or other rings make another picture, which must not mix with the old one.
+            val same = course.width == previous.course.width && course.stepsPerRing == previous.course.stepsPerRing
+            kept = previous.kept && goesOn && same
         }
     }
 }
