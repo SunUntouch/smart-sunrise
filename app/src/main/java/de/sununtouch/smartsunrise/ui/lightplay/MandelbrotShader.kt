@@ -14,10 +14,15 @@ import de.sununtouch.smartsunrise.domain.ScreenLight
  * Along with each point runs its derivative, which tells how many rings fall into one pixel. Where they are too fine for
  * the picture, the pixel takes their mean instead of any one of them, so that thin threads do not sparkle in the small
  * pictures, and it stops early.
+ *
+ * Threads thinner than a pixel would still flicker, as every picture hits other ones. So a moving picture is [smoothed]:
+ * each one looks at a slightly different spot of every pixel and is mixed with the one before (smart-sunrise#128). The
+ * zoom and the turn are known exactly, so the picture before is moved along and leaves no trail.
  */
 internal object MandelbrotShader : EffectShader {
 
-    override val source = """
+    /** The uniforms and helpers up to the height of the wave at a spot. */
+    private const val WAVE = """
 // The points of the reference orbit, two in each vector.
 uniform vec4 uFractalOrbit[${MandelbrotCourse.ORBIT_POINTS / 2}];
 uniform float uFractalOrbitLength;
@@ -27,7 +32,6 @@ uniform float uFractalCosine;
 uniform float uFractalSine;
 uniform float uFractalMaxSteps;
 uniform float uFractalStepsPerRing;
-uniform float uFractalContrast;
 
 vec2 fractalOrbit(int index) {
     vec4 pair = uFractalOrbit[index >> 1];
@@ -99,9 +103,14 @@ float fractalWave(vec2 uv) {
     }
     return mix(wave, 0.5, smoothstep(0.2, 0.7, ringsPerPixel));
 }
+"""
 
-vec3 effect(vec2 uv) {
-    float wave = mix(0.5, fractalWave(uv), uFractalContrast);
+    /** The color for the height of the wave. */
+    private const val COLOR = """
+uniform float uFractalContrast;
+
+vec3 fractalColor(float height) {
+    float wave = mix(0.5, height, uFractalContrast);
     // The pulse lifts the rings towards the brightest color, never above, and leaves the set itself dark.
     wave += min(0.4 * uLevel + 0.5 * uBeat, 1.0) * wave * (1.0 - wave);
     // The colors of WavePalette.
@@ -110,9 +119,58 @@ vec3 effect(vec2 uv) {
 }
 """
 
+    override val source = WAVE + COLOR + """
+vec3 effect(vec2 uv) {
+    return fractalColor(fractalWave(uv));
+}
+"""
+
+    /** Only the height of the wave is kept, so that the pulse and the colors of the sunrise follow at once. */
+    override val smoothed = SmoothedSource(
+        step = WAVE + """
+// How much of the picture before stays.
+uniform float uFractalKeep;
+// The spot of the pixel this picture looks at, in pixels from its center.
+uniform float uFractalShift[2];
+// From this picture to the one before: the turn as cosine and sine, times the zoom.
+uniform float uFractalBack[2];
+
+float effectStep(vec2 uv) {
+    vec2 size = uAspect < 1.0 ? vec2(1.0, 1.0 / uAspect) : vec2(uAspect, 1.0);
+    vec2 p = (uv - 0.5) * size;
+    vec2 before = vec2(uFractalBack[0] * p.x - uFractalBack[1] * p.y, uFractalBack[1] * p.x + uFractalBack[0] * p.y);
+    vec2 pixel = vec2(dFdx(uv.x), dFdy(uv.y));
+    float wave = fractalWave(uv + pixel * vec2(uFractalShift[0], uFractalShift[1]));
+    return mix(wave, texture(uKept, before / size + 0.5).r, uFractalKeep);
+}
+""",
+        show = COLOR + """
+vec3 effect(vec2 uv) {
+    return fractalColor(texture(uKept, uv).r);
+}
+""",
+    )
+
+    /**
+     * How much of the picture before stays in the next one. Measured on a computer at 24 pictures per second (#128): strong
+     * jumps fall from 5.9 to 1.2 % of the pixels; at 0.9 to 0.1 %, but the threads get visibly softer.
+     */
+    private const val KEEP = 0.8f
+
+    /** The spots of a pixel the pictures look at in turn, spread evenly (Halton sequence of 2 and 3), as x and y. */
+    private val SHIFTS = arrayOf(
+        floatArrayOf(0f, -1 / 6f), floatArrayOf(-1 / 4f, 1 / 6f), floatArrayOf(1 / 4f, -7 / 18f), floatArrayOf(-3 / 8f, -1 / 18f),
+        floatArrayOf(1 / 8f, 5 / 18f), floatArrayOf(-1 / 8f, -5 / 18f), floatArrayOf(3 / 8f, 1 / 18f), floatArrayOf(-7 / 16f, 7 / 18f),
+    )
+
     override fun scene(light: ScreenLight, seed: Int): EffectScene = Scene(MandelbrotCourse(light, seed))
 
     private class Scene(private val course: MandelbrotCourse) : EffectScene {
+
+        /** Whether the picture kept by the renderer shows this course. */
+        private var kept = false
+        private var shift = 0
+        private val back = FloatArray(2)
 
         override fun write(frame: EffectFrame, uniforms: UniformWriter) {
             course.advance(frame.timeMillis)
@@ -126,8 +184,26 @@ vec3 effect(vec2 uv) {
             uniforms.float("uFractalContrast", course.contrast)
         }
 
+        override fun writeStep(frame: EffectFrame, uniforms: UniformWriter) {
+            val target = course.target
+            val width = course.width
+            val cosine = course.cosine
+            val sine = course.sine
+            write(frame, uniforms)
+            // The picture of another place is of no use. Both are one even color where the places change, so nothing jumps.
+            val keeps = kept && frame.hasKept && course.target === target
+            kept = true
+            val zoom = course.width / width
+            back[0] = zoom * (course.cosine * cosine + course.sine * sine)
+            back[1] = zoom * (course.sine * cosine - course.cosine * sine)
+            shift = (shift + 1) % SHIFTS.size
+            uniforms.float("uFractalKeep", if (keeps) KEEP else 0f)
+            uniforms.floats("uFractalShift", SHIFTS[shift])
+            uniforms.floats("uFractalBack", back)
+        }
+
         override fun continueFrom(previous: EffectScene) {
-            if (previous is Scene) course.continueFrom(previous.course)
+            if (previous is Scene) kept = course.continueFrom(previous.course) && previous.kept
         }
     }
 }

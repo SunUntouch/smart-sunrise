@@ -26,7 +26,7 @@ version scheme existed.
   phone that lies flat or stands on its side as well.
 - Extended Fractal: the zoom is computed anew for every picture on the graphics chip, so that it moves evenly and stays
   sharp. The new setting Depth lets it go deeper at each place than the simple fractal. How fine the picture is follows
-  the quality, as with the simple fractal.
+  the quality, as with the simple fractal. Each picture is mixed with the one before, so that fine threads do not flicker.
 - Extended Fade: soft clouds drift slowly across the colors, with adjustable thickness and speed. Fine noise hides the
   steps between dark shades in the first minutes. With clouds at 0 % it looks like the simple Fade.
 - Landscapes for the Sun: it can rise over the sea, a desert, a forest, a lake, a city, low mountains or high mountains,
