@@ -82,7 +82,7 @@ class AlarmEditorViewModel(
                     val now = LocalTime.now().truncatedTo(ChronoUnit.MINUTES)
                     request
                         ?: templates?.takeIf { templateId != NO_TEMPLATE }?.get(templateId)?.fromTemplate(now)
-                        ?: Alarm(time = now, enabled = true)
+                        ?: Alarm.startingAt(now)
                 }
                 else -> repository.get(alarmId)
             }

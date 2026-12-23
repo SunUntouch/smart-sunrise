@@ -4,7 +4,7 @@ import java.time.LocalTime
 
 /**
  * The templates that come with the app, offered next to the own ones when adding an alarm. They are made in code
- * from the defaults of [Alarm], so that they follow a change of the defaults, and cannot be deleted.
+ * from [Alarm.startingAt], so that they follow a change of how a new alarm starts, and cannot be deleted.
  */
 enum class BuiltInTemplate {
     /** Only the sound, as an ordinary alarm clock rings, without any light. */
@@ -19,7 +19,7 @@ enum class BuiltInTemplate {
 
     /** A new alarm at [time], switched on, as the editor starts it. */
     fun alarm(time: LocalTime): Alarm {
-        val base = Alarm(time = time, enabled = true)
+        val base = Alarm.startingAt(time)
         return when (this) {
             NORMAL -> base.copy(
                 screenLight = base.screenLight.copy(enabled = false),

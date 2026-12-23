@@ -8,7 +8,6 @@ import de.sununtouch.smartsunrise.domain.AlarmLock
 import de.sununtouch.smartsunrise.domain.AppSettings
 import de.sununtouch.smartsunrise.domain.GuardWindow
 import de.sununtouch.smartsunrise.domain.NextAlarmCalculator
-import de.sununtouch.smartsunrise.domain.ScreenLight
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -418,15 +417,13 @@ class RemoteCommandExecutor(
 
         /** A new alarm from [fields], switched on, with the defaults of the app for everything else. */
         internal fun created(fields: AlarmFields): Alarm {
-            val defaults = ScreenLight()
-            return Alarm(
+            val new = Alarm.startingAt(requireNotNull(fields.time))
+            return new.copy(
                 name = fields.name.orEmpty(),
-                time = requireNotNull(fields.time),
                 repeatDays = fields.days.orEmpty(),
-                enabled = true,
-                screenLight = defaults.copy(
-                    enabled = fields.light ?: defaults.enabled,
-                    leadMinutes = fields.leadMinutes ?: defaults.leadMinutes,
+                screenLight = new.screenLight.copy(
+                    enabled = fields.light ?: new.screenLight.enabled,
+                    leadMinutes = fields.leadMinutes ?: new.screenLight.leadMinutes,
                 ),
             )
         }

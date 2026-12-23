@@ -29,7 +29,7 @@
     <string name="action_close">Schließen</string>
     <string name="sunrise_variant_simple">Einfach</string>
     <string name="sunrise_variant_extended">Erweitert</string>
-    <string name="sunrise_variant_extended_hint">Erweitert nutzt den Grafikchip.</string>
+    <string name="sunrise_variant_extended_hint">Erweitert nutzt den Grafikchip und braucht meist etwas mehr Akku.</string>
     <string name="sunrise_effect">Effekt</string>
     <string name="sunrise_effect_extended_name">%1$s (erweitert)</string>
     <string name="sunrise_effect_gradient">Verlauf</string>

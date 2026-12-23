@@ -151,8 +151,11 @@ All of this is in the detailed editor. In the simple editor, tap **Show all sett
 1. In the section **Sunrise**, tap **Adjust and preview**. The sunrise now plays on the full screen, faster than at
    night.
 2. Tap **Adjust**. A small window opens. Drag it by its title if it is in the way.
-3. Choose **Simple** or **Extended** at the top. Extended uses the graphics chip. Switching keeps the effect and its
-   settings.
+3. Choose **Simple** or **Extended** at the top. New alarms start with the extended sun. Extended uses the graphics
+   chip and usually needs a little more battery: on our test phone, with the default settings, less than 1 % more in
+   half an hour of light. The exception is the extended **Fractal** with high quality and 60 pictures per second: it can
+   take up to 10 % in the same time. Switching keeps the effect and its settings. If an effect stutters on your
+   phone, take **Simple**.
 4. Choose an effect under **Effect**. **Simple** has:
    - **Fade**: the whole screen changes color.
    - **Sun**: a sun rises from the edge.

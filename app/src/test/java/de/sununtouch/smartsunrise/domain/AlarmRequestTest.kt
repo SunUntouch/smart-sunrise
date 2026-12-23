@@ -35,7 +35,7 @@ class AlarmRequestTest {
         assertTrue(alarm.enabled)
         assertEquals("Gym", alarm.name)
         assertEquals(setOf(DayOfWeek.FRIDAY), alarm.repeatDays)
-        assertEquals(Alarm(time = LocalTime.of(7, 0)).screenLight, alarm.screenLight)
+        assertEquals(Alarm.startingAt(LocalTime.of(7, 0)).screenLight, alarm.screenLight)
     }
 
     @Test

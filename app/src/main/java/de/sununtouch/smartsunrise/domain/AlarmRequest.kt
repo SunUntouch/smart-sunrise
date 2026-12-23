@@ -17,7 +17,7 @@ data class AlarmRequest(
     val withLight: Boolean = true,
 ) {
 
-    fun toAlarm(): Alarm = Alarm(time = time, name = name, repeatDays = days, enabled = true).let {
+    fun toAlarm(): Alarm = Alarm.startingAt(time).copy(name = name, repeatDays = days).let {
         if (withLight) it else it.copy(screenLight = it.screenLight.copy(enabled = false))
     }
 

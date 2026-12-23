@@ -31,7 +31,7 @@ class BuiltInTemplateTest {
 
     @Test
     fun `the gentle sunrise is the default of a new alarm`() {
-        assertEquals(Alarm(time = time, enabled = true), BuiltInTemplate.GENTLE_SUNRISE.alarm(time))
+        assertEquals(Alarm.startingAt(time), BuiltInTemplate.GENTLE_SUNRISE.alarm(time))
     }
 
     @Test
