@@ -149,10 +149,11 @@ def preview_adjust(m):
     m.tap("editor_section_sunrise")
     m.scroll_to("sunrise_time_lapse")
     m.tap("sunrise_time_lapse")
-    # The preview takes 20 seconds; after 6 the sun is up, but the sky is not white yet.
-    time.sleep(6)
+    # The preview takes 20 seconds, and finding the two buttons takes some of them: the sun should be up, but the sky not
+    # white yet.
     m.tap("sunrise_adjust")
-    time.sleep(1.5)
+    # The look a new alarm starts with; the sample alarms are simple ones.
+    m.tap("sunrise_variant_extended")
 
 
 def variety(m):

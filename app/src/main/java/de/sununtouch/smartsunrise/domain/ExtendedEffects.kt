@@ -41,7 +41,7 @@ data class ExtendedEffects(
     val sunLandscapeHazePercent: Int = 50,
     val sunLandscapeMotionPercent: Int = 50,
     val fractalDepthPercent: Int = 40,
-    val gradientCloudsPercent: Int = 40,
+    val gradientCloudsPercent: Int = 25,
     val gradientCloudSpeedPercent: Int = 100,
 ) {
     init {

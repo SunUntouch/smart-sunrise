@@ -158,8 +158,11 @@ All das findest du im ausführlichen Editor. Im einfachen Editor tippst du zuers
 1. Tippe im Abschnitt **Sonnenaufgang** auf **Anpassen und Vorschau**. Der Sonnenaufgang läuft jetzt auf dem ganzen
    Bildschirm, schneller als in der Nacht.
 2. Tippe auf **Anpassen**. Ein kleines Fenster öffnet sich. Zieh es an seinem Titel zur Seite, wenn es stört.
-3. Wähle oben **Einfach** oder **Erweitert**. Erweitert nutzt den Grafikchip. Beim Wechsel bleiben der Effekt und
-   seine Einstellungen erhalten.
+3. Wähle oben **Einfach** oder **Erweitert**. Neue Wecker beginnen mit der erweiterten Sonne. Erweitert nutzt den
+   Grafikchip und braucht meist etwas mehr Akku: auf unserem Testhandy mit den Voreinstellungen unter 1 % mehr in
+   einer halben Stunde Licht. Ausnahme ist das erweiterte **Fraktal** mit hoher Qualität und 60 Bildern pro Sekunde:
+   Es kann in derselben Zeit bis zu 10 % brauchen. Beim Wechsel bleiben der Effekt und seine Einstellungen erhalten.
+   Ruckelt ein Effekt auf deinem Handy, nimm **Einfach**.
 4. Wähle unter **Effekt** einen Effekt. Bei **Einfach** gibt es:
    - **Verlauf**: Der ganze Bildschirm wechselt die Farbe.
    - **Sonne**: Eine Sonne geht vom Rand her auf.

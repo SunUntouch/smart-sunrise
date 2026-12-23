@@ -41,6 +41,7 @@ version scheme existed.
 - The app and the bridge contain only the languages they are translated into. The few texts that came from libraries in
   other languages are now in English like the rest, and a phone set to another language first and German second should
   show German
+- New alarms start with the extended sun. Existing alarms keep their look, and Simple can be chosen at any time
 
 ### Fixed
 

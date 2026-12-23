@@ -11,6 +11,23 @@ import java.time.LocalTime
 class AlarmTest {
 
     @Test
+    fun `a new alarm starts switched on with the extended sun, and the simple one is a tap away`() {
+        val alarm = Alarm.startingAt(LocalTime.of(7, 0))
+
+        assertTrue(alarm.enabled)
+        val light = ScreenLight(
+            effect = SunriseEffect.RISING_SUN_EXTENDED,
+            extendedEffects = ExtendedEffects(lastSimpleEffect = SunriseEffect.RISING_SUN),
+        )
+        assertEquals(Alarm(time = alarm.time, enabled = true, screenLight = light), alarm)
+    }
+
+    @Test
+    fun `the defaults that old backups and rows are read with stay those of the simple sun`() {
+        assertEquals(SunriseEffect.RISING_SUN, Alarm(time = LocalTime.of(7, 0)).screenLight.effect)
+    }
+
+    @Test
     fun `an alarm from a template keeps everything apart from the time and starts switched on`() {
         val template = Alarm(id = 4, name = "Work", time = LocalTime.of(6, 30), snoozeMinutes = 5, lock = AlarmLock.FULL)
 

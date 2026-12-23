@@ -10,6 +10,7 @@ import de.sununtouch.smartsunrise.data.AlarmDatabase
 import de.sununtouch.smartsunrise.data.AlarmRepository
 import de.sununtouch.smartsunrise.domain.Alarm
 import de.sununtouch.smartsunrise.domain.ScheduledRun
+import de.sununtouch.smartsunrise.domain.SunriseEffect
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -127,6 +128,7 @@ class AlarmEditorViewModelTest {
         val viewModel = editor(AlarmEditorViewModel.NEW_ALARM, repository, controller)
         assertTrue(viewModel.isNew)
         assertTrue(viewModel.awaitDraft().enabled)
+        assertEquals(SunriseEffect.RISING_SUN_EXTENDED, viewModel.awaitDraft().screenLight.effect)
 
         viewModel.edit { it.copy(name = "Work", time = LocalTime.of(7, 30)) }
         viewModel.saveAndWait()

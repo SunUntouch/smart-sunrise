@@ -31,7 +31,7 @@
     <string name="action_close">Close</string>
     <string name="sunrise_variant_simple">Simple</string>
     <string name="sunrise_variant_extended">Extended</string>
-    <string name="sunrise_variant_extended_hint">Extended uses the graphics chip.</string>
+    <string name="sunrise_variant_extended_hint">Extended uses the graphics chip and usually needs a little more battery.</string>
     <string name="sunrise_effect">Effect</string>
     <string name="sunrise_effect_extended_name">%1$s (extended)</string>
     <string name="sunrise_effect_gradient">Fade</string>

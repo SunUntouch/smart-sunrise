@@ -129,6 +129,16 @@ data class Alarm(
     init {
         require(snoozeMinutes >= 0) { "snoozeMinutes must not be negative: $snoozeMinutes" }
     }
+
+    companion object {
+        /**
+         * The alarm a user starts from: switched on, with the extended sun. The defaults of the constructor stay those of the
+         * simple one, as old backups and rows of the database are read with them. A phone that cannot draw the extended sun
+         * shows the simple one.
+         */
+        fun startingAt(time: LocalTime): Alarm =
+            Alarm(time = time, enabled = true, screenLight = ScreenLight().withEffect(SunriseEffect.RISING_SUN_EXTENDED))
+    }
 }
 
 /**

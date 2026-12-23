@@ -35,14 +35,21 @@ Each alarm has its own effect. **Simple** effects are computed by the processor,
 | **Fractal** | The same zoom, computed anew for every picture and deeper |
 | **Light play** | Light flows out of the rising sun and leaves soft trails, drawn on the graphics chip |
 
-All effects can fade between two colors. Switching between simple and extended keeps the effect and its settings.
+All effects can fade between two colors. Switching between simple and extended keeps the effect and its settings. A new
+alarm starts with the extended sun; existing alarms keep their look.
+
+Measured on one phone (Poco F5 Pro, December 2026, default settings, median of two or three runs, the light half way): the simple
+sun took 159 mA and the extended one 220 mA, the simple fade 201 mA and the extended one 270 mA. That is less than 1 % of a new battery
+more in half an hour of light. Plasma took the same both ways. The brightness matters more: near the end of the light the simple sun
+took 318 mA. The exception is the extended fractal: at its deepest places it took 423 mA, and 1064 mA with high quality and 60
+pictures per second. Other phones will differ.
 
 <details>
 <summary><strong>Settings of each effect</strong></summary>
 
 **Fade**
 
-- Extended only: clouds, 0 to 100 %, 40 % by default, and their speed, 50 to 200 %
+- Extended only: clouds, 0 to 100 %, 25 % by default (thicker clouds take more light away), and their speed, 50 to 200 %
 
 **Sun**
 

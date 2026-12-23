@@ -9,6 +9,7 @@ import de.sununtouch.smartsunrise.domain.AlarmLock
 import de.sununtouch.smartsunrise.domain.DismissTask
 import de.sununtouch.smartsunrise.domain.DismissTaskKind
 import de.sununtouch.smartsunrise.domain.ScreenLight
+import de.sununtouch.smartsunrise.domain.SunriseEffect
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.test.runTest
 import org.junit.After
@@ -124,6 +125,7 @@ class RemoteCommandExecutorTest {
         assertEquals("Weekend", alarm.name)
         assertFalse(alarm.screenLight.enabled)
         assertEquals(5, alarm.screenLight.leadMinutes)
+        assertEquals(SunriseEffect.RISING_SUN_EXTENDED, alarm.screenLight.effect)
         assertTrue(alarm.enabled)
         assertTrue(harness.systemAlarms().isNotEmpty())
         assertEquals(alarm.id, result.snapshot!!.alarms.single().id)

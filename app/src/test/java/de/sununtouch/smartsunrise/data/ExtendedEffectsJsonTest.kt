@@ -47,7 +47,7 @@ class ExtendedEffectsJsonTest {
         assertEquals(
             """{"lastSimpleEffect":"PLASMA","plasmaSwirlPercent":40,"sunRaysPercent":40,"sunShimmerPercent":30,"sunGlowPercent":40,""" +
                 """"sunLandscape":"NONE","sunLandscapeStyle":"HAZE","sunLandscapeHeightPercent":29,"sunLandscapeHazePercent":50,""" +
-                """"sunLandscapeMotionPercent":50,"fractalDepthPercent":40,"gradientCloudsPercent":40,"gradientCloudSpeedPercent":100}""",
+                """"sunLandscapeMotionPercent":50,"fractalDepthPercent":40,"gradientCloudsPercent":25,"gradientCloudSpeedPercent":100}""",
             ExtendedEffectsJson.encode(ExtendedEffects()),
         )
     }
