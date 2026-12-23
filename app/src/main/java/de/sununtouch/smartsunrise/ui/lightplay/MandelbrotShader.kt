@@ -135,13 +135,34 @@ uniform float uFractalShift[2];
 // From this picture to the one before: the turn as cosine and sine, times the zoom.
 uniform float uFractalBack[2];
 
+// The picture before at uv, read with a Catmull-Rom filter over 4 x 4 pixels. A linear one would blur it a little more with
+// every picture. The two middle pixels of each axis come from one linear read between them.
+float fractalKept(vec2 uv) {
+    vec2 size = vec2(textureSize(uKept, 0));
+    vec2 center = floor(uv * size - 0.5) + 0.5;
+    vec2 f = uv * size - center;
+    vec2 first = f * (-0.5 + f * (1.0 - 0.5 * f));
+    vec2 second = 1.0 + f * f * (-2.5 + 1.5 * f);
+    vec2 third = f * (0.5 + f * (2.0 - 1.5 * f));
+    vec2 last = f * f * (-0.5 + 0.5 * f);
+    vec2 middle = second + third;
+    vec2 a = (center - 1.0) / size;
+    vec2 b = (center + third / middle) / size;
+    vec2 c = (center + 2.0) / size;
+    float sum = first.y * (first.x * texture(uKept, a).r + middle.x * texture(uKept, vec2(b.x, a.y)).r + last.x * texture(uKept, vec2(c.x, a.y)).r);
+    sum += middle.y * (first.x * texture(uKept, vec2(a.x, b.y)).r + middle.x * texture(uKept, b).r + last.x * texture(uKept, vec2(c.x, b.y)).r);
+    sum += last.y * (first.x * texture(uKept, vec2(a.x, c.y)).r + middle.x * texture(uKept, vec2(b.x, c.y)).r + last.x * texture(uKept, c).r);
+    // The filter can overshoot at hard edges.
+    return clamp(sum, 0.0, 1.0);
+}
+
 float effectStep(vec2 uv) {
     vec2 size = uAspect < 1.0 ? vec2(1.0, 1.0 / uAspect) : vec2(uAspect, 1.0);
     vec2 p = (uv - 0.5) * size;
     vec2 before = vec2(uFractalBack[0] * p.x - uFractalBack[1] * p.y, uFractalBack[1] * p.x + uFractalBack[0] * p.y);
     vec2 pixel = vec2(dFdx(uv.x), dFdy(uv.y));
     float wave = fractalWave(uv + pixel * vec2(uFractalShift[0], uFractalShift[1]));
-    return mix(wave, texture(uKept, before / size + 0.5).r, uFractalKeep);
+    return mix(wave, fractalKept(before / size + 0.5), uFractalKeep);
 }
 """,
         show = COLOR + """
@@ -153,14 +174,17 @@ vec3 effect(vec2 uv) {
 
     /**
      * How much of the picture before stays in the next one. Measured on a computer at 24 pictures per second (#128): strong
-     * jumps fall from 5.9 to 1.2 % of the pixels. With 0.9 they fall to 0.1 %, but the threads get visibly softer.
+     * jumps fall from 5.9 to 0.7 % of the pixels. With 0.9 there are still fewer, but the threads get softer.
      */
     private const val KEEP = 0.8f
 
-    /** The spots of a pixel the pictures look at in turn, spread evenly (Halton sequence of 2 and 3), as x and y. */
+    /**
+     * The spots of a pixel the pictures look at in turn, spread evenly (Halton sequence of 2 and 3), as x and y. They cover
+     * half of its width, as the whole width made the threads too soft.
+     */
     private val SHIFTS = arrayOf(
-        floatArrayOf(0f, -1 / 6f), floatArrayOf(-1 / 4f, 1 / 6f), floatArrayOf(1 / 4f, -7 / 18f), floatArrayOf(-3 / 8f, -1 / 18f),
-        floatArrayOf(1 / 8f, 5 / 18f), floatArrayOf(-1 / 8f, -5 / 18f), floatArrayOf(3 / 8f, 1 / 18f), floatArrayOf(-7 / 16f, 7 / 18f),
+        floatArrayOf(0f, -1 / 12f), floatArrayOf(-1 / 8f, 1 / 12f), floatArrayOf(1 / 8f, -7 / 36f), floatArrayOf(-3 / 16f, -1 / 36f),
+        floatArrayOf(1 / 16f, 5 / 36f), floatArrayOf(-1 / 16f, -5 / 36f), floatArrayOf(3 / 16f, 1 / 36f), floatArrayOf(-7 / 32f, 7 / 36f),
     )
 
     override fun scene(light: ScreenLight, seed: Int): EffectScene = Scene(MandelbrotCourse(light, seed))
