@@ -14,6 +14,8 @@ version scheme existed.
 
 - Closing the app or a screen at the very moment an alarm is saved, switched, skipped, restored or deleted can no longer
   leave an alarm that is on but does not ring
+- The stopwatch stands in the middle of an upright screen again, with its buttons at the bottom. The first lap moves the
+  time to the top to make room for the laps
 
 ## [1.2.0] - 2026-12-23
 

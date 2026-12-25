@@ -103,6 +103,12 @@ class ClocksScreenshotTest(variant: ScreenshotVariant) {
         rule.capture("stopwatch-laps", settleMillis = SETTLE) { StopwatchScreen(repository, onOpenSettings = {}) }
     }
 
+    @Test
+    fun stopwatchWithoutLaps() {
+        runBlocking { repository.setStopwatch(Stopwatch(storedMillis = 83_450)) }
+        rule.capture("stopwatch-paused", settleMillis = SETTLE) { StopwatchScreen(repository, onOpenSettings = {}) }
+    }
+
     companion object {
         private const val SETTLE = 1_500L
         private const val MINUTE = 60_000L

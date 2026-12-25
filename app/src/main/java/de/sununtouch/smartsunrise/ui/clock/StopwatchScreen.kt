@@ -1,5 +1,6 @@
 package de.sununtouch.smartsunrise.ui.clock
 
+import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -9,6 +10,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -45,6 +47,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import de.sununtouch.smartsunrise.R
@@ -68,6 +71,10 @@ private const val TICK_MILLIS = 50L
 private const val LANDSCAPE_TIME_SHARE = 0.75f
 
 private val BUTTON_SPACING = 20.dp
+
+/** Around and between time, laps and buttons when they stand above each other. */
+private val STACK_PADDING = PaddingValues(start = 16.dp, end = 16.dp, top = 12.dp, bottom = 16.dp)
+private val STACK_SPACING = 20.dp
 
 /** The lap table stays narrow on wide screens, so that its columns stay together (T3, TB6). */
 private val TABLE_MAX_WIDTH = 360.dp
@@ -182,27 +189,21 @@ fun StopwatchScreen(repository: SettingsRepository, onOpenSettings: () -> Unit) 
                         if (watch.laps.isNotEmpty()) LapTable(watch.laps)
                     }
                 }
-            } else {
-                // On a low screen the whole screen scrolls, with the laps below the buttons.
+            } else if (isLow) {
+                // The whole screen scrolls, with the laps below the buttons.
                 Column(
-                    modifier = Modifier
-                        .fillMaxSize()
-                        .then(if (isLow) Modifier.verticalScroll(rememberScrollState()) else Modifier)
-                        .padding(start = 16.dp, end = 16.dp, top = 12.dp, bottom = 16.dp),
+                    modifier = Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(STACK_PADDING),
                     horizontalAlignment = Alignment.CenterHorizontally,
-                    verticalArrangement = Arrangement.spacedBy(20.dp),
+                    verticalArrangement = Arrangement.spacedBy(STACK_SPACING),
                 ) {
                     EffectTime(text = time, run = effectRun, style = AppTheme.type.timeLarge.merge(EVEN_DIGITS))
-                    if (isLow) {
-                        buttons(Modifier)
-                        if (watch.laps.isNotEmpty()) LapTable(watch.laps, isLazy = false)
-                    } else {
-                        if (watch.laps.isNotEmpty()) LapTable(watch.laps, Modifier.weight(1f, fill = false))
-                        buttons(Modifier)
-                    }
+                    buttons(Modifier)
+                    if (watch.laps.isNotEmpty()) LapTable(watch.laps, isLazy = false)
                 }
+            } else {
+                StopwatchStack(time, effectRun, watch.laps, maxHeight, buttons)
             }
-            // Above the buttons, which stand at the bottom once the laps fill the screen, so that it never covers them.
+            // Above the buttons, which stand at the bottom of an upright screen, so that it never covers them.
             UndoSnackbarHost(
                 snackbarHostState,
                 PaddingValues(0.dp),
@@ -210,6 +211,35 @@ fun StopwatchScreen(repository: SettingsRepository, onOpenSettings: () -> Unit) 
                 bottomClearance = if (isLandscape || isLow) 0.dp else PORTRAIT_BUTTONS_CLEARANCE,
             )
         }
+    }
+}
+
+/**
+ * The upright screen: the buttons stay at the bottom. The time stands in the middle of [height] until the first lap,
+ * then moves to the top to make room for the laps (smart-sunrise#182).
+ */
+@Composable
+private fun StopwatchStack(
+    time: String,
+    effectRun: EffectRun?,
+    laps: List<Long>,
+    height: Dp,
+    buttons: @Composable (Modifier) -> Unit,
+) {
+    val moved by animateFloatAsState(if (laps.isEmpty()) 0f else 1f, label = "timeMoved")
+    val style = AppTheme.type.timeLarge.merge(EVEN_DIGITS)
+    val timeHeight = with(LocalDensity.current) { style.lineHeight.toDp() }
+    val middle = (height - timeHeight) / 2 - STACK_PADDING.calculateTopPadding()
+    Column(
+        modifier = Modifier.fillMaxSize().padding(STACK_PADDING),
+        horizontalAlignment = Alignment.CenterHorizontally,
+    ) {
+        Spacer(Modifier.height((middle * (1 - moved)).coerceAtLeast(0.dp)))
+        EffectTime(text = time, run = effectRun, style = style)
+        Box(Modifier.weight(1f).padding(vertical = STACK_SPACING), contentAlignment = Alignment.TopCenter) {
+            if (laps.isNotEmpty()) LapTable(laps)
+        }
+        buttons(Modifier)
     }
 }
 
