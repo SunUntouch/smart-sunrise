@@ -150,6 +150,7 @@ class AlarmController(
         val restored = alarm.copy(plannedWakeAt = wake?.wakeAt)
         if (stored == null) repository.restore(restored) else repository.update(restored)
         if (wake != null) scheduler.schedule(ScheduledRun(alarm.id, wake)) else scheduler.cancel(alarm.id)
+        if (wake != null && stored != null && !restored.hasTimingOf(stored)) runControl.alarmMoved(alarm.id, wake.wakeAt)
     }
 
     /**
@@ -159,6 +160,9 @@ class AlarmController(
      * [change] gets the alarm as stored right now, read within the lock, and is to change only the fields its caller
      * means to change. An alarm read before, such as the one an editor started from minutes ago, would write back its old
      * state of everything else, such as a skip or a switch from the notification in the meantime (smart-sunrise#110).
+     *
+     * With a new time or new days, a run in its light ends, see [RunControl.alarmMoved]. A ringing one goes on, and
+     * ending it keeps the new time, see [onRunDismissed] (smart-sunrise#145).
      */
     suspend fun update(id: Long, change: (Alarm) -> Alarm): Unit = planning {
         val stored = repository.get(id) ?: return@planning
@@ -167,6 +171,9 @@ class AlarmController(
         storeAndPlan(changed, NextAlarmCalculator.replanFrom(stored, changed, now()))
         // A snooze waiting in the service belongs to the old state, and stopping it would settle the new one.
         runControl.abandonSnooze(id)
+        if (!changed.hasTimingOf(stored)) {
+            repository.get(id)?.takeIf { it.enabled }?.plannedWakeAt?.let { runControl.alarmMoved(id, it) }
+        }
     }
 
     /**
@@ -221,9 +228,19 @@ class AlarmController(
      * A one-time alarm set to delete itself goes away here instead. This also covers the last unanswered
      * run, as [onRunUnanswered] ends through this function. A repeating alarm stays, whatever is stored,
      * as the setting is not on offer for it.
+     *
+     * If the alarm got a new time or new days since the run began, only the run ends: the new time stays planned, also
+     * for a one-time alarm (smart-sunrise#145).
+     *
+     * @param startedAs The alarm as it was when the run began, or null if the run ends before that.
      */
-    suspend fun onRunDismissed(id: Long, wakeAt: Instant): Unit = planning {
+    suspend fun onRunDismissed(id: Long, wakeAt: Instant, startedAs: Alarm? = null): Unit = planning {
         val alarm = repository.get(id) ?: return@planning
+        if (alarm.isMovedSince(startedAs, wakeAt)) {
+            AppLog.i(TAG, "Alarm $id was moved to ${alarm.time} during its run and stays on")
+            storeAndPlan(alarm.copy(snoozedUntil = null, unansweredRuns = 0, snoozeCount = 0), evenUnsaved = true)
+            return@planning
+        }
         if (alarm.deleteAfterRinging && alarm.repeatDays.isEmpty() && alarm.canBeDeleted) {
             savingDatabase("Could not delete alarm $id after ringing") { delete(id) }
             return@planning
@@ -249,12 +266,18 @@ class AlarmController(
 
     /**
      * Handles a run that rang out without any reaction. It rings again after the pause as long as its
-     * repeats allow it, otherwise it ends like a stopped run.
+     * repeats allow it, otherwise it ends like a stopped run. A one-time alarm moved during the run does not repeat the
+     * old time, as the stored alarm has room for one of the two only, and the new time must not get lost.
      *
+     * @param startedAs See [onRunDismissed].
      * @return Whether the alarm will ring again. If not, the user has missed this alarm.
      */
-    suspend fun onRunUnanswered(id: Long, wakeAt: Instant): Boolean = planning {
+    suspend fun onRunUnanswered(id: Long, wakeAt: Instant, startedAs: Alarm? = null): Boolean = planning {
         val alarm = repository.get(id) ?: return@planning false
+        if (alarm.repeatDays.isEmpty() && alarm.isMovedSince(startedAs, wakeAt)) {
+            onRunDismissed(id, wakeAt, startedAs)
+            return@planning true
+        }
         if (!alarm.ringing.repeatsAfter(alarm.unansweredRuns)) {
             onRunDismissed(id, wakeAt)
             return@planning false
@@ -272,15 +295,22 @@ class AlarmController(
     }
 
     /**
-     * Plans the snooze of a run that was just ended. An alarm without a snooze time cannot be snoozed.
+     * Plans the snooze of a run that was just ended. An alarm without a snooze time cannot be snoozed. One that was
+     * moved during the run to a time before the end of the snooze rings at that time instead.
      *
+     * @param startedAs See [onRunDismissed].
      * @return Until when it snoozes if that could not be stored, and otherwise null, as the stored alarm tells it then.
      */
-    suspend fun onRunSnoozed(id: Long): Instant? = planning {
+    suspend fun onRunSnoozed(id: Long, startedAs: Alarm? = null): Instant? = planning {
         val alarm = repository.get(id) ?: return@planning null
         if (alarm.snoozeMinutes == 0) return@planning null
 
         val until = NextAlarmCalculator.snoozeUntil(alarm, now().toInstant())
+        val unsnoozed = alarm.copy(snoozedUntil = null, unansweredRuns = 0, snoozeCount = 0)
+        if (startedAs != null && !alarm.hasTimingOf(startedAs) && !nextWake(unsnoozed, now()).wakeAt.isAfter(until)) {
+            storeAndPlan(unsnoozed, evenUnsaved = true)
+            return@planning null
+        }
         val isStored = storeAndPlan(
             alarm.copy(
                 snoozedUntil = until,
@@ -291,6 +321,44 @@ class AlarmController(
             evenUnsaved = true,
         )
         if (isStored) null else until
+    }
+
+    /**
+     * Plans the next regular run of a repeating alarm as soon as its run at [wakeAt] begins, beside the stored plan.
+     * The end of the run plans it properly. But if the process dies before that and Android does not bring the run back,
+     * no system alarm was left, and the alarm stayed silent on all following days until the app was opened
+     * (smart-sunrise#150).
+     *
+     * The stored wake-up time stays as it is, as a later one would make [de.sununtouch.smartsunrise.domain.RunQueue]
+     * drop the run when Android does bring it back.
+     */
+    suspend fun onRunStarted(id: Long, wakeAt: Instant): Unit = planning {
+        val alarm = repository.get(id) ?: return@planning
+        val planned = alarm.plannedWakeAt
+        // The run has ended or the alarm was changed already, so its system alarm is set.
+        if (planned != null && planned != wakeAt && planned.isAfter(now().toInstant())) return@planning
+        planFollowUp(alarm, wakeAt)
+    }
+
+    /** Plans the first regular run of [alarm] after [wakeAt] as its follow-up. A one-time alarm has none. */
+    private fun planFollowUp(alarm: Alarm, wakeAt: Instant) {
+        if (!alarm.enabled || alarm.repeatDays.isEmpty()) return
+        val current = now()
+        val from = maxOf(wakeAt, current.toInstant()).atZone(current.zone)
+        scheduler.scheduleFollowUp(ScheduledRun(alarm.id, nextWake(alarm.copy(snoozedUntil = null), from)))
+    }
+
+    private fun Alarm.hasTimingOf(other: Alarm) = time == other.time && repeatDays == other.repeatDays
+
+    /**
+     * Whether this stored alarm got another time or other days since its run at [wakeAt] began as [startedAs], and that
+     * new time is still ahead. New days alone may leave the run in progress the next one, which then ends as usual.
+     */
+    private fun Alarm.isMovedSince(startedAs: Alarm?, wakeAt: Instant): Boolean {
+        if (!enabled || startedAs == null || hasTimingOf(startedAs)) return false
+        // A snooze pressed after the change hides the new time, which is worked out again.
+        val planned = plannedWakeAt.takeIf { snoozedUntil == null } ?: return true
+        return planned != wakeAt && planned.isAfter(now().toInstant())
     }
 
     /**
@@ -341,6 +409,8 @@ class AlarmController(
      * The wake-up time is stored before the system alarm is set, so that a crash in between can
      * only lead to a run being recovered and never to one being lost.
      *
+     * A snooze gets the regular run after it as its follow-up, as it stands in the place of that run, see [onRunStarted].
+     *
      * With [evenUnsaved], a write error is only logged and the system alarm is set or taken back all the same.
      *
      * @return Whether the alarm was stored.
@@ -355,6 +425,7 @@ class AlarmController(
             true
         }
         if (wake != null) scheduler.schedule(ScheduledRun(updated.id, wake)) else scheduler.cancel(alarm.id)
+        if (wake != null && wake.wakeAt == alarm.snoozedUntil) planFollowUp(updated, wake.wakeAt)
         return isStored
     }
 

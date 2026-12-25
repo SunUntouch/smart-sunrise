@@ -229,6 +229,8 @@ An alarm must not stay silent. These fallbacks exist on purpose, so please keep 
 | Risk | Fallback |
 | --- | --- |
 | The system kills the service during the sunrise | A second system alarm at the wake-up time restarts the run |
+| The process dies during a run and Android does not bring it back | The start of a run of a repeating alarm plans the next regular run beside it as a follow-up, with system alarms of its own, until the end of the run plans it properly. The stored wake-up time stays as it is, as `RunQueue.isOutdatedByPlanning` would otherwise drop a run that does come back |
+| The time of an alarm is changed during its run | A light ends, after the task if there is one, and a ringing alarm rings on. Either way the end of the run compares the alarm with its state at the start of the run and keeps a new time, also for a one-time alarm |
 | The chosen sound cannot be played | System alarm sound, system ringtone, then a generated tone |
 | Device restarted and not yet unlocked | Data in device-protected storage, components are direct boot aware |
 | Device was off at the wake-up time | Runs missed by up to 30 minutes ring right away |

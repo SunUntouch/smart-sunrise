@@ -112,6 +112,26 @@ class SystemAlarmSchedulerTest {
         assertEquals(otherWake.toEpochMilli(), alarmManager.nextAlarmClock?.triggerTime)
     }
 
+    @Test
+    fun theFollowUpStandsBesideTheRunUntilTheNextPlanningOrACancel() {
+        scheduler.schedule(runWithLight(alarmId = 1))
+        val day = Duration.ofDays(1)
+        val next = ScheduledRun(1, ScheduledWake(wakeAt = wakeAt.plus(day), screenStartAt = lightStartAt.plus(day)))
+
+        scheduler.scheduleFollowUp(next)
+        scheduler.scheduleFollowUp(next)
+        assertEquals(setOf("start", "wake", "next-start", "next-wake"), scheduledAlarms().map { it.kind() }.toSet())
+        assertEquals(4, scheduledAlarms().size)
+        assertEquals(wakeAt.toEpochMilli(), alarmManager.nextAlarmClock?.triggerTime)
+
+        scheduler.schedule(next)
+        assertEquals(setOf("start", "wake"), scheduledAlarms().map { it.kind() }.toSet())
+
+        scheduler.scheduleFollowUp(next)
+        scheduler.cancel(1)
+        assertTrue(scheduledAlarms().isEmpty())
+    }
+
     /**
      * Two plannings on different threads (smart-sunrise#103): one has fetched the pending intent of the light start and
      * sets its system alarm only after the other took the run back. That system alarm has to stay reachable for a

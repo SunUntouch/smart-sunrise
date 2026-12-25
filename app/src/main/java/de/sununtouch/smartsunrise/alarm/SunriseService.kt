@@ -144,6 +144,9 @@ class SunriseService : Service() {
     /** The alarm that rings right now, and what its screen shows, for a snooze that keeps the screen open. */
     private var ringingAlarm: Alarm? = null
     private var ringingRun: ActiveRun? = null
+
+    /** The alarm as it was when the current run began, which tells at its end whether it was moved meanwhile. */
+    private var startedAs: Alarm? = null
     private var wakeLock: PowerManager.WakeLock? = null
 
     override fun onBind(intent: Intent?): IBinder? = null
@@ -194,6 +197,10 @@ class SunriseService : Service() {
                 if (queue.snoozingAlarmId == alarmId) abandonCurrentRun("its alarm was changed or called off during the snooze")
                 else if (queue.current == null) shutDown()
             }
+            ACTION_ALARM_MOVED -> alarmMoved(
+                intent.getLongExtra(EXTRA_ALARM_ID, -1L),
+                Instant.ofEpochMilli(intent.getLongExtra(EXTRA_NEXT_WAKE_AT, 0L)),
+            )
             ACTION_STOP -> if (!RunQueue.isStopFor(intent.alarmIdOrNull(), queue.current?.alarmId)) {
                 // A press that belongs to a run that has ended, see [RunQueue.isStopFor].
                 AppLog.i(TAG, "Ignoring a stop of alarm ${intent.alarmIdOrNull()} while running ${queue.current?.alarmId}")
@@ -458,7 +465,35 @@ class SunriseService : Service() {
                 if (queue.current == null && checkingRuns == 0) shutDown()
             } else {
                 enqueue(run)
+                planFollowUp(run)
             }
+        }
+    }
+
+    /** Beside the run, so that it can neither hold it up nor be cut off with it, see [AlarmController.onRunStarted]. */
+    private fun planFollowUp(run: ScheduledRun) {
+        scope.launch(NonCancellable) {
+            try {
+                container.alarmController.onRunStarted(run.alarmId, run.wake.wakeAt)
+            } catch (e: SQLiteException) {
+                AppLog.e(TAG, "Could not plan the follow-up of alarm ${run.alarmId}", e)
+            }
+        }
+    }
+
+    /**
+     * The alarm got another time or other days and rings at [nextWakeAt] now. Its light ends like with Stop, so a task
+     * has to be solved first; until then the run goes on and rings at the old time as well. A ringing alarm rings on.
+     * Either way the end of the run keeps the new time, see [AlarmController.onRunDismissed] (smart-sunrise#145).
+     */
+    private fun alarmMoved(alarmId: Long, nextWakeAt: Instant) {
+        val run = queue.current
+        when {
+            run == null -> shutDown()
+            run.alarmId != alarmId -> queue.removeWaiting(alarmId)
+            isRinging || run.wake.wakeAt == nextWakeAt -> Unit
+            dismissTask.isEnabled -> askForTask(isScreenOpening = false)
+            else -> finishCurrentRun(RunEnd.STOPPED)
         }
     }
 
@@ -480,6 +515,7 @@ class SunriseService : Service() {
         isRinging = false
         dismissTask = DismissTask()
         runName = ""
+        startedAs = null
 
         snoozeWait = null
         val run = queue.current
@@ -569,6 +605,7 @@ class SunriseService : Service() {
         isScreenEnded = false
         dismissTask = alarm.dismissTask
         runName = name
+        startedAs = alarm
         var startsDark = false
         val timeline = run.wake.screenStartAt?.let { startAt ->
             // The defaults for this run if the settings cannot be read, as nothing there may keep an alarm from ringing.
@@ -787,9 +824,10 @@ class SunriseService : Service() {
      */
     private fun waitForSnoozeEnd(wait: SnoozeWait, isFirst: Boolean) {
         runJob?.cancel()
+        val begunAs = startedAs
         // Not part of the run, so that another alarm taking over right now cannot keep the snooze from being planned.
         val storing = if (isFirst) {
-            scope.launch(NonCancellable) { wait.unsavedUntil = container.alarmController.onRunSnoozed(wait.alarmId) }
+            scope.launch(NonCancellable) { wait.unsavedUntil = container.alarmController.onRunSnoozed(wait.alarmId, begunAs) }
                 .also { snoozeStoring = it }
         } else {
             null
@@ -908,6 +946,7 @@ class SunriseService : Service() {
         val next = queue.removeCurrent()
         container.alarmRunStore.publish(null, isNextComing = next != null && next.isScreenDue(Instant.now()))
         val storing = snoozeStoring
+        val begunAs = startedAs
         // Not part of the run, so that another alarm taking over right now cannot keep the alarm from being settled.
         val settling = scope.launch(NonCancellable) {
             // A snooze pressed just before must be stored first, or it would come back after this end.
@@ -916,14 +955,14 @@ class SunriseService : Service() {
             // The ended alarm counts as running until the controller has settled it, so that it never shows as coming.
             container.alarmRunStore.endRun({ queue.current?.alarmId }) {
                 when (end) {
-                    RunEnd.STOPPED -> controller.onRunDismissed(run.alarmId, run.wake.wakeAt)
+                    RunEnd.STOPPED -> controller.onRunDismissed(run.alarmId, run.wake.wakeAt, begunAs)
                     RunEnd.SNOOZED -> {
-                        val unsavedUntil = controller.onRunSnoozed(run.alarmId)
+                        val unsavedUntil = controller.onRunSnoozed(run.alarmId, begunAs)
                         (unsavedUntil ?: container.alarmRepository.get(run.alarmId)?.snoozedUntil)?.let(::confirmSnooze)
                     }
                     RunEnd.UNANSWERED -> {
                         val name = container.alarmRepository.get(run.alarmId)?.name.orEmpty()
-                        val ringsAgain = controller.onRunUnanswered(run.alarmId, run.wake.wakeAt)
+                        val ringsAgain = controller.onRunUnanswered(run.alarmId, run.wake.wakeAt, begunAs)
                         if (!ringsAgain) {
                             notifications.showMissed(run.alarmId, name.ifEmpty { getString(R.string.alarm_default_name) })
                         }
@@ -991,6 +1030,8 @@ class SunriseService : Service() {
         const val ACTION_ALERT_DISMISSED = "de.sununtouch.smartsunrise.action.ALERT_DISMISSED"
         const val ACTION_TASK_CANCELLED = "de.sununtouch.smartsunrise.action.TASK_CANCELLED"
         private const val ACTION_ABANDON_SNOOZE = "de.sununtouch.smartsunrise.action.ABANDON_SNOOZE"
+        private const val ACTION_ALARM_MOVED = "de.sununtouch.smartsunrise.action.ALARM_MOVED"
+        private const val EXTRA_NEXT_WAKE_AT = "next_wake_at"
         private const val EXTRA_FROM_SCREEN = "from_screen"
         private const val EXTRA_ALARM_ID = "alarm_id"
         private const val STOP_URI_SCHEME = "smartsunrise-stop"
@@ -1042,6 +1083,16 @@ class SunriseService : Service() {
         fun abandonSnooze(context: Context, alarmId: Long) {
             context.startService(
                 Intent(context, SunriseService::class.java).setAction(ACTION_ABANDON_SNOOZE).putExtra(EXTRA_ALARM_ID, alarmId),
+            )
+        }
+
+        /** Tells the run of [alarmId] that its alarm now rings at [nextWakeAt], see [RunControl.alarmMoved]. */
+        fun alarmMoved(context: Context, alarmId: Long, nextWakeAt: Instant) {
+            context.startService(
+                Intent(context, SunriseService::class.java)
+                    .setAction(ACTION_ALARM_MOVED)
+                    .putExtra(EXTRA_ALARM_ID, alarmId)
+                    .putExtra(EXTRA_NEXT_WAKE_AT, nextWakeAt.toEpochMilli()),
             )
         }
 

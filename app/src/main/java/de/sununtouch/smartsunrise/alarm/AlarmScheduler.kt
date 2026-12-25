@@ -11,11 +11,17 @@ import de.sununtouch.smartsunrise.domain.ScheduledRun
 
 /** Plans runs with the system. An interface, so that the tests of the alarm logic can do without the system. */
 interface AlarmScheduler {
-    /** Plans [run], replacing any run already planned for the same alarm. */
+    /** Plans [run], replacing any run already planned for the same alarm, with its follow-up. */
     fun schedule(run: ScheduledRun)
 
-    /** Removes the planned run of the alarm with the given ID. */
+    /** Removes the planned run of the alarm with the given ID, with its follow-up. */
     fun cancel(alarmId: Long)
+
+    /**
+     * Plans [run] beside the planned run of the same alarm, as the one that comes after it. It is the safety net for a
+     * run whose process dies before it could plan the next one, see [AlarmController.onRunStarted].
+     */
+    fun scheduleFollowUp(run: ScheduledRun) = Unit
 }
 
 /**
@@ -31,6 +37,9 @@ interface AlarmScheduler {
  * The wake-up alarm is also the backstop: if the start alarm comes late in Doze, or the system killed the
  * service during the light phase, it starts or restarts the run at the wake-up time at the latest.
  * A run without a light phase starts at its wake-up time and uses only the alarm clock.
+ *
+ * The follow-up of a run in progress uses the same two kinds with pending intents of its own, so that it can stand
+ * beside the system alarms of that run.
  *
  * Each alarm and kind has exactly one pending intent, which the system keeps for as long as a system alarm holds it,
  * so that setting a system alarm again replaces the one before. Two rules keep it that way (smart-sunrise#103):
@@ -50,10 +59,22 @@ class SystemAlarmScheduler(private val context: Context) : AlarmScheduler {
             cancelLocked(run.alarmId)
             AppLog.i("AlarmScheduler", "Planned alarm ${run.alarmId} for ${run.wake.wakeAt}, starting at ${run.wake.triggerAt}")
 
-            setAlarmClock(run.wake.wakeAt.toEpochMilli(), triggerIntent(run, KIND_WAKE))
-            if (run.wake.triggerAt != run.wake.wakeAt) {
-                setExactWhileIdle(run.wake.triggerAt.toEpochMilli(), triggerIntent(run, KIND_START))
-            }
+            setLocked(run, startKind = KIND_START, wakeKind = KIND_WAKE)
+        }
+    }
+
+    override fun scheduleFollowUp(run: ScheduledRun) {
+        synchronized(LOCK) {
+            cancelLocked(run.alarmId, FOLLOW_UP_KINDS)
+            AppLog.i("AlarmScheduler", "Planned the follow-up of alarm ${run.alarmId} for ${run.wake.wakeAt}")
+            setLocked(run, startKind = KIND_NEXT_START, wakeKind = KIND_NEXT_WAKE)
+        }
+    }
+
+    private fun setLocked(run: ScheduledRun, startKind: String, wakeKind: String) {
+        setAlarmClock(run.wake.wakeAt.toEpochMilli(), triggerIntent(run, wakeKind))
+        if (run.wake.triggerAt != run.wake.wakeAt) {
+            setExactWhileIdle(run.wake.triggerAt.toEpochMilli(), triggerIntent(run, startKind))
         }
     }
 
@@ -61,8 +82,8 @@ class SystemAlarmScheduler(private val context: Context) : AlarmScheduler {
         synchronized(LOCK) { cancelLocked(alarmId) }
     }
 
-    private fun cancelLocked(alarmId: Long) {
-        for (kind in listOf(KIND_START, KIND_WAKE)) {
+    private fun cancelLocked(alarmId: Long, kinds: List<String> = PLANNED_KINDS + FOLLOW_UP_KINDS) {
+        for (kind in kinds) {
             val intent = PendingIntent.getBroadcast(
                 context,
                 0,
@@ -115,6 +136,10 @@ class SystemAlarmScheduler(private val context: Context) : AlarmScheduler {
     private companion object {
         const val KIND_START = "start"
         const val KIND_WAKE = "wake"
+        const val KIND_NEXT_START = "next-start"
+        const val KIND_NEXT_WAKE = "next-wake"
+        val PLANNED_KINDS = listOf(KIND_START, KIND_WAKE)
+        val FOLLOW_UP_KINDS = listOf(KIND_NEXT_START, KIND_NEXT_WAKE)
 
         /** One for the whole process, as every instance plans with the same system alarms. */
         val LOCK = Any()

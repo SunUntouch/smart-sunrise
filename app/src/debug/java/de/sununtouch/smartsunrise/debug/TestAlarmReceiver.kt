@@ -33,6 +33,7 @@ import de.sununtouch.smartsunrise.ui.lightplay.EffectPrograms
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
+import java.time.DayOfWeek
 import java.time.Duration
 import java.time.Instant
 import java.time.ZonedDateTime
@@ -86,6 +87,8 @@ class TestAlarmReceiver : BroadcastReceiver() {
             name = intent.getStringExtra("name") ?: "Test",
             time = wakeTime.toLocalTime(),
             enabled = true,
+            // For what comes after the run, such as the next day while it rings.
+            repeatDays = if (intent.getBooleanExtra("daily", false)) DayOfWeek.entries.toSet() else emptySet(),
             snoozeMinutes = intent.getIntExtra("snooze", 1),
             sound = AlarmSound(
                 uri = intent.getStringExtra("uri"),

@@ -14,6 +14,11 @@ version scheme existed.
 
 - Closing the app or a screen at the very moment an alarm is saved, switched, skipped, restored or deleted can no longer
   leave an alarm that is on but does not ring
+- A new time set while the light or the alarm is already running is no longer lost: stopping used to switch a one-time
+  alarm off together with its new time. During the light, a new time or new days now end the light, after the task if the
+  alarm has one, and the alarm rings at the new time only. If it is already ringing, it goes on until you stop it
+- A repeating alarm rings on the next day even if the phone kills the app while it rings. It stayed silent until the app
+  was opened
 - The stopwatch stands in the middle of an upright screen again, with its buttons at the bottom. The first lap moves the
   time to the top to make room for the laps
 

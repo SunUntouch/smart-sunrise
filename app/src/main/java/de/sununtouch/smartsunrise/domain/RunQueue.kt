@@ -103,6 +103,12 @@ class RunQueue {
         return current
     }
 
+    /** Removes the run of [alarmId] if it waits behind the current one, as its alarm rings at another time now. */
+    fun removeWaiting(alarmId: Long) {
+        val active = current
+        runs.removeAll { it !== active && it.alarmId == alarmId }
+    }
+
     companion object {
         /**
          * Whether a run that Android delivered again after the process was killed is outdated by a snooze: the alarm
