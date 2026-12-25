@@ -21,6 +21,8 @@ version scheme existed.
 
 - Saving an alarm in the editor, or changing it through the remote control, only writes what was changed there. A skip or
   a switch from the list or a notification while the editor was open is no longer undone
+- Closing the app or a screen at the very moment an alarm is saved, switched, skipped, restored or deleted can no longer
+  leave an alarm that is on but does not ring
 
 ## [1.1.0] - 2026-12-22
 
