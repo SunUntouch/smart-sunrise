@@ -10,6 +10,11 @@ version scheme existed.
 
 ## [Unreleased]
 
+### Fixed
+
+- Closing the app or a screen at the very moment an alarm is saved, switched, skipped, restored or deleted can no longer
+  leave an alarm that is on but does not ring
+
 ## [1.2.0] - 2026-12-23
 
 The sunrise looks better, and existing alarms keep their look.

@@ -8,7 +8,9 @@ import de.sununtouch.smartsunrise.domain.Alarm
 import de.sununtouch.smartsunrise.domain.AlarmLock
 import de.sununtouch.smartsunrise.domain.NextAlarmCalculator
 import de.sununtouch.smartsunrise.domain.ScheduledRun
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
@@ -369,12 +371,20 @@ class AlarmController(
      * on in the lock it holds already, as [Mutex] does not count holders. Waiting suspends and never blocks a thread,
      * and the lock is held only for a few database writes. The [SystemAlarmScheduler] takes its own lock within this
      * one and never the other way round, so the two cannot wait for each other.
+     *
+     * Once it holds the lock, a change runs to its end even if its caller is cancelled, such as a view model whose
+     * screen closes right after saving (smart-sunrise#142). The database throws at a cancelled caller although the write
+     * went through, and the alarm was then stored as on without a system alarm: it stayed silent until the next
+     * replanning. The caller still gets its cancellation, only after the change. Waiting for the lock stays
+     * cancellable, as nothing is written by then.
      */
     private suspend fun <T> planning(block: suspend () -> T): T =
         if (currentCoroutineContext()[PlanningHeld] != null) {
             block()
         } else {
-            PLANNING_LOCK.withLock { withContext(PlanningHeld) { block() } }
+            val result = PLANNING_LOCK.withLock { withContext(NonCancellable + PlanningHeld) { block() } }
+            currentCoroutineContext().ensureActive()
+            result
         }
 
     /** Marks a coroutine that holds [PLANNING_LOCK], see [planning]. */
