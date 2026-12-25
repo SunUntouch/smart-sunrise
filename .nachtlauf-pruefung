@@ -2,7 +2,7 @@
 # runs it afterwards. Same tasks as the GitHub CI (.github/workflows/ci.yml). "sh" because the Gradle
 # wrapper is not executable in Windows-made repositories.
 set -e
-sh ./gradlew --console=plain assembleDebug lintDebug testDebugUnitTest
+sh ./gradlew --console=plain detektAll assembleDebug lintDebug testDebugUnitTest
 # Permissions of the finished release APKs against config/allowed-permissions/ (smart-sunrise#97); aapt2 is found
 # through ANDROID_HOME, which the VM's environment script sets.
 sh ./gradlew --console=plain assembleRelease

@@ -5,6 +5,7 @@ plugins {
     alias(libs.plugins.kotlin.compose)
     alias(libs.plugins.ksp)
     alias(libs.plugins.room)
+    alias(libs.plugins.detekt)
 }
 
 /**
@@ -196,7 +197,15 @@ room {
     schemaDirectory("$projectDir/schemas")
 }
 
+// Static analysis, see detektAll in the build.gradle.kts of the project
+detekt {
+    buildUponDefaultConfig = true
+    config.setFrom(rootProject.file("config/detekt/detekt.yml"))
+    basePath.set(rootProject.projectDir)
+}
+
 dependencies {
+    detektPlugins(libs.detekt.compose.rules)
     implementation(libs.androidx.core.ktx)
     implementation(libs.androidx.activity.compose)
     implementation(libs.androidx.lifecycle.runtime.compose)

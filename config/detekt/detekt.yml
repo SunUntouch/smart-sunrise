@@ -1,0 +1,113 @@
+# detekt configuration, on top of the default rules of detekt (buildUponDefaultConfig = true): this file only lists what
+# differs, with the reason. Run: ./gradlew detektAll (see docs/development.md, "Static analysis").
+#
+# A new finding is fixed, or the rule is tuned here with a reason, or suppressed with @Suppress next to the code and a
+# comment. The findings from before detekt was added are in <module>/detekt-baseline-*.xml; nothing new goes there.
+
+naming:
+  FunctionNaming:
+    # Composable functions are PascalCase by the Compose convention (checked by Compose>ComposableNaming).
+    ignoreAnnotated: ['Composable']
+    # Test names describe the case, in backticks or with underscores.
+    excludes: ['**/test/**']
+  MatchingDeclarationName:
+    # Related small types live together in one file on purpose (e.g. a state class and its helpers).
+    active: false
+  TopLevelPropertyNaming:
+    # Compose-style constants and CompositionLocals (LocalXyz) are PascalCase, plain constants SCREAMING_CASE.
+    constantPattern: '[A-Za-z][_A-Za-z0-9]*'
+
+complexity:
+  CyclomaticComplexMethod:
+    # A `when` over an enum or sealed type with one line per branch is flat, not complex.
+    ignoreSimpleWhenEntries: true
+    ignoreAnnotated: ['Composable']
+  LongMethod:
+    allowedLines: 80
+    # Composable functions describe a whole screen declaratively and are long by nature.
+    ignoreAnnotated: ['Composable']
+  LongParameterList:
+    allowedFunctionParameters: 8
+    allowedConstructorParameters: 10
+    ignoreDefaultParameters: true
+    ignoreAnnotated: ['Composable']
+  TooManyFunctions:
+    allowedFunctionsPerFile: 30
+    allowedFunctionsPerClass: 25
+    allowedFunctionsPerInterface: 40
+    allowedFunctionsPerObject: 30
+    allowedFunctionsPerEnum: 20
+    ignorePrivate: true
+    ignoreOverridden: true
+    # Composable files carry many small components.
+    ignoreAnnotated: ['Composable']
+    excludes: ['**/test/**']
+  LargeClass:
+    excludes: ['**/test/**']
+  ComplexCondition:
+    allowedConditions: 4
+
+style:
+  MaxLineLength:
+    # Hard limit; the guideline is about 120 columns.
+    maxLineLength: 200
+    excludeCommentStatements: true
+    excludePackageStatements: true
+    excludeImportStatements: true
+  MagicNumber:
+    # Off: unit conversions, dp and colour values, and the shapes and curves of the effects are numbers by nature, and a
+    # named constant for each would not explain them better.
+    active: false
+  ReturnCount:
+    max: 4
+    excludeGuardClauses: true
+    excludeReturnFromLambda: true
+  ThrowsCount:
+    max: 3
+  LoopWithTooManyJumpStatements:
+    maxJumpCount: 2
+  StringShouldBeRawString:
+    # A text with a few escaped quotes (JSON snippets in tests) reads better as it is.
+    active: false
+
+empty-blocks:
+  EmptyFunctionBlock:
+    # Test fakes override functions that have nothing to do there.
+    ignoreOverridden: true
+
+exceptions:
+  TooGenericExceptionCaught:
+    # An alarm has to ring even if a part of it fails, and Android calls throw a wide range of runtime exceptions, so
+    # catching Exception at those borders is deliberate (docs/architecture.md, "Reliability"). What must never happen is
+    # a swallowed CancellationException, see SuspendFunSwallowedCancellation below.
+    exceptionNames:
+      - 'Error'
+      - 'Throwable'
+      - 'ArrayIndexOutOfBoundsException'
+      - 'IndexOutOfBoundsException'
+      - 'IllegalMonitorStateException'
+      - 'NullPointerException'
+
+coroutines:
+  SuspendFunSwallowedCancellation:
+    # Off by default. A catch of Exception around a suspend call must rethrow CancellationException first, otherwise
+    # cancelling a scope does not stop the work.
+    active: true
+  InjectDispatcher:
+    # The tests replace the whole store, not its dispatcher.
+    active: false
+
+Compose:
+  # The two rules for the API of component libraries are off: they ask every public composable for a Modifier parameter
+  # and for one emitting root. Here one caller places each screen.
+  ModifierMissing:
+    active: false
+  MultipleEmitters:
+    active: false
+  # A LaunchedEffect without a suspend call is the usual way to react to a changed key.
+  UnnecessaryLaunchedEffect:
+    active: false
+  CompositionLocalAllowlist:
+    active: true
+    # They carry state that would otherwise go through every screen. Add new ones here, with the reason in the commit.
+    allowedCompositionLocals: LocalAppShapes,LocalGameVisit,LocalOpenEditorSections,LocalStatusColors,LocalThemeColorTrial,LocalTutorial,LocalTypeRoles

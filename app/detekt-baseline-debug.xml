@@ -1,0 +1,129 @@
+<?xml version="1.0" ?>
+<SmellBaseline>
+  <ManuallySuppressedIssues/>
+  <CurrentIssues>
+    <ID>ContentSlotReused:GamePlay.kt:content: @Composable (Modifier) -&gt; Unit</ID>
+    <ID>CyclomaticComplexMethod:AlarmActivity.kt:AlarmActivity$override fun onCreate</ID>
+    <ID>CyclomaticComplexMethod:AlarmEntity.kt:internal fun AlarmEntity.toDomain</ID>
+    <ID>CyclomaticComplexMethod:ClockWidget.kt:private fun viewsForSize: RemoteViews</ID>
+    <ID>CyclomaticComplexMethod:GameArt.kt:private fun DrawScope.drawMotif</ID>
+    <ID>CyclomaticComplexMethod:RemoteJson.kt:RemoteJson$private fun parseCommand: ParsedCommand</ID>
+    <ID>CyclomaticComplexMethod:SoundEnvelopes.kt:SoundEnvelopes$private fun decodeWith: AudioEnvelope</ID>
+    <ID>CyclomaticComplexMethod:SunriseService.kt:SunriseService$private fun waitForSnoozeEnd</ID>
+    <ID>CyclomaticComplexMethod:SunriseService.kt:SunriseService$private suspend fun perform</ID>
+    <ID>CyclomaticComplexMethod:TestAlarmReceiver.kt:TestAlarmReceiver$override fun onReceive</ID>
+    <ID>ForEachOnRange:DismissTaskPanel.kt:(0 until TileSequence.TILE_COUNT).chunked(GRID_COLUMNS)</ID>
+    <ID>ForEachOnRange:RemoteStateStore.kt:RemoteStateStore$(0 until array.length()).map(array::getJSONObject)</ID>
+    <ID>ForEachOnRange:RemoteStateStore.kt:RemoteStateStore$0 until array.length()</ID>
+    <ID>ImplicitDefaultLocale:AutoLightWatcher.kt:AutoLightWatcher$"%.1f".format(elevation)</ID>
+    <ID>ImplicitDefaultLocale:Formatting.kt:"%d:%02d".format(totalSeconds / 60, totalSeconds % 60)</ID>
+    <ID>LambdaParameterEventTrailing:AboutPage.kt:onClick: () -&gt; Unit</ID>
+    <ID>LambdaParameterEventTrailing:AlarmOverview.kt:onTitlePlaced: (LayoutCoordinates) -&gt; Unit</ID>
+    <ID>LambdaParameterEventTrailing:TimerScreen.kt:onChange: (Int) -&gt; Unit</ID>
+    <ID>LambdaParameterInRestartableEffect:AlarmEditorScreen.kt:onClose: () -&gt; Unit</ID>
+    <ID>LambdaParameterInRestartableEffect:AlarmScreen.kt:onBrightnessChange: (Float) -&gt; Unit</ID>
+    <ID>LambdaParameterInRestartableEffect:ColorPickerDialog.kt:onColorChange: (Int) -&gt; Unit</ID>
+    <ID>LambdaParameterInRestartableEffect:SmartSunriseApp.kt:onRouteOpened: () -&gt; Unit</ID>
+    <ID>LambdaParameterInRestartableEffect:SmartSunriseApp.kt:onScreen: (TutorialScreen) -&gt; Unit</ID>
+    <ID>LambdaParameterInRestartableEffect:SunrisePreview.kt:onEffectSeedChange: (Int) -&gt; Unit</ID>
+    <ID>LambdaParameterInRestartableEffect:TutorialOverlay.kt:onNext: () -&gt; Unit</ID>
+    <ID>LargeClass:SunriseService.kt:SunriseService : Service</ID>
+    <ID>LongMethod:AlarmActivity.kt:AlarmActivity$override fun onCreate</ID>
+    <ID>LongMethod:AlarmEntity.kt:internal fun AlarmEntity.toDomain</ID>
+    <ID>LongMethod:ClockWidget.kt:private fun viewsForSize: RemoteViews</ID>
+    <ID>LongMethod:GameArt.kt:private fun DrawScope.drawMotif</ID>
+    <ID>LongMethod:TestAlarmReceiver.kt:TestAlarmReceiver$override fun onReceive</ID>
+    <ID>LongParameterList:AlarmOverview.kt:OverviewActions</ID>
+    <ID>LongParameterList:ClockNotificationView.kt:internal fun clockNotificationView: RemoteViews</ID>
+    <ID>LongParameterList:HyperOsFocus.kt:HyperOsFocus$fun alarmExtras: Bundle</ID>
+    <ID>LongParameterList:HyperOsFocus.kt:HyperOsFocus$fun timerExtras: Bundle</ID>
+    <ID>LongParameterList:HyperOsFocus.kt:HyperOsFocus$private fun extras: Bundle</ID>
+    <ID>LoopWithTooManyJumpStatements:ForestLandscape.kt:ForestLandscape.Painter$for</ID>
+    <ID>LoopWithTooManyJumpStatements:LowMountainsLandscape.kt:LowMountainsLandscape.Painter$for</ID>
+    <ID>MissingNonRestartableComposable:GamesScreen.kt:@Composable fun GamesScreen</ID>
+    <ID>MissingReadOnlyComposable:AlarmOverview.kt:@Composable private fun listPaneWidth: Dp</ID>
+    <ID>MissingReadOnlyComposable:AppNavigation.kt:@Composable fun isNavigationRail: Boolean</ID>
+    <ID>MissingReadOnlyComposable:BackupSettings.kt:@Composable private fun contentText: String</ID>
+    <ID>MissingReadOnlyComposable:Formatting.kt:@Composable fun formatTime: String</ID>
+    <ID>MissingReadOnlyComposable:Formatting.kt:@Composable fun remainingText: String</ID>
+    <ID>MissingReadOnlyComposable:GamePlay.kt:@Composable private fun tileText: String</ID>
+    <ID>MissingReadOnlyComposable:StopwatchSettingsScreen.kt:@Composable private fun intervalText: String</ID>
+    <ID>MissingReadOnlyComposable:SunrisePreview.kt:@Composable internal fun seeThroughSurface: Color</ID>
+    <ID>MissingReadOnlyComposable:TimerScreen.kt:@Composable private fun durationInWords: String</ID>
+    <ID>MissingReadOnlyComposable:WorldClockScreen.kt:@Composable private fun differenceText: String</ID>
+    <ID>ModifierClickableOrder:SettingsPages.kt:clickable(role = Role.RadioButton, onClick = onClick)</ID>
+    <ID>ModifierComposed:TutorialController.kt:fun Modifier.tutorialTarget: Modifier</ID>
+    <ID>ModifierReused:SunrisePreview.kt:Button(onClick = onClose, modifier = modifier) { Text(stringResource(R.string.action_close), maxLines = 1) }</ID>
+    <ID>ModifierReused:SunrisePreview.kt:FilledTonalButton(onClick = onAdjust, modifier = modifier) { Text(stringResource(R.string.sunrise_adjust), maxLines = 1) }</ID>
+    <ID>ModifierWithoutDefault:AlarmEditorScreen.kt:modifier: Modifier</ID>
+    <ID>ModifierWithoutDefault:AlarmOverview.kt:modifier: Modifier</ID>
+    <ID>ModifierWithoutDefault:ClockWidgetSettingsScreen.kt:modifier: Modifier</ID>
+    <ID>ModifierWithoutDefault:DismissTaskPanel.kt:modifier: Modifier</ID>
+    <ID>ModifierWithoutDefault:GamePlay.kt:modifier: Modifier</ID>
+    <ID>ModifierWithoutDefault:SettingsComponents.kt:modifier: Modifier</ID>
+    <ID>ModifierWithoutDefault:Sky.kt:modifier: Modifier</ID>
+    <ID>ModifierWithoutDefault:SmartSunriseApp.kt:modifier: Modifier</ID>
+    <ID>ModifierWithoutDefault:SunrisePreview.kt:modifier: Modifier</ID>
+    <ID>ModifierWithoutDefault:TimerScreen.kt:modifier: Modifier</ID>
+    <ID>ModifierWithoutDefault:WorldClockScreen.kt:modifier: Modifier</ID>
+    <ID>NestedBlockDepth:AutoLightWatcher.kt:AutoLightWatcher$suspend fun awaitBright: String</ID>
+    <ID>NoNameShadowing:AlarmScreen.kt:now</ID>
+    <ID>NoNameShadowing:EditorCard.kt:label</ID>
+    <ID>NoNameShadowing:StillLandscapePictures.kt:step</ID>
+    <ID>ParameterNaming:AlarmOverview.kt:onTitlePlaced: (LayoutCoordinates) -&gt; Unit</ID>
+    <ID>ParameterNaming:AlarmScreen.kt:onButtonsPlaced: (LayoutCoordinates) -&gt; Unit</ID>
+    <ID>ParameterNaming:AlarmScreen.kt:onSolved: () -&gt; Unit</ID>
+    <ID>ParameterNaming:AlarmScreen.kt:onTaskSolved: () -&gt; Unit</ID>
+    <ID>ParameterNaming:AlarmScreen.kt:onTextsPlaced: (LayoutCoordinates) -&gt; Unit</ID>
+    <ID>ParameterNaming:DismissTaskPanel.kt:onSolved: () -&gt; Unit</ID>
+    <ID>ParameterNaming:SetupCard.kt:onMarkDone: () -&gt; Unit</ID>
+    <ID>ParameterNaming:SetupCard.kt:onMarkVendorHintDone: () -&gt; Unit</ID>
+    <ID>ParameterNaming:SmartSunriseApp.kt:onRouteOpened: () -&gt; Unit</ID>
+    <ID>ParameterNaming:SoundControls.kt:onChangeFinished: (GeneratedVoice) -&gt; Unit</ID>
+    <ID>ReturnCount:RemoteCommandExecutor.kt:RemoteCommandExecutor$private suspend fun checkAndRun: RemoteResult</ID>
+    <ID>SuspendFunSwallowedCancellation:AlarmClockIntentActivity.kt:AlarmClockIntentActivity$catch (e: RuntimeException) { AppLog.e(TAG, "Could not handle ${request.action}", e) }</ID>
+    <ID>SuspendFunSwallowedCancellation:BackupTransfer.kt:BackupTransfer$catch (e: RuntimeException) { failed(work, e, onError) }</ID>
+    <ID>SuspendFunSwallowedCancellation:ClockWidget.kt:ClockWidget$catch (e: RuntimeException) { AppLog.e(TAG, "Could not read the look of the clock widget", e) }</ID>
+    <ID>SuspendFunSwallowedCancellation:NextAlarmWidget.kt:NextAlarmWidget$catch (e: RuntimeException) { AppLog.e(TAG, "Could not read the alarms for the widget", e) }</ID>
+    <ID>SuspendFunSwallowedCancellation:StopwatchNotification.kt:StopwatchActionReceiver$catch (e: RuntimeException) { AppLog.e(TAG, "Could not handle a button of the stopwatch", e) }</ID>
+    <ID>SuspendFunSwallowedCancellation:SunriseService.kt:SunriseService$runCatching</ID>
+    <ID>SuspendFunSwallowedCancellation:TimerNotifications.kt:TimerReceiver$catch (e: RuntimeException) { AppLog.e(TAG, "Could not handle a button of the timer", e) }</ID>
+    <ID>SuspendFunSwallowedCancellation:UpcomingNotifications.kt:UpcomingReceiver$catch (e: RuntimeException) { AppLog.e(TAG, "Could not handle a coming alarm", e) }</ID>
+    <ID>SwallowedException:AppLog.kt:AppLog$e: RuntimeException</ID>
+    <ID>SwallowedException:RemoteBridgeNotifier.kt:RemoteBridgeNotifier.Companion$e: PackageManager.NameNotFoundException</ID>
+    <ID>SwallowedException:RemoteJson.kt:RemoteJson$e: ClassCastException</ID>
+    <ID>SwallowedException:RemoteJson.kt:RemoteJson$e: JSONException</ID>
+    <ID>SwallowedException:RemoteJson.kt:RemoteJson$e: RuntimeException</ID>
+    <ID>SwallowedException:WorldClockScreen.kt:e: IllegalArgumentException</ID>
+    <ID>TooGenericExceptionCaught:SoundEnvelopes.kt:SoundEnvelopes$e: Throwable</ID>
+    <ID>TooManyFunctions:SettingsRepository.kt:SettingsRepository</ID>
+    <ID>UnnecessaryComposable:AlarmEditorScreen.kt:@Composable private fun SunSizeSliders</ID>
+    <ID>UnnecessarySafeCall:AutoLightWatcher.kt:AutoLightWatcher$sensors?.registerListener(listener, it, SensorManager.SENSOR_DELAY_NORMAL)</ID>
+    <ID>UnsafeCallOnNullableType:HeroAlarm.kt:it.plannedWakeAt!!</ID>
+    <ID>UnsafeCallOnNullableType:RemainingTime.kt:it.plannedWakeAt!!</ID>
+    <ID>UnsafeCallOnNullableType:SunriseService.kt:SunriseService$runJob!!</ID>
+    <ID>UnusedImport:AlarmOverview.kt:import androidx.compose.material3.TopAppBarScrollBehavior</ID>
+    <ID>UnusedImport:ClockWidget.kt:import androidx.annotation.IdRes</ID>
+    <ID>UnusedImport:DayLooksJson.kt:import de.sununtouch.smartsunrise.domain.SunDirection</ID>
+    <ID>UnusedImport:DayLooksJson.kt:import de.sununtouch.smartsunrise.domain.SunSizeMode</ID>
+    <ID>UnusedImport:DayLooksJson.kt:import de.sununtouch.smartsunrise.domain.SunStyle</ID>
+    <ID>UnusedImport:DayLooksJson.kt:import de.sununtouch.smartsunrise.domain.SunriseEffect</ID>
+    <ID>UnusedImport:GamePlay.kt:import androidx.compose.material3.OutlinedButton</ID>
+    <ID>UnusedImport:NewGamePlay.kt:import androidx.compose.material3.Text</ID>
+    <ID>UnusedImport:NewGamePlay.kt:import androidx.compose.ui.text.font.FontWeight</ID>
+    <ID>UnusedImport:NewGamePlay.kt:import androidx.compose.ui.text.style.TextAlign</ID>
+    <ID>UnusedImport:NewGamePlay.kt:import androidx.compose.ui.unit.sp</ID>
+    <ID>UnusedImport:SoundControls.kt:import androidx.compose.ui.semantics.heading</ID>
+    <ID>UnusedImport:SunrisePreview.kt:import androidx.compose.foundation.shape.CircleShape</ID>
+    <ID>UnusedImport:SunrisePreview.kt:import androidx.compose.ui.semantics.semantics</ID>
+    <ID>UnusedImport:TimerRingService.kt:import kotlinx.coroutines.flow.first</ID>
+    <ID>UnusedPrivateProperty:AlarmEditorViewModel.kt:AlarmEditorViewModel$val</ID>
+    <ID>UnusedPrivateProperty:PlasmaScene.kt:PlasmaScene$val</ID>
+    <ID>UnusedPrivateProperty:SettingsRepository.kt:SettingsRepository$val</ID>
+    <ID>UseOrEmpty:RemoteJson.kt:RemoteJson$json.opt("id") as? String ?: ""</ID>
+    <ID>VarsWithoutStateBacking:GamePlay.kt:var drag = Offset.Zero</ID>
+    <ID>ViewModelInjection:AlarmListScreen.kt:val pane = viewModel { EditorPaneViewModel(createSavedStateHandle()) }</ID>
+    <ID>ViewModelInjection:GamePlay.kt:val visit: GameVisit = viewModel()</ID>
+    <ID>ViewModelInjection:SmartSunriseApp.kt:val editor = viewModel { AlarmEditorViewModel( alarmId = request.alarmId, repository = container.alarmRepository, controller = container.alarmController, isCopy = request.isCopy, // A built-in template starts like a request, as a finished alarm at the current time, named after the // template like an own one. request = appRequest?.toAlarm() ?: request.builtIn?.let { it.alarm(LocalTime.now().truncatedTo(ChronoUnit.MINUTES)).copy(name = resources.getString(it.label)) }, templateId = request.templateId, templates = container.templateRepository, // Another app always asks with a time, which the editor keeps. hasRequestedTime = appRequest != null, copyName = { name -&gt; if (name.isEmpty()) { resources.getString(R.string.alarm_copy_name_unnamed) } else { resources.getString(R.string.alarm_copy_name, name) } }, ) }</ID>
+  </CurrentIssues>
+</SmellBaseline>

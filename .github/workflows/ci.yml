@@ -43,8 +43,8 @@ jobs:
         with:
           cache-provider: basic
 
-      - name: Build, lint and test
-        run: ./gradlew assembleDebug lintDebug testDebugUnitTest
+      - name: Static analysis, build, lint and test
+        run: ./gradlew detektAll assembleDebug lintDebug testDebugUnitTest
 
       # The Python of the home server (Debian 13), where the MCP server runs with /usr/bin/python3. Renovate leaves it
       # alone (renovate.json); raise it by hand together with the server's Debian release.

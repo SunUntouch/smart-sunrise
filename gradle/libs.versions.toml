@@ -13,6 +13,11 @@ junit = "4.13.2"
 coroutines = "1.11.0"
 robolectric = "4.18.1"
 androidxTestCore = "1.7.0"
+# Static analysis, build tools only, both Apache 2.0, not part of the apps. detekt 2.0 is still an alpha, but the stable
+# 1.23 cannot read this Kotlin and AGP. Each alpha is built for one Kotlin version (alpha.8 for 2.5.0) and compose-rules
+# for one alpha (0.7.0 for alpha.8), so raise them together and with Kotlin. Renovate leaves them alone (renovate.json).
+detekt = "2.0.0-alpha.8"
+composeRules = "0.7.0"
 
 [libraries]
 androidx-lifecycle-runtime-compose = { module = "androidx.lifecycle:lifecycle-runtime-compose", version.ref = "lifecycle" }
@@ -33,9 +38,12 @@ compose-ui-test-junit4 = { module = "androidx.compose.ui:ui-test-junit4" }
 compose-ui-test-manifest = { module = "androidx.compose.ui:ui-test-manifest" }
 compose-ui-tooling = { module = "androidx.compose.ui:ui-tooling" }
 compose-ui-tooling-preview = { module = "androidx.compose.ui:ui-tooling-preview" }
+# Only on the classpath of detekt (configuration detektPlugins)
+detekt-compose-rules = { module = "io.nlopez.compose.rules:detekt", version.ref = "composeRules" }
 
 [plugins]
 android-application = { id = "com.android.application", version.ref = "agp" }
 kotlin-compose = { id = "org.jetbrains.kotlin.plugin.compose", version.ref = "kotlin" }
 ksp = { id = "com.google.devtools.ksp", version.ref = "ksp" }
 room = { id = "androidx.room", version.ref = "room" }
+detekt = { id = "dev.detekt", version.ref = "detekt" }

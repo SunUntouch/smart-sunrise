@@ -90,10 +90,11 @@ Release builds are unsigned unless you set up your own signing, see [Release sig
 Before committing, run the same tasks as the CI:
 
 ```
-./gradlew assembleDebug lintDebug testDebugUnitTest
+./gradlew detektAll assembleDebug lintDebug testDebugUnitTest
 ```
 
-- All three must pass, and the goal is zero lint warnings.
+- All four must pass, and the goal is zero lint warnings. detekt fails for every new finding, see
+  [Static analysis](docs/development.md#static-analysis).
 - New logic gets unit tests in `app/src/test`. Several tests use Robolectric, which downloads an Android runtime jar
   from Maven Central on its first run.
 - Screens are checked by hand on a device or emulator; the debug receivers described under

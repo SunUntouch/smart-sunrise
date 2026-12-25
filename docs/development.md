@@ -14,7 +14,7 @@ Requires the Android SDK and JDK 17 or newer. The JDK bundled with Android Studi
 
 ## Checks
 
-The GitHub CI (`.github/workflows/ci.yml`) runs `./gradlew assembleDebug lintDebug testDebugUnitTest`. The project
+The GitHub CI (`.github/workflows/ci.yml`) runs `./gradlew detektAll assembleDebug lintDebug testDebugUnitTest`. The project
 goal is zero lint warnings. Several unit tests use Robolectric, which downloads an Android runtime jar from Maven
 Central on its first run. It then builds the unsigned release APKs and checks their permissions against
 `config/allowed-permissions/` with `scripts/check_permissions.py` (see [Permissions](../CONTRIBUTING.md#permissions)),
@@ -22,6 +22,23 @@ and runs the Python tests of `server/` and `scripts/`.
 
 `.nachtlauf-pruefung` runs the same tasks for unattended night runs in a sandbox VM: it is read from `main` before a
 run, so a run cannot weaken its own check. No emulator or UI tests run there; screen changes are checked by hand.
+
+### Static analysis
+
+`./gradlew detektAll` runs [detekt](https://detekt.dev) with the
+[Compose rules](https://mrmans0n.github.io/compose-rules/) over the main and test code of both apps. The rules and the
+reason for every deviation from the defaults are in `config/detekt/detekt.yml`, the reports in
+`<module>/build/reports/detekt/`.
+
+- A new finding fails the build. Fix it, or change the rule with a reason, or suppress it next to the code with
+  `@Suppress` and a comment.
+- The findings from before detekt was added are in `<module>/detekt-baseline-*.xml`. Nothing new goes there. An entry
+  names the rule and the declaration without a line number, so changing that declaration can bring the finding back.
+  Remove entries when their finding is fixed.
+- Use `detektAll`, not `detekt`: that task runs without type resolution and misses rules such as
+  `SuspendFunSwallowedCancellation`.
+- detekt 2.0 is an alpha, as the stable 1.23 cannot read this Kotlin and Android Gradle plugin. Raise detekt,
+  compose-rules and Kotlin together (`gradle/libs.versions.toml`); Renovate leaves the first two alone.
 
 ### Secrets and dependency updates
 
@@ -105,7 +122,7 @@ git fetch github pull/<number>/head:weblate
    ```
    git switch main
    git merge --no-ff weblate -m "Merge translations from Weblate"
-   ./gradlew assembleDebug lintDebug testDebugUnitTest
+   ./gradlew detektAll assembleDebug lintDebug testDebugUnitTest
    ```
 
 5. **Push** to `origin`. Once the mirror has synced, GitHub marks the pull request as merged by itself, because its commits

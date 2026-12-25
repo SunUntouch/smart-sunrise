@@ -1,0 +1,28 @@
+<?xml version="1.0" ?>
+<SmellBaseline>
+  <ManuallySuppressedIssues/>
+  <CurrentIssues>
+    <ID>ImplicitDefaultLocale:GameColorsContrastTest.kt:GameColorsContrastTest$"${check.name}: %.2f &lt; ${check.need.minimum}".format(best)</ID>
+    <ID>ImplicitDefaultLocale:SkyColorsTest.kt:SkyColorsTest$"%08X on %08X: %.2f".format(icons, color, contrast)</ID>
+    <ID>LongMethod:AlarmRepositoryTest.kt:AlarmRepositoryTest$@Test fun `every field survives storing and loading`</ID>
+    <ID>MapGetWithNotNullAssertionOperator:AlarmControllerTest.kt:AlarmControllerTest$scheduler.planned[id]!!</ID>
+    <ID>MaxLineLength:ClockWidgetStyleTest.kt:ClockWidgetStyleTest$val text = "1;500;LIGHT,false,1,100,CENTER,false,1,15;NORMAL,false,1,100,CENTER,false,1,15;SMALL;ABOVE;NORMAL,false,1,100,CENTER,false,1,15;LARGE;14;false;1;DOWN;false;ABOVE;NORMAL,false,1,100,CENTER,false,1,15;12"</ID>
+    <ID>NestedBlockDepth:AlarmScreenLookTest.kt:AlarmScreenLookTest$@Test fun `the light play keeps the limits wherever its light and its sun pass`</ID>
+    <ID>NestedBlockDepth:AlarmScreenLookTest.kt:AlarmScreenLookTest$@Test fun `the outlined Stop and the texts stay readable in front of a landscape`</ID>
+    <ID>NoNameShadowing:MiniGamesMoreTest.kt:MiniGamesMoreTest${ it.kind != SnoozeHunt.Kind.CAT }</ID>
+    <ID>NoNameShadowing:MiniGamesMoreTest.kt:MiniGamesMoreTest${ it.kind == SnoozeHunt.Kind.CAT }</ID>
+    <ID>NoNameShadowing:MiniGamesTest.kt:MiniGamesTest${ game.moveBird(it.x) }</ID>
+    <ID>NoNameShadowing:MiniGamesTest.kt:MiniGamesTest${ it.isWorm }</ID>
+    <ID>NoNameShadowing:MiniGamesTest.kt:MiniGamesTest${ it.y }</ID>
+    <ID>RedundantSuspendModifier:BackupManagerTest.kt:BackupManagerTest$suspend</ID>
+    <ID>SuspendFunSwallowedCancellation:AlarmRunStoreEndRunTest.kt:AlarmRunStoreEndRunTest$runCatching</ID>
+    <ID>SuspendFunSwallowedCancellation:SettingsCorruptionTest.kt:SettingsCorruptionTest$catch (e: IllegalStateException) { // Expected. }</ID>
+    <ID>SwallowedException:SettingsCorruptionTest.kt:SettingsCorruptionTest$e: IOException</ID>
+    <ID>SwallowedException:SettingsCorruptionTest.kt:SettingsCorruptionTest$e: IllegalStateException</ID>
+    <ID>UnusedImport:LaunchAssignedTest.kt:import kotlin.coroutines.coroutineContext</ID>
+    <ID>UnusedPrivateProperty:AlarmScreenTimelineTest.kt:AlarmScreenTimelineTest$val</ID>
+    <ID>UnusedPrivateProperty:TranslationsTest.kt:TranslationsTest.Texts$val</ID>
+    <ID>UseOrEmpty:ExportedSchema.kt:ExportedSchema.Table$json.optJSONArray("indices")?.let { list -&gt; (0 until list.length()).map(list::getJSONObject).associate { index -&gt; index.getString("name") to index.getString("createSql").replace(TABLE_NAME, name) } } ?: emptyMap()</ID>
+    <ID>VarCouldBeVal:BackupTransferTest.kt:BackupTransferTest$private var written = ByteArrayOutputStream()</ID>
+  </CurrentIssues>
+</SmellBaseline>

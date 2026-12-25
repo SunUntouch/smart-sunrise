@@ -1,0 +1,9 @@
+<?xml version="1.0" ?>
+<SmellBaseline>
+  <ManuallySuppressedIssues/>
+  <CurrentIssues>
+    <ID>UnusedPrivateProperty:BridgeTestSupport.kt:FakeServer$val</ID>
+    <ID>UseCheckOrError:CoalescerTest.kt:CoalescerTest$throw IllegalStateException("boom")</ID>
+    <ID>UseOrEmpty:BridgeTestSupport.kt:FakeApp.Companion$ResultJson.commandId(command) ?: ""</ID>
+  </CurrentIssues>
+</SmellBaseline>

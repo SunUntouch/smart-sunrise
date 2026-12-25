@@ -1,0 +1,13 @@
+<?xml version="1.0" ?>
+<SmellBaseline>
+  <ManuallySuppressedIssues/>
+  <CurrentIssues>
+    <ID>ReturnCount:BridgeEngine.kt:BridgeEngine$fun poll: BridgeState</ID>
+    <ID>SwallowedException:BridgeFacts.kt:AndroidBridgeFacts$e: PackageManager.NameNotFoundException</ID>
+    <ID>SwallowedException:CommandLog.kt:FileCommandLog$e: IOException</ID>
+    <ID>SwallowedException:Pairing.kt:PairingLink$e: IllegalArgumentException</ID>
+    <ID>SwallowedException:Pairing.kt:PairingLink$e: URISyntaxException</ID>
+    <ID>SwallowedException:ResultJson.kt:ResultJson$e: JSONException</ID>
+    <ID>UseCheckOrError:AppGateway.kt:ContentResolverAppGateway$throw IllegalStateException("provider of the app not found")</ID>
+  </CurrentIssues>
+</SmellBaseline>

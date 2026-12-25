@@ -8,6 +8,11 @@
       "matchManagers": ["github-actions"],
       "matchDepNames": ["python"],
       "enabled": false
+    },
+    {
+      "description": "Each detekt 2.0 alpha is built for one Kotlin version and compose-rules for one alpha: raised by hand together with Kotlin, see gradle/libs.versions.toml.",
+      "matchPackageNames": ["dev.detekt**", "io.nlopez.compose.rules:**"],
+      "enabled": false
     }
   ]
 }
