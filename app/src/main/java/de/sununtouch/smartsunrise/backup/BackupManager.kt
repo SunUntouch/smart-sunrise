@@ -28,6 +28,9 @@ sealed interface ImportResult {
     data object RunActive : ImportResult
 }
 
+/** A written backup and how many alarms it holds. */
+class WrittenBackup(val bytes: ByteArray, val alarmCount: Int)
+
 /**
  * Writes and takes over backup files. Reading a file is [BackupJson.read], which checks it completely, so that a file that
  * cannot be imported changes nothing.
@@ -36,6 +39,7 @@ sealed interface ImportResult {
  * @param appVersion The version name that goes into the file.
  * @param appPackage The package of this app, `Context.packageName`, where the sounds that come with the app live. An import
  * points those of the file there, as a debug build has a package of its own.
+ * @param onAlarmsImported Called after an import that brought alarms, which settles a loss of the alarms.
  */
 class BackupManager(
     private val alarmRepository: AlarmRepository,
@@ -45,13 +49,14 @@ class BackupManager(
     private val appVersion: String?,
     private val isRunActive: () -> Boolean,
     private val appPackage: String = BuildConfig.APPLICATION_ID,
+    private val onAlarmsImported: () -> Unit = {},
     private val now: () -> Instant = Instant::now,
 ) {
     /**
      * The whole backup file. The bytes are complete before the caller opens the target, so that a crash cannot leave an
      * empty file behind.
      */
-    suspend fun export(): ByteArray {
+    suspend fun export(): WrittenBackup {
         val values = settingsRepository.readBackupValues()
         val backup = BackupFile(
             createdAt = now(),
@@ -62,7 +67,7 @@ class BackupManager(
             games = values.filterKeys { it in SettingsRepository.BackupKeys.games },
         )
         AppLog.i(TAG, "Export of ${backup.alarms.size} alarms and ${backup.templates.size} templates")
-        return BackupJson.encode(backup).toByteArray(Charsets.UTF_8)
+        return WrittenBackup(BackupJson.encode(backup).toByteArray(Charsets.UTF_8), backup.alarms.size)
     }
 
     /** How many alarms this device has now. */
@@ -94,6 +99,7 @@ class BackupManager(
             oldTemplates.forEach { templateRepository.delete(it) }
             settingsRepository.replaceBackupValues(backup.settings + backup.games)
         }
+        if (backup.alarms.isNotEmpty()) onAlarmsImported()
         return ImportResult.Done(alarms = backup.alarms.size, templates = backup.templates.size)
     }
 

@@ -21,8 +21,11 @@ interface ExportFolders {
     /** Whether [file] was written into [folder]. */
     fun isIn(folder: String, file: String): Boolean
 
-    /** Writes a new file and gives its address. If it fails, no incomplete file stays behind as far as possible. */
-    fun write(folder: String, name: String, bytes: ByteArray): String
+    /** Creates a new, empty file and gives its address. */
+    fun create(folder: String, name: String): String
+
+    /** Fills [file]. If it fails, the file may be incomplete. */
+    fun write(file: String, bytes: ByteArray)
 
     fun delete(file: String)
 }
@@ -51,32 +54,17 @@ class DocumentFolders(private val resolver: ContentResolver) : ExportFolders {
     /** The picker gives the address of a tree, and that of a file in it starts with the one of the tree. */
     override fun isIn(folder: String, file: String): Boolean = file.startsWith("$folder/")
 
-    override fun write(folder: String, name: String, bytes: ByteArray): String {
-        val file = DocumentsContract.createDocument(resolver, documentOf(folder), MIME_TYPE, name)
+    override fun create(folder: String, name: String): String =
+        DocumentsContract.createDocument(resolver, documentOf(folder), MIME_TYPE, name)?.toString()
             ?: throw IOException("The provider created no file")
-        var isComplete = false
-        try {
-            val output = resolver.openOutputStream(file, "wt") ?: throw IOException("The provider opened no file")
-            output.use { it.write(bytes) }
-            isComplete = true
-        } finally {
-            if (!isComplete) deleteIncomplete(file)
-        }
-        return file.toString()
+
+    override fun write(file: String, bytes: ByteArray) {
+        val output = resolver.openOutputStream(file.toUri(), "wt") ?: throw IOException("The provider opened no file")
+        output.use { it.write(bytes) }
     }
 
     override fun delete(file: String) {
         if (!DocumentsContract.deleteDocument(resolver, file.toUri())) throw IOException("The provider deleted no file")
-    }
-
-    private fun deleteIncomplete(file: Uri) {
-        try {
-            DocumentsContract.deleteDocument(resolver, file)
-        } catch (_: IOException) {
-            // The failure that led here is the one to report.
-        } catch (_: RuntimeException) {
-            // As above.
-        }
     }
 
     private fun documentOf(folder: String): Uri {

@@ -525,11 +525,29 @@ class SettingsRepository(
     suspend fun autoExportFiles(): List<String> =
         dataStore.data.first()[AUTO_EXPORT_FILES]?.split(FILE_SEPARATOR)?.filter(String::isNotEmpty).orEmpty()
 
-    /** Stores a written backup. Its time only counts if [folder] is still the chosen one, as it can change meanwhile. */
-    suspend fun setAutoExportSaved(folder: String, at: Instant, files: List<String>) {
+    /** Those of [autoExportFiles] that hold no alarm. Files from before this was kept track of are not among them. */
+    suspend fun autoExportFilesWithoutAlarms(): Set<String> =
+        dataStore.data.first()[AUTO_EXPORT_FILES_WITHOUT_ALARMS]?.split(FILE_SEPARATOR)?.filter(String::isNotEmpty).orEmpty().toSet()
+
+    /** The address of a backup file that was created but not finished, or null. */
+    suspend fun autoExportUnfinished(): String? = dataStore.data.first()[AUTO_EXPORT_UNFINISHED]
+
+    /** Stores [file] as begun, until [setAutoExportSaved] or null here. */
+    suspend fun setAutoExportUnfinished(file: String?) {
+        dataStore.edit { if (file == null) it.remove(AUTO_EXPORT_UNFINISHED) else it[AUTO_EXPORT_UNFINISHED] = file }
+    }
+
+    /**
+     * Stores a written backup. Its time only counts if [folder] is still the chosen one, as it can change meanwhile.
+     *
+     * @param withoutAlarms The files that hold no alarm. Those not in [files] are dropped.
+     */
+    suspend fun setAutoExportSaved(folder: String, at: Instant, files: List<String>, withoutAlarms: Set<String>) {
         AppLog.i(TAG, "setAutoExportSaved $at, ${files.size} files")
         dataStore.edit {
             it[AUTO_EXPORT_FILES] = files.joinToString(FILE_SEPARATOR)
+            it[AUTO_EXPORT_FILES_WITHOUT_ALARMS] = files.filter { file -> file in withoutAlarms }.joinToString(FILE_SEPARATOR)
+            it.remove(AUTO_EXPORT_UNFINISHED)
             if (it[AUTO_EXPORT_FOLDER] == folder) {
                 it[AUTO_EXPORT_LAST] = at.toEpochMilli()
                 it.remove(AUTO_EXPORT_FAILED_SINCE)
@@ -675,6 +693,8 @@ class SettingsRepository(
             AUTO_EXPORT_FAILED_SINCE,
             AUTO_EXPORT_REPORTED,
             AUTO_EXPORT_FILES,
+            AUTO_EXPORT_FILES_WITHOUT_ALARMS,
+            AUTO_EXPORT_UNFINISHED,
             REMOTE_GROUP_1,
             REMOTE_GROUP_2,
             REMOTE_GROUP_3,
@@ -769,6 +789,8 @@ class SettingsRepository(
         val AUTO_EXPORT_FAILED_SINCE = longPreferencesKey("auto_export_failed_since")
         val AUTO_EXPORT_REPORTED = booleanPreferencesKey("auto_export_reported")
         val AUTO_EXPORT_FILES = stringPreferencesKey("auto_export_files")
+        val AUTO_EXPORT_FILES_WITHOUT_ALARMS = stringPreferencesKey("auto_export_files_without_alarms")
+        val AUTO_EXPORT_UNFINISHED = stringPreferencesKey("auto_export_unfinished")
         val REMOTE_GROUP_1 = booleanPreferencesKey("remote_group_1")
         val REMOTE_GROUP_2 = booleanPreferencesKey("remote_group_2")
         val REMOTE_GROUP_3 = booleanPreferencesKey("remote_group_3")

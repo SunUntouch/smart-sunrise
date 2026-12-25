@@ -23,6 +23,13 @@ version scheme existed.
   without light. The app used to end instead. Stopping, snoozing and ringing again work then as well
 - A backup file with an impossible date, in a game record or a skipped day, no longer makes the settings or the alarms
   unreadable, which could end the app and keep an alarm with light from ringing
+- If the phone damages the file with the alarms, they no longer vanish without a word: a notification and a card in the
+  alarm list tell you, a copy of the damaged file is kept, and a run that was already planned still rings, with the system
+  sound. The card opens the last daily backup that holds alarms
+- Daily backup: backups without any alarm no longer push out the last one with alarms. After a loss of all alarms, the
+  daily backup pauses until you have decided what to do
+- Daily backup: a file left unfinished because the phone ended the app is deleted with the next backup
+- After damaged settings, the card also says that the daily backup is off and that its folder has to be chosen again
 - Remote control: skipping, switching off or deleting an alarm that is running waits for a tap on the phone. It used to
   silence a ringing alarm at once, even with "Control the running alarm" switched off
 - Remote control: moving an alarm more than 2 hours earlier waits for a tap inside the guard window. The alarm could be

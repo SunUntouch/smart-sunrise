@@ -7,6 +7,7 @@ import de.sununtouch.smartsunrise.alarm.StopwatchNotification
 import de.sununtouch.smartsunrise.alarm.TextConfiguration
 import de.sununtouch.smartsunrise.alarm.TimerSync
 import de.sununtouch.smartsunrise.alarm.UpcomingNotifications
+import de.sununtouch.smartsunrise.backup.AlarmLossNotification
 import de.sununtouch.smartsunrise.backup.AutoExportJob
 import de.sununtouch.smartsunrise.data.AppLog
 import de.sununtouch.smartsunrise.ui.widget.updateClockWidgets
@@ -52,6 +53,17 @@ class SmartSunriseApplication : Application() {
                 .map { it.externalRequests }
                 .distinctUntilChanged()
                 .collect { ExternalRequestSync.apply(this@SmartSunriseApplication, it) }
+        }
+        // Also on every start of this process, as a restart of the phone drops the notifications.
+        follow("The notification stopped following the loss of the alarms") {
+            val loss = container.alarmLoss
+            loss.isOpen.collect { isOpen ->
+                if (isOpen) {
+                    AlarmLossNotification.show(this@SmartSunriseApplication, isSilent = !loss.isNew)
+                } else {
+                    AlarmLossNotification.hide(this@SmartSunriseApplication)
+                }
+            }
         }
         // Also on every start of this process, as ending the app in the system settings drops its jobs.
         follow("The daily backup stopped following its setting") {

@@ -54,6 +54,7 @@ class RunInServiceTest {
     @After
     fun tearDown() {
         service?.destroy()
+        app.container.alarmLoss.close()
     }
 
     private fun waitUntil(what: String, condition: () -> Boolean) {
@@ -264,6 +265,34 @@ class RunInServiceTest {
         waitUntil("the end of the run") { store.runningAlarmId.value == null }
         val pause = Duration.between(Instant.now(), Instant.ofEpochMilli(alarmManager.nextAlarmClock!!.triggerTime))
         assertTrue("rings again after $pause", pause <= Duration.ofMinutes(10))
+    }
+
+    @Test
+    fun `a run planned before the alarms were lost still rings`() {
+        app.container.alarmLoss.report()
+
+        run(UNREAD_ID, ScheduledWake(Instant.now()))
+
+        waitForPhase(RunPhase.RINGING)
+    }
+
+    @Test
+    fun `without a loss a run of an alarm that is gone ends silently`() {
+        run(UNREAD_ID, ScheduledWake(Instant.now()))
+
+        waitUntil("the end of the service") { shadowOf(service!!.get()).isStoppedBySelf }
+        assertEquals(null, store.activeRun.value)
+    }
+
+    @Test
+    fun `deleting a ringing alarm while a loss is open plans no further run`() {
+        val id = startRinging()
+        app.container.alarmLoss.report()
+
+        runBlocking { app.container.alarmController.delete(id) }
+
+        waitUntil("the end of the run") { store.runningAlarmId.value == null }
+        waitUntil("the system alarms to go") { alarmManager.nextAlarmClock == null }
     }
 
     @Test

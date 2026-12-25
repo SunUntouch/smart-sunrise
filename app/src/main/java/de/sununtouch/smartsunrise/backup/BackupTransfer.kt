@@ -71,7 +71,7 @@ class BackupTransfer(
     /** Writes a backup of everything into [target]. */
     fun export(target: Uri) = start(BackupWork.EXPORTING, onError = BackupOutcome.ExportFailed) {
         // Complete before the file is opened, so that a failure up to here leaves it alone.
-        val bytes = manager.export()
+        val bytes = manager.export().bytes
         val output = openOutput(target) ?: throw IOException("The provider opened no file")
         output.use { it.write(bytes) }
         BackupState.Finished(BackupOutcome.Exported)

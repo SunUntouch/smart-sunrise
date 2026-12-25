@@ -790,9 +790,14 @@
     <string name="empty_text">Lege deinen ersten Wecker an. Er kann dich mit einem Sonnenaufgang wecken.</string>
     <string name="empty_add">Ersten Wecker anlegen</string>
     <string name="settings_reset_title">Einstellungen zurückgesetzt</string>
-    <string name="settings_reset_text">Die Datei mit deinen Einstellungen war beschädigt. Deine Wecker und Vorlagen sind noch da. Einstellungen, Timer, Weltuhren und Spielstände stehen wieder auf Anfang. Hast du eine Sicherung, kannst du sie einspielen.</string>
+    <string name="settings_reset_text">Die Datei mit deinen Einstellungen war beschädigt. Deine Wecker und Vorlagen sind noch da. Einstellungen, Timer, Weltuhren und Spielstände stehen wieder auf Anfang. Auch die tägliche Sicherung ist aus: Wenn du sie nutzt, wähle den Ordner neu. Hast du eine Sicherung, kannst du sie einspielen.</string>
     <string name="settings_reset_open_backup">Zur Sicherung</string>
     <string name="settings_reset_confirm">Verstanden</string>
+    <string name="alarm_loss_title">Wecker verloren</string>
+    <string name="alarm_loss_text">Die Datei mit deinen Weckern war beschädigt, deshalb sind alle Wecker weg. Spiele eine Sicherung ein oder lege sie neu an. Bis du hier entscheidest, pausiert die tägliche Sicherung, und schon geplante Wecker können noch mit dem Systemton klingeln.</string>
+    <string name="alarm_loss_open_last_backup">Letzte Sicherung ansehen</string>
+    <string name="alarm_loss_notification_text">Die Datei mit deinen Weckern war beschädigt. Öffne die App, um eine Sicherung einzuspielen oder die Wecker neu anzulegen.</string>
+    <string name="notification_channel_alarm_loss">Verlorene Wecker</string>
     <string name="setup_title">Einrichtung</string>
     <plurals name="setup_open">
         <item quantity="one">%1$d von %2$d Schritten offen</item>

@@ -14,7 +14,9 @@ import de.sununtouch.smartsunrise.backup.BackupManager
 import de.sununtouch.smartsunrise.backup.BackupTransfer
 import de.sununtouch.smartsunrise.backup.DocumentFolders
 import de.sununtouch.smartsunrise.data.AlarmDatabase
+import de.sununtouch.smartsunrise.data.AlarmLoss
 import de.sununtouch.smartsunrise.data.AlarmRepository
+import de.sununtouch.smartsunrise.data.KeepDamagedDatabase
 import de.sununtouch.smartsunrise.data.SettingsRepository
 import de.sununtouch.smartsunrise.data.settingsCorruptionHandler
 import de.sununtouch.smartsunrise.data.TemplateDatabase
@@ -42,15 +44,25 @@ class AppContainer(context: Context) {
     private val appContext = context.applicationContext
     private val deviceProtectedContext = appContext.createDeviceProtectedStorageContext()
 
+    /** Whether the alarms were lost with a damaged database, until the user has answered the card about it. */
+    val alarmLoss by lazy { AlarmLoss(File(deviceProtectedContext.filesDir, "alarms.lost")) }
+
     private val database by lazy {
-        Room.databaseBuilder(deviceProtectedContext, AlarmDatabase::class.java, "alarms.db").build()
+        Room.databaseBuilder(deviceProtectedContext, AlarmDatabase::class.java, "alarms.db")
+            .openHelperFactory(KeepDamagedDatabase(onDamaged = alarmLoss::report))
+            .build()
     }
 
-    val alarmRepository by lazy { AlarmRepository(database.alarmDao()) }
+    val alarmRepository by lazy { AlarmRepository(database.alarmDao(), isLossOpen = { alarmLoss.isOpen.value }) }
 
     /** In regular storage, as templates are only needed with the phone unlocked. */
     val templateRepository by lazy {
-        TemplateRepository(Room.databaseBuilder(appContext, TemplateDatabase::class.java, "templates.db").build().alarmDao())
+        TemplateRepository(
+            Room.databaseBuilder(appContext, TemplateDatabase::class.java, "templates.db")
+                .openHelperFactory(KeepDamagedDatabase())
+                .build()
+                .alarmDao(),
+        )
     }
 
     /**
@@ -81,6 +93,7 @@ class AppContainer(context: Context) {
             appVersion = appContext.packageManager.getPackageInfo(appContext.packageName, 0).versionName,
             isRunActive = { alarmRunStore.runningAlarmId.value != null },
             appPackage = appContext.packageName,
+            onAlarmsImported = alarmLoss::close,
         )
     }
 
@@ -106,6 +119,7 @@ class AppContainer(context: Context) {
             showFailure = { isShown ->
                 if (isShown) AutoExportNotification.show(appContext) else AutoExportNotification.hide(appContext)
             },
+            isPaused = { alarmLoss.isOpen.value },
         )
     }
 

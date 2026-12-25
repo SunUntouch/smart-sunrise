@@ -8,6 +8,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.WindowInsetsSides
 import androidx.compose.foundation.layout.only
+import androidx.core.net.toUri
 import de.sununtouch.smartsunrise.ui.common.AppNavigationBar
 import de.sununtouch.smartsunrise.ui.common.AppNavigationRail
 import de.sununtouch.smartsunrise.ui.common.NavigationEntry
@@ -81,6 +82,7 @@ import de.sununtouch.smartsunrise.ui.list.EditorRequest
 import de.sununtouch.smartsunrise.ui.list.EditorPaneStatus
 import de.sununtouch.smartsunrise.ui.list.rememberAddMenuState
 import de.sununtouch.smartsunrise.ui.list.label
+import de.sununtouch.smartsunrise.ui.readiness.AlarmLossCard
 import de.sununtouch.smartsunrise.ui.settings.SettingsScreen
 import de.sununtouch.smartsunrise.ui.widget.ClockWidgetSettingsScreen
 
@@ -376,7 +378,19 @@ private fun AppNavHost(
                     }
                 },
                 onOpenSettings = { navController.navigate(ROUTE_SETTINGS) },
-                onOpenBackup = { navController.navigate("$ROUTE_SETTINGS?$ARG_SETTINGS_PAGE=${SettingsPage.BACKUP.key}") },
+                onOpenBackup = { navController.openBackupPage() },
+                alarmLossCard = { cardModifier ->
+                    AlarmLossCard(
+                        alarmLoss = container.alarmLoss,
+                        findBackup = container.autoExporter::lastWithAlarms,
+                        onOpenBackup = { file ->
+                            // The backup page shows the dialog with what the file holds.
+                            if (file != null) container.backupTransfer.open(file.toUri())
+                            navController.openBackupPage()
+                        },
+                        modifier = cardModifier,
+                    )
+                },
             )
         }
         composable(
@@ -494,6 +508,8 @@ private fun AppNavHost(
         }
     }
 }
+
+private fun NavHostController.openBackupPage() = navigate("$ROUTE_SETTINGS?$ARG_SETTINGS_PAGE=${SettingsPage.BACKUP.key}")
 
 /** The route of the editor screen for [EditorRequest]. */
 private fun EditorRequest.route(): String =

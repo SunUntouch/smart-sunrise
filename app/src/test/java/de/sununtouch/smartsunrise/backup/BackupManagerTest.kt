@@ -100,7 +100,8 @@ class BackupManagerTest {
         val settings = SettingsRepository(PreferenceDataStoreFactory.create(scope = scope) { settingsFile })
         val controller = AlarmController(alarms, scheduler) { now }
         var isRunActive = false
-        val backup = BackupManager(alarms, templates, settings, controller, "0.9.1.2", { isRunActive }) {
+        var settledLosses = 0
+        val backup = BackupManager(alarms, templates, settings, controller, "0.9.1.2", { isRunActive }, onAlarmsImported = { settledLosses++ }) {
             Instant.parse("2026-06-01T03:30:00Z")
         }
 
@@ -110,6 +111,25 @@ class BackupManagerTest {
             alarmDatabase.close()
             templateDatabase.close()
         }
+    }
+
+    @Test
+    fun `only an import that brings alarms settles a loss of the alarms`() = runBlocking {
+        val target = device()
+        val source = device()
+
+        target.backup.import(target.read(source.backup.export().bytes), ImportMode.ADD)
+        assertEquals(0, target.settledLosses)
+
+        source.alarms.add(nap)
+        val withAlarm = target.read(source.backup.export().bytes)
+        target.isRunActive = true
+        target.backup.import(withAlarm, ImportMode.ADD)
+        assertEquals("a refused import settles nothing", 0, target.settledLosses)
+
+        target.isRunActive = false
+        target.backup.import(withAlarm, ImportMode.ADD)
+        assertEquals(1, target.settledLosses)
     }
 
     private fun device() = Device().also { devices += it }
@@ -181,7 +201,7 @@ class BackupManagerTest {
         val source = usedDevice()
         val target = device()
 
-        val result = target.backup.import(target.read(source.backup.export()), ImportMode.REPLACE)
+        val result = target.backup.import(target.read(source.backup.export().bytes), ImportMode.REPLACE)
 
         assertEquals(ImportResult.Done(alarms = 2, templates = 1), result)
         val (sourceAlarms, sourceTemplates, sourceSettings) = source.state()
@@ -201,7 +221,7 @@ class BackupManagerTest {
         val source = usedDevice()
         val target = device()
         target.settings.setStopwatch(Stopwatch(storedMillis = 5_000L))
-        val text = source.backup.export().toString(Charsets.UTF_8)
+        val text = source.backup.export().bytes.toString(Charsets.UTF_8)
 
         target.backup.import(target.read(text.toByteArray()), ImportMode.REPLACE)
 
@@ -218,7 +238,7 @@ class BackupManagerTest {
         target.controller.create(Alarm(time = LocalTime.of(5, 0)))
         target.controller.create(Alarm(time = LocalTime.of(5, 30)))
 
-        target.backup.import(target.read(source.backup.export()), ImportMode.ADD)
+        target.backup.import(target.read(source.backup.export().bytes), ImportMode.ADD)
 
         val imported = target.alarms.alarms.first().filter { it.name == "Work" || it.name == "Nap" }
         val sourceIds = source.alarms.alarms.first().map { it.id }.toSet()
@@ -255,7 +275,7 @@ class BackupManagerTest {
         target.settings.setThemeMode(ThemeMode.LIGHT)
         target.settings.recordSun2048Level(3)
 
-        val result = target.backup.import(target.read(source.backup.export()), ImportMode.ADD)
+        val result = target.backup.import(target.read(source.backup.export().bytes), ImportMode.ADD)
 
         assertEquals(ImportResult.Done(alarms = 2, templates = 1), result)
         assertEquals(setOf("Own", "Work", "Nap"), target.alarms.alarms.first().map { it.name }.toSet())
@@ -277,7 +297,7 @@ class BackupManagerTest {
         target.settings.setUndoSeconds(9)
         target.settings.recordSun2048Level(12)
 
-        target.backup.import(target.read(source.backup.export()), ImportMode.REPLACE)
+        target.backup.import(target.read(source.backup.export().bytes), ImportMode.REPLACE)
 
         assertEquals(setOf("Work", "Nap"), target.alarms.alarms.first().map { it.name }.toSet())
         assertEquals(listOf("Template"), target.templates.templates.first().map { it.name })
@@ -293,7 +313,7 @@ class BackupManagerTest {
     @Test
     fun `an import is refused while an alarm runs or snoozes, without any change`() = runTest {
         val source = usedDevice()
-        val file = device().read(source.backup.export())
+        val file = device().read(source.backup.export().bytes)
         val running = device().apply {
             controller.create(Alarm(name = "Mine", time = LocalTime.of(8, 0), enabled = true))
             isRunActive = true
@@ -317,7 +337,7 @@ class BackupManagerTest {
 
     @Test
     fun `a snooze long past does not block the import, one that just ended still does`() = runTest {
-        val file = device().read(usedDevice().backup.export())
+        val file = device().read(usedDevice().backup.export().bytes)
         // The backup of a device thinks it is 03:30 UTC.
         suspend fun deviceSnoozedUntil(time: String) = device().apply {
             val id = controller.create(Alarm(name = "Mine", time = LocalTime.of(8, 0), enabled = true))

@@ -792,9 +792,14 @@
     <string name="empty_text">Add your first alarm. It can wake you with a sunrise.</string>
     <string name="empty_add">Add first alarm</string>
     <string name="settings_reset_title">Settings reset</string>
-    <string name="settings_reset_text">The file with your settings was damaged. Your alarms and templates are still there. Settings, timers, world clocks and game scores are back to the start. If you have a backup, you can restore it.</string>
+    <string name="settings_reset_text">The file with your settings was damaged. Your alarms and templates are still there. Settings, timers, world clocks and game scores are back to the start. The daily backup is off as well: if you use it, choose its folder again. If you have a backup, you can restore it.</string>
     <string name="settings_reset_open_backup">Go to backup</string>
     <string name="settings_reset_confirm">Got it</string>
+    <string name="alarm_loss_title">Alarms lost</string>
+    <string name="alarm_loss_text">The file with your alarms was damaged, so all your alarms are gone. Restore a backup or create them again. Until you decide here, the daily backup is paused, and alarms that were already planned may still ring, with the system sound.</string>
+    <string name="alarm_loss_open_last_backup">View last backup</string>
+    <string name="alarm_loss_notification_text">The file with your alarms was damaged. Open the app to restore a backup or to create your alarms again.</string>
+    <string name="notification_channel_alarm_loss">Lost alarms</string>
     <string name="setup_title">Setup</string>
     <plurals name="setup_open">
         <item quantity="one">%1$d of %2$d steps open</item>

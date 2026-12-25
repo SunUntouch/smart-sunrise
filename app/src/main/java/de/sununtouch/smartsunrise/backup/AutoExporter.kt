@@ -23,6 +23,8 @@ import java.time.ZoneId
  *
  * @param scope Lives as long as the app and works in the background, as files are written in it.
  * @param showFailure Shows the notification about the failures, or takes it away with false.
+ * @param isPaused Whether the alarms were lost and the user has not answered that yet. The folder then stays as it is, so
+ * that no backup without the lost alarms takes the place of a good one (smart-sunrise#172).
  */
 class AutoExporter(
     private val manager: BackupManager,
@@ -32,6 +34,7 @@ class AutoExporter(
     private val showFailure: (isShown: Boolean) -> Unit,
     private val now: () -> Instant = Instant::now,
     private val zone: () -> ZoneId = ZoneId::systemDefault,
+    private val isPaused: () -> Boolean = { false },
 ) {
     /** One at a time, as choosing a folder and the job of the system may both want to write the same backup. */
     private val exporting = Mutex()
@@ -69,7 +72,7 @@ class AutoExporter(
             attempt("The daily backup") {
                 val autoExport = settingsRepository.settings.first().autoExport
                 val folder = autoExport.folder
-                if (folder != null && autoExport.isDue(now(), zone())) {
+                if (folder != null && !isPaused() && autoExport.isDue(now(), zone())) {
                     val isSaved = attempt("Writing the daily backup") { export(folder) }
                     if (!isSaved) settingsRepository.setAutoExportFailed(folder, now())
                 }
@@ -89,20 +92,56 @@ class AutoExporter(
         }
     }
 
+    /** The newest backup in the chosen folder that holds alarms, to restore after a loss, or null if there is none. */
+    suspend fun lastWithAlarms(): String? {
+        val folder = currentFolder() ?: return null
+        val files = settingsRepository.autoExportFiles().filter { folders.isIn(folder, it) }
+        return AutoExport.lastWithAlarms(files, settingsRepository.autoExportFilesWithoutAlarms())
+    }
+
     /** Deletes old files only after the new one is complete, so that a failure never costs a good backup. */
     private suspend fun export(folder: String) {
-        val bytes = manager.export()
+        deleteUnfinished()
+        val backup = manager.export()
+        // Reading the alarms may be what finds the damaged database.
+        if (isPaused()) return
         val savedAt = now()
-        val file = folders.write(folder, AutoExport.fileName(savedAt, zone()), bytes)
+        val file = write(folder, AutoExport.fileName(savedAt, zone()), backup.bytes)
 
         // After a change of the folder, the files in the one before are left alone.
         val files = settingsRepository.autoExportFiles().filter { folders.isIn(folder, it) } + file
-        val outdated = AutoExport.outdated(files)
-        settingsRepository.setAutoExportSaved(folder, savedAt, files - outdated.toSet())
+        val withoutAlarms = settingsRepository.autoExportFilesWithoutAlarms() + setOfNotNull(file.takeIf { backup.alarmCount == 0 })
+        val outdated = AutoExport.outdated(files, withoutAlarms)
+        settingsRepository.setAutoExportSaved(folder, savedAt, files - outdated.toSet(), withoutAlarms)
         AppLog.i(TAG, "Daily backup written, ${outdated.size} old files to delete")
 
         // One that cannot be deleted, mostly as the user did so already, is not tried again.
         outdated.forEach { attempt("Deleting an old backup") { folders.delete(it) } }
+    }
+
+    /**
+     * Writes a new file and gives its address. The address is stored before the content is written, so that the next
+     * backup can delete the file if the process ends in between (smart-sunrise#181). Writing under another name and
+     * renaming would not do, as a cloud app may upload the content under the old name.
+     */
+    private suspend fun write(folder: String, name: String, bytes: ByteArray): String {
+        val file = folders.create(folder, name)
+        settingsRepository.setAutoExportUnfinished(file)
+        var isComplete = false
+        try {
+            folders.write(file, bytes)
+            isComplete = true
+        } finally {
+            if (!isComplete) deleteUnfinished()
+        }
+        return file
+    }
+
+    /** Tries it once only, as the user may have deleted the file, or its folder may be out of reach for good. */
+    private suspend fun deleteUnfinished() {
+        val file = settingsRepository.autoExportUnfinished() ?: return
+        attempt("Deleting an unfinished backup") { folders.delete(file) }
+        settingsRepository.setAutoExportUnfinished(null)
     }
 
     /** Lets the notification follow the stored state. */

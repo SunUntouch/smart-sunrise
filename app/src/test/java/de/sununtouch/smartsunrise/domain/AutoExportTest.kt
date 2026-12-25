@@ -77,4 +77,14 @@ class AutoExportTest {
         assertEquals(emptyList<String>(), AutoExport.outdated(files.take(7)))
         assertEquals(listOf("file1", "file2"), AutoExport.outdated(files))
     }
+
+    @Test
+    fun `the newest file with alarms stays while all newer ones have none`() {
+        val files = (1..9).map { "file$it" }
+
+        assertEquals(listOf("file1"), AutoExport.outdated(files, withoutAlarms = files.drop(2).toSet()))
+        assertEquals(listOf("file2"), AutoExport.outdated(files, withoutAlarms = files.drop(1).toSet()))
+        assertEquals("one with alarms among the seven", listOf("file1", "file2"), AutoExport.outdated(files, withoutAlarms = files.drop(3).toSet()))
+        assertEquals("never any alarms", listOf("file1", "file2"), AutoExport.outdated(files, withoutAlarms = files.toSet()))
+    }
 }

@@ -6,16 +6,22 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
 import java.time.LocalDate
+import java.util.concurrent.ConcurrentHashMap
 
 /**
  * What a run finds when it looks up its alarm.
  *
  * @property alarm The stored alarm, or null if it was deleted or cannot be read.
- * @property isUnreadable Whether reading failed, so that nobody knows whether the alarm still exists. Its run has to ring.
+ * @property isUnreadable Whether reading failed, so that nobody knows whether the alarm still exists, or whether
+ * it went away with a damaged database. Its run has to ring.
  */
 data class RingingAlarm(val alarm: Alarm?, val isUnreadable: Boolean)
 
-class AlarmRepository(private val dao: AlarmDao) {
+/** @param isLossOpen Whether the alarms were lost and the user has not answered that yet, see [AlarmLoss]. */
+class AlarmRepository(private val dao: AlarmDao, private val isLossOpen: () -> Boolean = { false }) {
+
+    /** The alarms deleted on purpose, which must not count as lost when their run ends after that. */
+    private val deletedIds: MutableSet<Long> = ConcurrentHashMap.newKeySet()
 
     /** All alarms, sorted by time of day. Emits again on every change. */
     val alarms: Flow<List<Alarm>> =
@@ -26,10 +32,13 @@ class AlarmRepository(private val dao: AlarmDao) {
 
     /**
      * Like [get], for a run that has to go on whatever happens to the storage. Any failure counts, as a broken value in the
-     * row silences an alarm just like a broken storage does (smart-sunrise#147).
+     * row silences an alarm just like a broken storage does (smart-sunrise#147). While a loss of all alarms is open, a
+     * missing alarm counts as well, as its run was planned before the loss (smart-sunrise#151).
      */
     suspend fun readForRinging(id: Long): RingingAlarm = try {
-        RingingAlarm(get(id), isUnreadable = false)
+        val alarm = get(id)
+        // Asked only after the read, which is what finds a damaged database.
+        RingingAlarm(alarm, isUnreadable = alarm == null && id !in deletedIds && isLossOpen())
     } catch (e: CancellationException) {
         throw e
     } catch (e: Exception) {
@@ -51,5 +60,8 @@ class AlarmRepository(private val dao: AlarmDao) {
         dao.updateRotation(id, effect.name, day.toEpochDay())
 
     /** Only the data. Taking back its planned run is up to `AlarmController`. */
-    suspend fun delete(id: Long) = dao.deleteById(id)
+    suspend fun delete(id: Long) {
+        dao.deleteById(id)
+        deletedIds += id
+    }
 }

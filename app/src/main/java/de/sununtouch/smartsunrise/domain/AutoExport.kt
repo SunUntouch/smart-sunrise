@@ -54,7 +54,20 @@ data class AutoExport(
          */
         fun fileName(now: Instant, zone: ZoneId): String = "smart-sunrise-auto-${FILE_TIME.format(now.atZone(zone))}.json"
 
-        /** The files to delete from [files], which are sorted from the oldest to the newest. */
-        fun outdated(files: List<String>): List<String> = files.dropLast(KEPT_FILES)
+        /**
+         * The files to delete from [files], which are sorted from the oldest to the newest. If all the files that stay
+         * are among [withoutAlarms], the newest one with alarms stays too, as the alarms may have been lost
+         * (smart-sunrise#172).
+         */
+        fun outdated(files: List<String>, withoutAlarms: Set<String> = emptySet()): List<String> {
+            val old = files.dropLast(KEPT_FILES)
+            if (files.takeLast(KEPT_FILES).any { it !in withoutAlarms }) return old
+            val lastWithAlarms = lastWithAlarms(old, withoutAlarms)
+            return old.filter { it != lastWithAlarms }
+        }
+
+        /** The newest of [files] that holds alarms. One from before the app kept track of that counts as if it did. */
+        fun lastWithAlarms(files: List<String>, withoutAlarms: Set<String>): String? =
+            files.lastOrNull { it !in withoutAlarms }
     }
 }

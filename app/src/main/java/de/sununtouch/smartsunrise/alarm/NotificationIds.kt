@@ -42,6 +42,9 @@ internal object NotificationIds {
     /** A command of the remote control that waits for a tap; one per command, with the command ID as the tag. */
     const val REMOTE_APPROVAL = 9
 
+    /** The alarms were lost with a damaged database. */
+    const val ALARM_LOSS = 10
+
     /** All IDs that stand for exactly one notification. */
     val fixed = listOf(
         RUN_STATUS,
@@ -56,5 +59,6 @@ internal object NotificationIds {
         TIMER_GROUP_SUMMARY,
         REMOTE_CHANGE,
         REMOTE_APPROVAL,
+        ALARM_LOSS,
     )
 }

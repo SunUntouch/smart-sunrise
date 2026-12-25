@@ -37,6 +37,7 @@ import de.sununtouch.smartsunrise.ui.readiness.SetupStep
 import de.sununtouch.smartsunrise.ui.readiness.SetupStepKind
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.Scaffold
+import de.sununtouch.smartsunrise.ui.readiness.AlarmLossCardContent
 import de.sununtouch.smartsunrise.ui.theme.AppDimens
 import java.time.DayOfWeek
 import java.time.Instant
@@ -149,6 +150,15 @@ class OverviewScreenshotTest(variant: ScreenshotVariant) {
         rule.capture("overview-ringing", settleMillis = SETTLE) {
             Overview(alarms, next = null, hero = heroAlarm(alarms, running)) {
                 RunningAlarmBanner(running, onStop = {}, onSnooze = {}, onEndLight = {}, modifier = Modifier.padding(bottom = AppDimens.cardSpacing))
+            }
+        }
+    }
+
+    @Test
+    fun alarmsLost() {
+        rule.capture("overview-alarmslost", settleMillis = SETTLE) {
+            Overview(emptyList(), next = null) {
+                AlarmLossCardContent(hasBackup = true, onOpenBackup = {}, onConfirm = {}, modifier = Modifier.padding(bottom = AppDimens.cardSpacing))
             }
         }
     }

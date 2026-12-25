@@ -55,6 +55,7 @@ class AutoExporterTest {
     private val folders = FakeFolders()
     private val shown: MutableList<Boolean> = Collections.synchronizedList(mutableListOf())
     private var now = Instant.parse("2026-12-17T11:00:00Z")
+    private var isPaused = false
     private lateinit var alarmDatabase: AlarmDatabase
     private lateinit var templateDatabase: TemplateDatabase
     private lateinit var alarms: AlarmRepository
@@ -72,6 +73,7 @@ class AutoExporterTest {
         val files: MutableMap<String, ByteArray> = Collections.synchronizedMap(linkedMapOf())
         val kept: MutableSet<String> = Collections.synchronizedSet(mutableSetOf())
         var writeError: Exception? = null
+        var onWrite: () -> Unit = {}
         var deleteError: Exception? = null
         var canKeepAccess = true
 
@@ -88,10 +90,15 @@ class AutoExporterTest {
 
         override fun isIn(folder: String, file: String) = file.startsWith("$folder/")
 
-        override fun write(folder: String, name: String, bytes: ByteArray): String {
-            writeError?.let { throw it }
+        override fun create(folder: String, name: String): String {
             if (folder !in kept) throw SecurityException("No access")
-            return "$folder/$name".also { files[it] = bytes }
+            return "$folder/$name".also { files[it] = ByteArray(0) }
+        }
+
+        override fun write(file: String, bytes: ByteArray) {
+            onWrite()
+            writeError?.let { throw it }
+            files[file] = bytes
         }
 
         override fun delete(file: String) {
@@ -116,7 +123,7 @@ class AutoExporterTest {
             appVersion = "1.0.0",
             isRunActive = { false },
         )
-        exporter = AutoExporter(manager, settings, folders, scope, showFailure = { shown += it }, now = { now }, zone = { ZoneId.of("Europe/Berlin") })
+        exporter = AutoExporter(manager, settings, folders, scope, showFailure = { shown += it }, now = { now }, zone = { ZoneId.of("Europe/Berlin") }, isPaused = { isPaused })
     }
 
     @After
@@ -181,6 +188,98 @@ class AutoExporterTest {
 
         assertEquals((20..26).map { "$CLOUD/smart-sunrise-auto-2026-12-${it}_12-00-00.json" }, folders.files.keys.toList())
         assertEquals(folders.files.keys.toList(), settings.autoExportFiles())
+    }
+
+    private fun alarmsIn(file: String) =
+        (BackupJson.read(folders.files.getValue(file).inputStream()) as BackupReadResult.Success).backup.alarms.map { it.name }
+
+    @Test
+    fun `backups without alarms never push out the last one with alarms`() = runBlocking {
+        val id = alarms.add(Alarm(name = "Work", time = LocalTime.of(6, 45)))
+        chooseAndWait(CLOUD)
+        exportFor(days = 6)
+        val lastGood = folders.files.keys.last()
+
+        alarms.delete(id)
+        exportFor(days = 20)
+
+        assertEquals(listOf("Work"), alarmsIn(lastGood))
+        assertEquals(lastGood, exporter.lastWithAlarms())
+        assertEquals("the good one and the last seven", 8, folders.files.size)
+
+        alarms.add(Alarm(name = "New", time = LocalTime.of(7, 0)))
+        exportFor(days = 1)
+        assertFalse("a newer one with alarms takes its place", lastGood in folders.files)
+        assertEquals(7, folders.files.size)
+    }
+
+    @Test
+    fun `an open loss of the alarms leaves the folder alone`() = runBlocking {
+        chooseAndWait(CLOUD)
+        exportFor(days = 6)
+        val before = folders.files.keys.toList()
+
+        isPaused = true
+        exportFor(days = 10)
+        assertEquals(before, folders.files.keys.toList())
+        assertFalse(settings.settings.first().autoExport.hasFailed)
+
+        isPaused = false
+        exporter.exportIfDue()
+        assertEquals(before.drop(1), folders.files.keys.toList().dropLast(1))
+    }
+
+    @Test
+    fun `there is no backup to restore while the daily backup is off`() = runBlocking {
+        assertEquals(null, exporter.lastWithAlarms())
+        alarms.add(Alarm(name = "Work", time = LocalTime.of(6, 45)))
+        chooseAndWait(CLOUD)
+        assertEquals(folders.files.keys.single(), exporter.lastWithAlarms())
+
+        exporter.turnOff()
+        awaitState { !it.isOn }
+
+        assertEquals(null, exporter.lastWithAlarms())
+    }
+
+    @Test
+    fun `a file left unfinished by the end of the process goes with the next backup`() = runBlocking {
+        chooseAndWait(CLOUD)
+        val good = folders.files.keys.single()
+        // What the process leaves behind when it ends between creating and finishing the file.
+        val unfinished = folders.create(CLOUD, "unfinished.json")
+        settings.setAutoExportUnfinished(unfinished)
+
+        exportFor(days = 1)
+
+        assertFalse(unfinished in folders.files)
+        assertTrue(good in folders.files)
+        assertEquals(2, folders.files.size)
+        assertEquals(null, settings.autoExportUnfinished())
+    }
+
+    @Test
+    fun `the address of a file is stored before its content is written`() = runBlocking {
+        chooseAndWait(CLOUD)
+        var storedWhileWriting: String? = null
+        folders.onWrite = { storedWhileWriting = runBlocking { settings.autoExportUnfinished() } }
+
+        exportFor(days = 1)
+
+        assertEquals(folders.files.keys.last(), storedWhileWriting)
+        assertEquals(null, settings.autoExportUnfinished())
+    }
+
+    @Test
+    fun `an unfinished file that is gone already does not hold up the backup`() = runBlocking {
+        chooseAndWait(CLOUD)
+        settings.setAutoExportUnfinished("$CLOUD/gone.json")
+
+        exportFor(days = 1)
+
+        assertEquals(2, folders.files.size)
+        assertFalse(settings.settings.first().autoExport.hasFailed)
+        assertEquals(null, settings.autoExportUnfinished())
     }
 
     @Test

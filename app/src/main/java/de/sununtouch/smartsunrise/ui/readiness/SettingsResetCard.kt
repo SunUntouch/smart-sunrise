@@ -76,6 +76,31 @@ fun SettingsResetCardContent(
     modifier: Modifier = Modifier,
 ) {
     if (!isReset) return
+    DamageCard(
+        title = stringResource(R.string.settings_reset_title),
+        text = stringResource(R.string.settings_reset_text),
+        openLabel = stringResource(R.string.settings_reset_open_backup),
+        onOpen = onOpenBackup,
+        onConfirm = onConfirm,
+        modifier = modifier,
+    )
+}
+
+/**
+ * A card about data that was lost with a damaged file.
+ *
+ * @param openLabel The button of [onOpen], which leads to the backup.
+ * @param onConfirm Hides the card for good.
+ */
+@Composable
+internal fun DamageCard(
+    title: String,
+    text: String,
+    openLabel: String,
+    onOpen: () -> Unit,
+    onConfirm: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
     val scheme = MaterialTheme.colorScheme
     val shape = AppTheme.shapes.card
     Column(
@@ -97,14 +122,14 @@ fun SettingsResetCardContent(
                 Icon(painterResource(R.drawable.ic_warning), contentDescription = null, tint = scheme.onSecondaryContainer)
             }
             Text(
-                stringResource(R.string.settings_reset_title),
+                title,
                 style = AppTheme.type.titleMedium,
                 modifier = Modifier
                     .weight(1f)
                     .semantics { heading() },
             )
         }
-        Text(stringResource(R.string.settings_reset_text), style = AppTheme.type.body, color = scheme.onSurfaceVariant)
+        Text(text, style = AppTheme.type.body, color = scheme.onSurfaceVariant)
         // Wraps the buttons below each other with a large font instead of squeezing them.
         FlowRow(
             horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.End),
@@ -112,7 +137,7 @@ fun SettingsResetCardContent(
             modifier = Modifier.fillMaxWidth(),
         ) {
             TextButton(onClick = onConfirm) { Text(stringResource(R.string.settings_reset_confirm)) }
-            FilledTonalButton(onClick = onOpenBackup) { Text(stringResource(R.string.settings_reset_open_backup)) }
+            FilledTonalButton(onClick = onOpen) { Text(openLabel) }
         }
     }
 }
