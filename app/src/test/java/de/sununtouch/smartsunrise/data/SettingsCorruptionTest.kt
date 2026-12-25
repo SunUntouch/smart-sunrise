@@ -6,6 +6,7 @@ import androidx.datastore.preferences.core.PreferenceDataStoreFactory
 import androidx.datastore.preferences.core.Preferences
 import de.sununtouch.smartsunrise.domain.AppSettings
 import de.sununtouch.smartsunrise.domain.ThemeMode
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -21,6 +22,7 @@ import org.junit.After
 import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertThrows
 import org.junit.Assert.assertTrue
 import org.junit.Assert.fail
 import org.junit.Rule
@@ -31,6 +33,7 @@ import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 import java.io.File
 import java.io.IOException
+import java.time.DateTimeException
 
 /**
  * A damaged settings file and one that cannot be read for a while (smart-sunrise#75). Robolectric for the same reason as
@@ -161,13 +164,13 @@ class SettingsCorruptionTest {
     }
 
     @Test
-    fun `only a read error falls back to the defaults`() = runTest {
-        assertEquals(RingingSettings(AppSettings(), isDefault = true), ringingSettingsOf { throw IOException("disk") })
-        try {
-            ringingSettingsOf { throw IllegalStateException("bug") }
-            fail("A bug must not be hidden as a read error")
-        } catch (e: IllegalStateException) {
-            // Expected.
+    fun `any failure falls back to the defaults, but a cancellation goes on`() = runTest {
+        val defaults = RingingSettings(AppSettings(), isDefault = true)
+
+        assertEquals(defaults, ringingSettingsOf { throw IOException("disk") })
+        assertEquals(defaults, ringingSettingsOf { throw DateTimeException("a stored value that cannot be decoded") })
+        assertThrows(CancellationException::class.java) {
+            runBlocking { ringingSettingsOf { throw CancellationException("the run was stopped") } }
         }
     }
 

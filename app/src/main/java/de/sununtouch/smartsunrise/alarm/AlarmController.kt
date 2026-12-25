@@ -8,6 +8,7 @@ import de.sununtouch.smartsunrise.domain.Alarm
 import de.sununtouch.smartsunrise.domain.AlarmLock
 import de.sununtouch.smartsunrise.domain.NextAlarmCalculator
 import de.sununtouch.smartsunrise.domain.ScheduledRun
+import de.sununtouch.smartsunrise.domain.standInAlarm
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
@@ -232,10 +233,17 @@ class AlarmController(
      * If the alarm got a new time or new days since the run began, only the run ends: the new time stays planned, also
      * for a one-time alarm (smart-sunrise#145).
      *
-     * @param startedAs The alarm as it was when the run began, or null if the run ends before that.
+     * If the alarm cannot be read, its next run is planned by [startedAs] or else for the next day, see [planUnread].
+     *
+     * @param startedAs The alarm as it was when the run began, or null if the run ends before that or could not read it.
      */
     suspend fun onRunDismissed(id: Long, wakeAt: Instant, startedAs: Alarm? = null): Unit = planning {
-        val alarm = repository.get(id) ?: return@planning
+        val read = repository.readForRinging(id)
+        if (read.isUnreadable) {
+            planUnread(startedAs ?: standInFor(id, wakeAt), planFromAfter(wakeAt))
+            return@planning
+        }
+        val alarm = read.alarm ?: return@planning
         if (alarm.isMovedSince(startedAs, wakeAt)) {
             AppLog.i(TAG, "Alarm $id was moved to ${alarm.time} during its run and stays on")
             storeAndPlan(alarm.copy(snoozedUntil = null, unansweredRuns = 0, snoozeCount = 0), evenUnsaved = true)
@@ -246,12 +254,6 @@ class AlarmController(
             return@planning
         }
 
-        val currentTime = now()
-        val planFrom = if (wakeAt.isAfter(currentTime.toInstant())) {
-            wakeAt.atZone(currentTime.zone)
-        } else {
-            currentTime
-        }
         storeAndPlan(
             alarm.copy(
                 enabled = alarm.enabled && alarm.repeatDays.isNotEmpty(),
@@ -259,9 +261,33 @@ class AlarmController(
                 unansweredRuns = 0,
                 snoozeCount = 0,
             ),
-            planFrom,
+            planFromAfter(wakeAt),
             evenUnsaved = true,
         )
+    }
+
+    /** From when to plan what comes after the run at [wakeAt]: from now, or from its end if it was stopped early. */
+    private fun planFromAfter(wakeAt: Instant): ZonedDateTime {
+        val current = now()
+        return if (wakeAt.isAfter(current.toInstant())) wakeAt.atZone(current.zone) else current
+    }
+
+    private fun standInFor(id: Long, wakeAt: Instant) = standInAlarm(id, wakeAt.atZone(now().zone))
+
+    /**
+     * Sets the system alarms after a run whose stored alarm cannot be read, by [alarm] as it is known otherwise: for the
+     * end of its snooze or pause if it has one, else for its next day, and a one-time alarm is done. Nothing is stored, as
+     * that could write an old state or the defaults of [standInAlarm] over the real alarm (smart-sunrise#147).
+     */
+    private fun planUnread(alarm: Alarm, from: ZonedDateTime = now()) {
+        val snoozedUntil = alarm.snoozedUntil?.takeIf { it.isAfter(now().toInstant()) }
+        val current = alarm.copy(snoozedUntil = snoozedUntil)
+        if (snoozedUntil == null && alarm.repeatDays.isEmpty()) {
+            scheduler.cancel(alarm.id)
+            return
+        }
+        scheduler.schedule(ScheduledRun(alarm.id, nextWake(current, from)))
+        if (snoozedUntil != null) planFollowUp(current, snoozedUntil)
     }
 
     /**
@@ -273,24 +299,23 @@ class AlarmController(
      * @return Whether the alarm will ring again. If not, the user has missed this alarm.
      */
     suspend fun onRunUnanswered(id: Long, wakeAt: Instant, startedAs: Alarm? = null): Boolean = planning {
-        val alarm = repository.get(id) ?: return@planning false
+        val read = repository.readForRinging(id)
+        val alarm = if (read.isUnreadable) startedAs ?: standInFor(id, wakeAt) else read.alarm ?: return@planning false
         if (alarm.repeatDays.isEmpty() && alarm.isMovedSince(startedAs, wakeAt)) {
             onRunDismissed(id, wakeAt, startedAs)
             return@planning true
         }
         if (!alarm.ringing.repeatsAfter(alarm.unansweredRuns)) {
-            onRunDismissed(id, wakeAt)
+            onRunDismissed(id, wakeAt, alarm)
             return@planning false
         }
 
         val pause = Duration.ofMinutes(alarm.ringing.pauseMinutes.toLong())
-        storeAndPlan(
-            alarm.copy(
-                snoozedUntil = now().toInstant().plus(pause),
-                unansweredRuns = alarm.unansweredRuns + 1,
-            ),
-            evenUnsaved = true,
+        val paused = alarm.copy(
+            snoozedUntil = now().toInstant().plus(pause),
+            unansweredRuns = alarm.unansweredRuns + 1,
         )
+        if (read.isUnreadable) planUnread(paused) else storeAndPlan(paused, evenUnsaved = true)
         true
     }
 
@@ -302,10 +327,15 @@ class AlarmController(
      * @return Until when it snoozes if that could not be stored, and otherwise null, as the stored alarm tells it then.
      */
     suspend fun onRunSnoozed(id: Long, startedAs: Alarm? = null): Instant? = planning {
-        val alarm = repository.get(id) ?: return@planning null
+        val read = repository.readForRinging(id)
+        val alarm = if (read.isUnreadable) startedAs ?: standInFor(id, now().toInstant()) else read.alarm ?: return@planning null
         if (alarm.snoozeMinutes == 0) return@planning null
 
         val until = NextAlarmCalculator.snoozeUntil(alarm, now().toInstant())
+        if (read.isUnreadable) {
+            planUnread(alarm.copy(snoozedUntil = until))
+            return@planning until
+        }
         val unsnoozed = alarm.copy(snoozedUntil = null, unansweredRuns = 0, snoozeCount = 0)
         if (startedAs != null && !alarm.hasTimingOf(startedAs) && !nextWake(unsnoozed, now()).wakeAt.isAfter(until)) {
             storeAndPlan(unsnoozed, evenUnsaved = true)

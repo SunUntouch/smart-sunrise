@@ -244,6 +244,18 @@ class AlarmRepositoryTest {
 
     /** A stale system alarm must not be able to fire for an alarm created later. */
     @Test
+    fun `days outside the calendar cost only themselves and not all alarms`() = runTest {
+        val broken = alarm("broken").toEntity().copy(skippedEpochDay = 99_999_999_999_999, lastRotationEpochDay = Long.MIN_VALUE)
+        database.alarmDao().insert(broken)
+
+        val read = repository.alarms.first().single()
+
+        assertEquals("broken", read.name)
+        assertNull(read.skippedDate)
+        assertNull(read.lastRotationDay)
+    }
+
+    @Test
     fun `IDs of deleted alarms are not reused`() = runTest {
         val first = repository.add(alarm("a"))
         val second = repository.add(alarm("b"))

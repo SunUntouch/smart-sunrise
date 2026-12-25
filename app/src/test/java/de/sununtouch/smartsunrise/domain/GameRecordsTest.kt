@@ -60,6 +60,13 @@ class GameRecordsTest {
     }
 
     @Test
+    fun `a day outside the calendar costs only the day`() {
+        val records = GameRecords.fromText("SUN_HOPPER=1|1|5@99999999999999,4@${day.toEpochDay()}")
+
+        assertEquals(listOf(GameScore(5, null), GameScore(4, day)), records[MiniGame.SUN_HOPPER]?.top)
+    }
+
+    @Test
     fun `each level of a training keeps its own best times, stored by its key`() {
         val easy = GameRecords.trainingKey(MiniGame.TRAIN_MATH, DismissTaskLevel.EASY)
         val hard = GameRecords.trainingKey(MiniGame.TRAIN_MATH, DismissTaskLevel.HARD)

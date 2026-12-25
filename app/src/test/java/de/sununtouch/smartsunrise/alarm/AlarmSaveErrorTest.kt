@@ -1,6 +1,7 @@
 package de.sununtouch.smartsunrise.alarm
 
 import android.app.Application
+import android.database.sqlite.SQLiteDiskIOException
 import android.database.sqlite.SQLiteFullException
 import androidx.lifecycle.viewModelScope
 import androidx.room.Room
@@ -43,7 +44,7 @@ import java.time.LocalTime
 import java.time.ZoneId
 import java.time.ZonedDateTime
 
-/** A full storage while alarms are written (smart-sunrise#81). */
+/** A full storage while alarms are written (smart-sunrise#81), and one that cannot be read at the end of a run (smart-sunrise#147). */
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [36], application = Application::class)
 @LooperMode(LooperMode.Mode.PAUSED)
@@ -64,6 +65,12 @@ class AlarmSaveErrorTest {
     /** Reads as usual and, once [isFull], fails every write like a full storage does. */
     private class FullDao(private val real: AlarmDao) : AlarmDao by real {
         var isFull = false
+        var isUnreadable = false
+
+        override suspend fun findById(id: Long): AlarmEntity? {
+            if (isUnreadable) throw SQLiteDiskIOException("disk I/O error")
+            return real.findById(id)
+        }
 
         private fun check() {
             if (isFull) throw SQLiteFullException("database or disk is full")
@@ -217,6 +224,64 @@ class AlarmSaveErrorTest {
         onMain { controller.rescheduleAll() }
 
         assertEquals(ids, scheduler.planned.keys)
+    }
+
+    @Test
+    fun `the end of a run that cannot be read plans the next day and stores nothing`() {
+        val weekdays = setOf(DayOfWeek.MONDAY, DayOfWeek.THURSDAY)
+        val id = create(alarm(repeatDays = weekdays))
+        val before = stored(id)
+        val wakeAt = before.plannedWakeAt!!
+        now = now.withHour(7)
+        dao.isUnreadable = true
+
+        onMain { controller.onRunDismissed(id, wakeAt, before) }
+        assertEquals("by the days known", now.plusDays(3).toInstant(), scheduler.planned.getValue(id).wake.wakeAt)
+        onMain { controller.onRunDismissed(id, wakeAt) }
+        assertEquals("the next day at the latest", now.plusDays(1).toInstant(), scheduler.planned.getValue(id).wake.wakeAt)
+
+        dao.isUnreadable = false
+        assertEquals(before, stored(id))
+    }
+
+    @Test
+    fun `a run stopped in its light does not come back the same day when it cannot be read`() {
+        val id = create()
+        val wakeAt = stored(id).plannedWakeAt!!
+        now = now.withHour(6).withMinute(50)
+        dao.isUnreadable = true
+
+        onMain { controller.onRunDismissed(id, wakeAt) }
+
+        assertEquals(wakeAt.atZone(now.zone).plusDays(1).toInstant(), scheduler.planned.getValue(id).wake.wakeAt)
+    }
+
+    @Test
+    fun `a stopped one-time alarm that cannot be read is done`() {
+        val id = create(alarm(repeatDays = emptySet()))
+        val before = stored(id)
+        dao.isUnreadable = true
+
+        onMain { controller.onRunDismissed(id, before.plannedWakeAt!!, before) }
+
+        assertNull(scheduler.planned[id])
+    }
+
+    @Test
+    fun `a snooze and a pause that cannot be read ring again`() {
+        val id = create(alarm().copy(snoozeMinutes = 7, ringing = RingBehavior(repeatCount = 1, pauseMinutes = 4)))
+        val before = stored(id)
+        now = now.withHour(7)
+        dao.isUnreadable = true
+
+        val until = onMain { controller.onRunSnoozed(id, before) }
+        assertEquals(now.plusMinutes(7).toInstant(), until)
+        assertEquals(until, scheduler.planned.getValue(id).wake.wakeAt)
+        assertNotNull("also without knowing the alarm", onMain { controller.onRunSnoozed(id) })
+
+        assertTrue(onMain { controller.onRunUnanswered(id, before.plannedWakeAt!!, before) })
+        assertEquals(now.plusMinutes(4).toInstant(), scheduler.planned.getValue(id).wake.wakeAt)
+        assertTrue(onMain { controller.onRunUnanswered(id, before.plannedWakeAt!!) })
     }
 
     @Test

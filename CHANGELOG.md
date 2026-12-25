@@ -19,6 +19,10 @@ version scheme existed.
   alarm has one, and the alarm rings at the new time only. If it is already ringing, it goes on until you stop it
 - A repeating alarm rings on the next day even if the phone kills the app while it rings. It stayed silent until the app
   was opened
+- An alarm rings even if the phone cannot read it from its storage at that moment: at its time, with the system sound and
+  without light. The app used to end instead. Stopping, snoozing and ringing again work then as well
+- A backup file with an impossible date, in a game record or a skipped day, no longer makes the settings or the alarms
+  unreadable, which could end the app and keep an alarm with light from ringing
 - The stopwatch stands in the middle of an upright screen again, with its buttons at the bottom. The first lap moves the
   time to the top to make room for the laps
 

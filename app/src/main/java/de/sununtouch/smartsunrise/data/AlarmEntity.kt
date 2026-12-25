@@ -27,9 +27,9 @@ import de.sununtouch.smartsunrise.domain.SunriseVariation
 import de.sununtouch.smartsunrise.domain.SunStyle
 import de.sununtouch.smartsunrise.domain.ShaderTuning
 import de.sununtouch.smartsunrise.domain.SunriseEffect
+import de.sununtouch.smartsunrise.domain.epochDayOrNull
 import java.time.DayOfWeek
 import java.time.Instant
-import java.time.LocalDate
 import java.time.LocalTime
 
 /**
@@ -297,8 +297,8 @@ internal fun AlarmEntity.toDomain() = Alarm(
         soundVolumePercent = dismissTaskSoundVolume.coerceIn(DismissTask.SOUND_VOLUME_RANGE),
     ),
     lastRotationEffect = SunriseEffect.entries.firstOrNull { it.name == lastRotationEffect },
-    lastRotationDay = lastRotationEpochDay?.let(LocalDate::ofEpochDay),
-    skippedDate = skippedEpochDay?.let(LocalDate::ofEpochDay),
+    lastRotationDay = lastRotationEpochDay?.let(::epochDayOrNull),
+    skippedDate = skippedEpochDay?.let(::epochDayOrNull),
     snoozeKeepsLight = snoozeKeepsLight,
     snoozeLimit = snoozeLimit,
     snoozeCount = snoozeCount,

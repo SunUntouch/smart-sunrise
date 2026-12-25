@@ -32,7 +32,10 @@ import de.sununtouch.smartsunrise.domain.LeadSound
 import de.sununtouch.smartsunrise.domain.ScheduledWake
 import de.sununtouch.smartsunrise.domain.SunriseTimeline
 import de.sununtouch.smartsunrise.domain.SunriseVariator
+import de.sununtouch.smartsunrise.domain.NextAlarmCalculator
+import de.sununtouch.smartsunrise.domain.standInAlarm
 import de.sununtouch.smartsunrise.ui.alarm.AlarmActivity
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -45,7 +48,6 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withTimeoutOrNull
-import java.io.IOException
 import java.time.Duration
 import java.time.Instant
 import java.time.LocalDate
@@ -145,7 +147,10 @@ class SunriseService : Service() {
     private var ringingAlarm: Alarm? = null
     private var ringingRun: ActiveRun? = null
 
-    /** The alarm as it was when the current run began, which tells at its end whether it was moved meanwhile. */
+    /**
+     * The alarm as it was when the current run began, which tells at its end whether it was moved meanwhile. Null if it
+     * could not be read, as its stand-in must not be taken for the real one.
+     */
     private var startedAs: Alarm? = null
     private var wakeLock: PowerManager.WakeLock? = null
 
@@ -176,7 +181,9 @@ class SunriseService : Service() {
                         if (isAlertShown && isLive && isDeviceInUse()) updateAlert()
                         postStatus()
                     }
-            } catch (e: IOException) {
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
                 AppLog.w(TAG, "The status of the run stopped following the settings", e)
             }
         }
@@ -447,10 +454,7 @@ class SunriseService : Service() {
         if (queue.current == null && run.isScreenDue(Instant.now())) container.alarmRunStore.expectRun(true)
         scope.launch {
             val alarm = try {
-                container.alarmRepository.get(run.alarmId)
-            } catch (e: SQLiteException) {
-                AppLog.e(TAG, "Could not check the run of alarm ${run.alarmId}", e)
-                null
+                container.alarmRepository.readForRinging(run.alarmId).alarm
             } finally {
                 checkingRuns--
             }
@@ -475,7 +479,9 @@ class SunriseService : Service() {
         scope.launch(NonCancellable) {
             try {
                 container.alarmController.onRunStarted(run.alarmId, run.wake.wakeAt)
-            } catch (e: SQLiteException) {
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
                 AppLog.e(TAG, "Could not plan the follow-up of alarm ${run.alarmId}", e)
             }
         }
@@ -526,12 +532,18 @@ class SunriseService : Service() {
             return
         }
         scope.launchAssigned({ runJob = it }) {
-            val alarm = container.alarmRepository.get(run.alarmId)
-            // The alarm may have been deleted or turned off after the system alarm was already due.
-            if (alarm == null || !alarm.enabled) {
+            val read = container.alarmRepository.readForRinging(run.alarmId)
+            val alarm = read.alarm
+            if (read.isUnreadable) {
+                // Rings at the wake-up time all the same, without the light, whose settings nobody knows (smart-sunrise#147).
+                val standIn = standInAlarm(run.alarmId, run.wake.wakeAt.atZone(ZoneId.systemDefault()))
+                perform(run.copy(wake = ScheduledWake(run.wake.wakeAt)), standIn)
+            } else if (alarm == null || !alarm.enabled) {
+                // The alarm may have been deleted or turned off after the system alarm was already due.
                 queue.removeCurrent()
                 startCurrentRun()
             } else {
+                startedAs = alarm
                 perform(run, alarm)
             }
         }
@@ -605,7 +617,6 @@ class SunriseService : Service() {
         isScreenEnded = false
         dismissTask = alarm.dismissTask
         runName = name
-        startedAs = alarm
         var startsDark = false
         val timeline = run.wake.screenStartAt?.let { startAt ->
             // The defaults for this run if the settings cannot be read, as nothing there may keep an alarm from ringing.
@@ -810,7 +821,7 @@ class SunriseService : Service() {
             container.alarmRunStore.publish(null)
             cancelAlert()
         }
-        val wait = SnoozeWait(alarm.id, waiting, keepsLight)
+        val wait = SnoozeWait(alarm.copy(snoozeCount = alarm.snoozeCount + 1), waiting, keepsLight)
         snoozeWait = wait
         waitForSnoozeEnd(wait, isFirst = true)
     }
@@ -820,7 +831,8 @@ class SunriseService : Service() {
      * wait again for the system alarm of the snooze, which rings it at once if the wait in the service ran late.
      *
      * Right before ringing, the stored alarm has to match the snooze still. If it was changed or switched off in the
-     * meantime, the run is dropped without settling it, as that would settle the changed alarm (smart-sunrise#61).
+     * meantime, the run is dropped without settling it, as that would settle the changed alarm (smart-sunrise#61). An alarm
+     * that cannot be read rings as it was when it was snoozed (smart-sunrise#147).
      */
     private fun waitForSnoozeEnd(wait: SnoozeWait, isFirst: Boolean) {
         runJob?.cancel()
@@ -834,9 +846,10 @@ class SunriseService : Service() {
         }
         scope.launchAssigned({ runJob = it }) {
             storing?.join()
-            val snoozed = container.alarmRepository.get(wait.alarmId)
-            val wakeAt = wait.unsavedUntil ?: snoozed?.snoozedUntil
-            if (snoozed == null || wakeAt == null || !snoozed.enabled) {
+            val snoozedRead = container.alarmRepository.readForRinging(wait.alarmId)
+            val snoozed = snoozedRead.alarm
+            val wakeAt = wait.unsavedUntil ?: if (snoozedRead.isUnreadable) wait.assumedEnd() else snoozed?.snoozedUntil
+            if (wakeAt == null || (!snoozedRead.isUnreadable && snoozed?.enabled != true)) {
                 if (isFirst) finishCurrentRun(RunEnd.STOPPED) else abandonCurrentRun("its snooze is no longer stored")
                 return@launchAssigned
             }
@@ -849,14 +862,17 @@ class SunriseService : Service() {
             }
             if (wait.keepsLight) watchAlarmScreen()
             delayUntil(wakeAt)
-            val current = container.alarmRepository.get(wait.alarmId)
-            if (current == null || !current.enabled || current.snoozedUntil != snoozed.snoozedUntil) {
+            val currentRead = container.alarmRepository.readForRinging(wait.alarmId)
+            val current = currentRead.alarm
+            // Without a first look, there is no snooze to compare with. A change ends the wait by [abandonSnooze] as well.
+            val isSameSnooze = snoozed == null || current?.snoozedUntil == snoozed.snoozedUntil
+            if (!currentRead.isUnreadable && (current?.enabled != true || !isSameSnooze)) {
                 abandonCurrentRun("its alarm changed during the snooze")
                 return@launchAssigned
             }
             // The alert of the ringing opens the screen again, which then has to be kept in view.
             if (!wait.keepsLight) watchAlarmScreen()
-            ring(current, wait.waiting)
+            ring(current ?: wait.alarm, wait.waiting)
         }
     }
 
@@ -958,10 +974,10 @@ class SunriseService : Service() {
                     RunEnd.STOPPED -> controller.onRunDismissed(run.alarmId, run.wake.wakeAt, begunAs)
                     RunEnd.SNOOZED -> {
                         val unsavedUntil = controller.onRunSnoozed(run.alarmId, begunAs)
-                        (unsavedUntil ?: container.alarmRepository.get(run.alarmId)?.snoozedUntil)?.let(::confirmSnooze)
+                        (unsavedUntil ?: container.alarmRepository.readForRinging(run.alarmId).alarm?.snoozedUntil)?.let(::confirmSnooze)
                     }
                     RunEnd.UNANSWERED -> {
-                        val name = container.alarmRepository.get(run.alarmId)?.name.orEmpty()
+                        val name = (container.alarmRepository.readForRinging(run.alarmId).alarm ?: begunAs)?.name.orEmpty()
                         val ringsAgain = controller.onRunUnanswered(run.alarmId, run.wake.wakeAt, begunAs)
                         if (!ringsAgain) {
                             notifications.showMissed(run.alarmId, name.ifEmpty { getString(R.string.alarm_default_name) })
@@ -1012,10 +1028,17 @@ class SunriseService : Service() {
 
     private enum class RunEnd { STOPPED, SNOOZED, UNANSWERED }
 
-    /** What a snooze that waits in the service rings with at its end. */
-    private data class SnoozeWait(val alarmId: Long, val waiting: ActiveRun, val keepsLight: Boolean) {
+    /** What a snooze that waits in the service rings with at its end: the stored alarm, or [alarm] if that cannot be read. */
+    private data class SnoozeWait(val alarm: Alarm, val waiting: ActiveRun, val keepsLight: Boolean) {
+        val alarmId get() = alarm.id
+
         /** Until when it snoozes if that could not be stored, so that it still rings then. */
         var unsavedUntil: Instant? = null
+
+        private val pressedAt = Instant.now()
+
+        /** When it ends as far as this service knows, for a stored end that cannot be read. */
+        fun assumedEnd(): Instant = NextAlarmCalculator.snoozeUntil(alarm, pressedAt)
     }
 
     companion object {

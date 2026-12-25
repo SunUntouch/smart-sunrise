@@ -3,13 +3,21 @@ package de.sununtouch.smartsunrise.alarm
 import android.app.AlarmManager
 import android.content.Context
 import android.content.Intent
+import android.database.sqlite.SQLiteDiskIOException
 import android.os.Looper
+import androidx.room.Room
 import androidx.test.core.app.ApplicationProvider
+import de.sununtouch.smartsunrise.AppContainer
 import de.sununtouch.smartsunrise.SmartSunriseApplication
+import de.sununtouch.smartsunrise.data.AlarmDao
+import de.sununtouch.smartsunrise.data.AlarmDatabase
+import de.sununtouch.smartsunrise.data.AlarmEntity
+import de.sununtouch.smartsunrise.data.AlarmRepository
 import de.sununtouch.smartsunrise.domain.Alarm
 import de.sununtouch.smartsunrise.domain.DismissTask
 import de.sununtouch.smartsunrise.domain.DismissTaskKind
 import de.sununtouch.smartsunrise.domain.NextAlarmCalculator
+import de.sununtouch.smartsunrise.domain.RunStatusKind
 import de.sununtouch.smartsunrise.domain.ScheduledRun
 import de.sununtouch.smartsunrise.domain.ScheduledWake
 import de.sununtouch.smartsunrise.domain.ScreenLight
@@ -17,6 +25,7 @@ import kotlinx.coroutines.runBlocking
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotEquals
+import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.Robolectric
@@ -25,10 +34,14 @@ import org.robolectric.Shadows.shadowOf
 import org.robolectric.android.controller.ServiceController
 import org.robolectric.annotation.Config
 import java.time.DayOfWeek
+import java.time.Duration
 import java.time.Instant
 import java.time.ZonedDateTime
 
-/** What a run in the real service leaves planned, with the real database and system alarms (smart-sunrise#145, smart-sunrise#150). */
+/**
+ * What a run in the real service leaves planned, with the real database and system alarms (smart-sunrise#145,
+ * smart-sunrise#150), and that it rings when its alarm or the settings cannot be read (smart-sunrise#147, smart-sunrise#171).
+ */
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [36])
 class RunInServiceTest {
@@ -36,6 +49,7 @@ class RunInServiceTest {
     private val alarmManager = app.getSystemService(Context.ALARM_SERVICE) as AlarmManager
     private val store get() = app.container.alarmRunStore
     private var service: ServiceController<SunriseService>? = null
+    private var isUnreadable = false
 
     @After
     fun tearDown() {
@@ -155,7 +169,112 @@ class RunInServiceTest {
         assertNotEquals(null, alarmManager.nextAlarmClock)
     }
 
+    /** Puts a database in place whose alarms cannot be read while [isUnreadable] is set. Call it before anything else. */
+    private fun useUnreliableDatabase() {
+        val real = Room.inMemoryDatabaseBuilder(app, AlarmDatabase::class.java).build().alarmDao()
+        val dao = object : AlarmDao by real {
+            override suspend fun findById(id: Long): AlarmEntity? {
+                if (isUnreadable) throw SQLiteDiskIOException("disk I/O error")
+                return real.findById(id)
+            }
+        }
+        AppContainer::class.java.getDeclaredField("alarmRepository\$delegate")
+            .apply { isAccessible = true }
+            .set(app.container, lazyOf(AlarmRepository(dao)))
+    }
+
+    private fun pass(time: Duration) = shadowOf(Looper.getMainLooper()).idleFor(time)
+
+    private fun waitForPhase(phase: RunPhase) = waitUntil("$phase") { store.activeRun.value?.phase == phase }
+
+    /** A daily alarm without light that rings right now. */
+    private fun startRinging(): Long {
+        val everyDay = alarm(minutesAhead = 0).copy(repeatDays = DayOfWeek.entries.toSet(), screenLight = ScreenLight(enabled = false))
+        val id = runBlocking { app.container.alarmRepository.add(everyDay) }
+        run(id, ScheduledWake(Instant.now()))
+        waitForPhase(RunPhase.RINGING)
+        waitUntil("the follow-up") { alarmManager.nextAlarmClock != null }
+        return id
+    }
+
+    @Test
+    fun `an alarm that cannot be read rings at its time without light`() {
+        useUnreliableDatabase()
+        isUnreadable = true
+        val now = Instant.now()
+
+        run(UNREAD_ID, ScheduledWake(now.plusSeconds(600), screenStartAt = now))
+        waitForPhase(RunPhase.LIGHT)
+        assertEquals(null, store.activeRun.value?.timeline)
+
+        // Only the looper moves on and not the clock, and the service waits for the wake-up time once before and once after
+        // the alert, so this takes the time twice.
+        pass(Duration.ofMinutes(11))
+        waitUntil("the alert") { store.activeRun.value != null }
+        pass(Duration.ofMinutes(11))
+        waitForPhase(RunPhase.RINGING)
+    }
+
+    @Test
+    fun `stopping an alarm that can no longer be read ends it and plans the next day`() {
+        useUnreliableDatabase()
+        val id = startRinging()
+        isUnreadable = true
+
+        SunriseService.stop(app, id)
+
+        waitUntil("the end of the run") { store.runningAlarmId.value == null }
+        assertTrue(alarmManager.nextAlarmClock!!.triggerTime > Instant.now().toEpochMilli())
+    }
+
+    @Test
+    fun `an alarm that can no longer be read rings again after a snooze`() {
+        useUnreliableDatabase()
+        val id = startRinging()
+        isUnreadable = true
+
+        SunriseService.snooze(app, id)
+        waitUntil("the snooze") { store.runningAlarm.value?.status?.kind == RunStatusKind.SNOOZED }
+        pass(Duration.ofMinutes(11))
+
+        waitForPhase(RunPhase.RINGING)
+    }
+
+    @Test
+    fun `an alarm that becomes unreadable during its snooze rings at the end`() {
+        useUnreliableDatabase()
+        val id = startRinging()
+
+        SunriseService.snooze(app, id)
+        waitUntil("the snooze") { store.runningAlarm.value?.status?.kind == RunStatusKind.SNOOZED }
+        isUnreadable = true
+        pass(Duration.ofMinutes(11))
+
+        waitForPhase(RunPhase.RINGING)
+    }
+
+    @Test
+    fun `an unanswered alarm that can no longer be read is planned again after its pause`() {
+        useUnreliableDatabase()
+        startRinging()
+        isUnreadable = true
+
+        pass(Duration.ofMinutes(11))
+
+        waitUntil("the end of the run") { store.runningAlarmId.value == null }
+        val pause = Duration.between(Instant.now(), Instant.ofEpochMilli(alarmManager.nextAlarmClock!!.triggerTime))
+        assertTrue("rings again after $pause", pause <= Duration.ofMinutes(10))
+    }
+
+    @Test
+    fun `an alarm with light starts after a backup with an impossible day`() {
+        runBlocking { app.container.settingsRepository.replaceBackupValues(mapOf("game_records" to "SUN_HOPPER=1|1|5@99999999999999")) }
+
+        startLight(alarm(minutesAhead = 10))
+    }
+
     private companion object {
+        const val UNREAD_ID = 77L
         const val HALF_AN_HOUR = 30L
         const val STEP_MILLIS = 20L
         const val TIMEOUT_NANOS = 8_000_000_000L

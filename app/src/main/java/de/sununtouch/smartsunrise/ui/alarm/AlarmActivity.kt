@@ -34,10 +34,10 @@ import de.sununtouch.smartsunrise.domain.AppSettings
 import de.sununtouch.smartsunrise.domain.VolumeKeyAction
 import de.sununtouch.smartsunrise.domain.forScreenReader
 import de.sununtouch.smartsunrise.ui.theme.SmartSunriseTheme
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import java.time.Instant
-import java.io.IOException
 
 /** Shows the sunrise of the active run. Sound, light timing and all decisions stay in the service. */
 class AlarmActivity : ComponentActivity() {
@@ -77,7 +77,9 @@ class AlarmActivity : ComponentActivity() {
                         volumeKeyAction = it.volumeKeyAction
                         themeColor.value = it.themeColor
                     }
-            } catch (e: IOException) {
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
                 AppLog.e(TAG, "The alarm screen stopped following the settings", e)
             }
         }

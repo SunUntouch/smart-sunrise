@@ -5,6 +5,7 @@ import java.time.DayOfWeek
 import java.time.Instant
 import java.time.LocalDate
 import java.time.LocalTime
+import java.time.ZonedDateTime
 
 /**
  * A configured alarm.
@@ -26,6 +27,21 @@ import java.time.LocalTime
  * @property lastRotationEffect The effect of the last run, for [SunriseVariation.ROTATE_EFFECTS].
  * @property lastRotationDay The day of the last run, for [SunriseVariation.ROTATE_EFFECTS].
  */
+/**
+ * Rings in place of the alarm [id] when the stored one cannot be read (smart-sunrise#147): with the system sound and
+ * without light. As nobody knows its days, it counts as repeating daily, so that its end plans the next day: an alarm that
+ * rings once too often is better than one that stays silent.
+ *
+ * @param wakeAt The wake-up time of its run in local time.
+ */
+fun standInAlarm(id: Long, wakeAt: ZonedDateTime): Alarm = Alarm(
+    id = id,
+    time = wakeAt.toLocalTime(),
+    repeatDays = DayOfWeek.entries.toSet(),
+    enabled = true,
+    screenLight = ScreenLight(enabled = false),
+)
+
 /** Protects an alarm from going away by accident: from deleting only, or from any change apart from switching it. */
 enum class AlarmLock { NONE, DELETE, FULL }
 

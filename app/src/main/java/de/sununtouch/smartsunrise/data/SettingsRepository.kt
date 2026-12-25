@@ -31,6 +31,7 @@ import de.sununtouch.smartsunrise.domain.VolumeKeyAction
 import de.sununtouch.smartsunrise.domain.WorldClock
 import de.sununtouch.smartsunrise.domain.WorldClockDial
 import de.sununtouch.smartsunrise.domain.WorldClockLayout
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
@@ -807,11 +808,16 @@ internal suspend fun savingSettings(failure: String, save: suspend () -> Unit): 
     false
 }
 
-/** Reads with [read] and falls back to the defaults for an [IOException], which is logged; see [SettingsRepository.readForRinging]. */
+/**
+ * Reads with [read] and falls back to the defaults for any failure, which is logged; see [SettingsRepository.readForRinging].
+ * Not only for an [IOException], as a stored value that cannot be decoded must not silence an alarm (smart-sunrise#171).
+ */
 internal suspend fun ringingSettingsOf(read: suspend () -> AppSettings): RingingSettings =
     try {
         RingingSettings(read(), isDefault = false)
-    } catch (e: IOException) {
+    } catch (e: CancellationException) {
+        throw e
+    } catch (e: Exception) {
         AppLog.e("SettingsRepository", "The settings could not be read, this ring goes on with the defaults", e)
         RingingSettings(AppSettings(), isDefault = true)
     }

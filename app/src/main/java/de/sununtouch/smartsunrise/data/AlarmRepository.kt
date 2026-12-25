@@ -2,9 +2,18 @@ package de.sununtouch.smartsunrise.data
 
 import de.sununtouch.smartsunrise.domain.Alarm
 import de.sununtouch.smartsunrise.domain.SunriseEffect
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
 import java.time.LocalDate
+
+/**
+ * What a run finds when it looks up its alarm.
+ *
+ * @property alarm The stored alarm, or null if it was deleted or cannot be read.
+ * @property isUnreadable Whether reading failed, so that nobody knows whether the alarm still exists. Its run has to ring.
+ */
+data class RingingAlarm(val alarm: Alarm?, val isUnreadable: Boolean)
 
 class AlarmRepository(private val dao: AlarmDao) {
 
@@ -14,6 +23,19 @@ class AlarmRepository(private val dao: AlarmDao) {
 
     /** Null if the alarm was deleted, which a run that is already due has to reckon with. */
     suspend fun get(id: Long): Alarm? = dao.findById(id)?.toDomain()
+
+    /**
+     * Like [get], for a run that has to go on whatever happens to the storage. Any failure counts, as a broken value in the
+     * row silences an alarm just like a broken storage does (smart-sunrise#147).
+     */
+    suspend fun readForRinging(id: Long): RingingAlarm = try {
+        RingingAlarm(get(id), isUnreadable = false)
+    } catch (e: CancellationException) {
+        throw e
+    } catch (e: Exception) {
+        AppLog.e("AlarmRepository", "Alarm $id could not be read for its run", e)
+        RingingAlarm(null, isUnreadable = true)
+    }
 
     /** Stores a new alarm and returns its assigned ID. The ID of [alarm] is ignored. */
     suspend fun add(alarm: Alarm): Long = dao.insert(alarm.copy(id = 0).toEntity())

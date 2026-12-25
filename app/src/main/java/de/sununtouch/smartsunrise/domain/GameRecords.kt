@@ -64,7 +64,7 @@ object GameRecords {
         if (parts.size != 3) return@mapNotNull null
         val top = parts[2].split(SCORE_SEPARATOR).mapNotNull { item ->
             val score = item.substringBefore(DAY_SEPARATOR).toIntOrNull() ?: return@mapNotNull null
-            GameScore(score, item.substringAfter(DAY_SEPARATOR, "").toLongOrNull()?.let(LocalDate::ofEpochDay))
+            GameScore(score, item.substringAfter(DAY_SEPARATOR, "").toLongOrNull()?.let(::epochDayOrNull))
         }
         key to GameRecord(top, parts[0].toIntOrNull() ?: 0, parts[1].toLongOrNull())
     }.toMap()
