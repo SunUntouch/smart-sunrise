@@ -159,10 +159,13 @@ enum class RefusalReason(val wire: String) {
     /** The named alarm does not run (any more). */
     NOT_RUNNING("not_running"),
 
+    /** `alarm.skip_next`: the run that was the next one when the command was sent is over. */
+    RUN_PASSED("run_passed"),
+
     /** `issuedAt` lies too far ahead of the clock of the phone, see [RemoteCommandExecutor.MAX_CLOCK_SKEW]. */
     CLOCK_SKEW("clock_skew"),
 
-    /** `run.snooze` of an alarm that cannot snooze (any more). */
+    /** `run.snooze` of an alarm that cannot snooze (any more), or that has not rung yet. */
     CANNOT_SNOOZE("cannot_snooze"),
 
     /** A command that waited for a tap on the phone was rejected there. */

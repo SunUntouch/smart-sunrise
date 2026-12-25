@@ -23,6 +23,14 @@ version scheme existed.
   without light. The app used to end instead. Stopping, snoozing and ringing again work then as well
 - A backup file with an impossible date, in a game record or a skipped day, no longer makes the settings or the alarms
   unreadable, which could end the app and keep an alarm with light from ringing
+- Remote control: skipping, switching off or deleting an alarm that is running waits for a tap on the phone. It used to
+  silence a ringing alarm at once, even with "Control the running alarm" switched off
+- Remote control: moving an alarm more than 2 hours earlier waits for a tap inside the guard window. The alarm could be
+  moved to the evening before, ring there and stay silent in the morning
+- Remote control: skipping the next run never skips the day after instead, if the run is over before the command arrives
+  or is allowed. Skipping during a snooze ends only the snooze
+- Remote control: stopping an alarm during its light waits for a tap inside the guard window, and snoozing it then is
+  refused, as the alarm has not rung yet
 - The stopwatch stands in the middle of an upright screen again, with its buttons at the bottom. The first lap moves the
   time to the top to make room for the laps
 

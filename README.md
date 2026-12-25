@@ -93,9 +93,10 @@ What the app checks, on the phone:
 
 - **Four groups**, each switched on by itself under Settings > Remote control: read; switch on and off and skip;
   create, change and delete; control the running alarm (stop, snooze, light off).
-- **Guard window:** a command that would switch off, skip, delete or move later an alarm that rings within the guard
-  window (2 to 24 hours, 12 by default, or off) waits for a tap in a notification on the phone, and is dropped after
-  10 minutes without one. Switching on, creating and an earlier time never wait.
+- **Guard window:** a command that would switch off, skip, delete or move later (or more than 2 hours earlier) an alarm
+  that rings within the guard window (2 to 24 hours, 12 by default, or off) waits for a tap in a notification on the
+  phone, and is dropped after 10 minutes without one. So does a stop during the light. Switching on, creating and a
+  slightly earlier time never wait.
 - **Undo:** every change of an alarm from outside shows a notification with Undo, which puts the alarm back exactly,
   until its next run and for at most 24 hours.
 - **Limits:** at most 20 changes per hour, commands expire after 90 seconds and count only once, a locked alarm can

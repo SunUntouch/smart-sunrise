@@ -16,6 +16,8 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import java.time.Duration
+import java.time.Instant
+import java.time.LocalDate
 import java.time.ZonedDateTime
 import java.util.Locale
 
@@ -30,8 +32,10 @@ import java.util.Locale
  * 4. its group is switched on in [AppSettings] ([RefusalReason.GROUP_DISABLED]);
  * 5. at most [MAX_CHANGES_PER_HOUR] changing commands in the sliding hour ([RefusalReason.RATE_LIMITED]);
  * 6. the alarm exists ([RefusalReason.UNKNOWN_ALARM]);
- * 7. the alarm is not locked ([RefusalReason.LOCKED]);
- * 8. outside the [GuardWindow], or it waits for a tap on the phone ([RemoteStatus.WAITING_FOR_PHONE]);
+ * 7. the alarm is not locked ([RefusalReason.LOCKED]), and the run it means is not over ([RefusalReason.NOT_RUNNING],
+ *    [RefusalReason.RUN_PASSED]);
+ * 8. it weakens no run that is close or in progress, see [needsTap], or it waits for a tap on the phone
+ *    ([RemoteStatus.WAITING_FOR_PHONE]);
  * 9. it runs through the [AlarmController], or the [RemoteRunPort] for the run in progress.
  *
  * `command.status` reads the latest outcome of an earlier command from the log, so that the server learns what became
@@ -103,9 +107,12 @@ class RemoteCommandExecutor(
 
         val before = command.alarmId?.let { repository.get(it) }
         checkAlarm(command, before)?.let { return it }
+        if (command.op == RemoteOp.ALARM_SKIP_NEXT && before != null && hasRungSince(before, command.issuedAt)) {
+            return refused(command.id, RefusalReason.RUN_PASSED)
+        }
 
-        if (command.op.group != 4 && GuardWindow.needsApproval(before, after(command, before), now(), current.remoteGuardHours)) {
-            store.pending += PendingApproval(command, nowMillis + APPROVAL_VALIDITY.toMillis())
+        if (needsTap(command, before, current)) {
+            store.pending += PendingApproval(command, nowMillis + APPROVAL_VALIDITY.toMillis(), meantRunDate(command, before))
             mutablePending.value = store.pending.toList()
             AppLog.i(TAG, "Command ${command.id} waits for a tap on the phone")
             return RemoteResult(command.id, RemoteStatus.WAITING_FOR_PHONE, snapshot = snapshotOrNull())
@@ -122,9 +129,54 @@ class RemoteCommandExecutor(
             // Like RunQueue.isStopFor: a command for another alarm must never reach the run that follows.
             return refused(command.id, RefusalReason.NOT_RUNNING)
         }
-        if (command.op == RemoteOp.RUN_SNOOZE && !before.canSnooze) return refused(command.id, RefusalReason.CANNOT_SNOOZE)
+        // Before the ringing, a snooze would end the run and could ring later than the alarm time (smart-sunrise#160).
+        if (command.op == RemoteOp.RUN_SNOOZE && (!before.canSnooze || phaseOf(before) == CurrentRun.LIGHT)) {
+            return refused(command.id, RefusalReason.CANNOT_SNOOZE)
+        }
         return null
     }
+
+    /**
+     * Whether [command] waits for a tap on the phone:
+     * - a change inside the [GuardWindow] that weakens the alarm;
+     * - a change that silences a run in progress: skipping, switching off or deleting its alarm, and any change that
+     *   ends its snooze. That is what group 4 is for, so without group 4 it waits even with the window off
+     *   (smart-sunrise#154);
+     * - `run.stop` before the ringing while the window is on, as it calls off the whole run (smart-sunrise#160).
+     */
+    private fun needsTap(command: RemoteCommand, before: Alarm?, current: AppSettings): Boolean {
+        val isGuardOn = GuardWindow.sanitize(current.remoteGuardHours) != GuardWindow.OFF
+        val phase = before?.let(::phaseOf)
+        if (command.op.group == 4) return command.op == RemoteOp.RUN_STOP && isGuardOn && phase == CurrentRun.LIGHT
+        val after = after(command, before)
+        val earlierStates = store.undo.filter { it.alarmId == command.alarmId }.mapNotNull { it.previous }
+        if (GuardWindow.needsApproval(before, after, now(), current.remoteGuardHours, earlierStates)) return true
+        val silencesRun = phase != null && command.op in CALLING_OFF ||
+            phase == CurrentRun.SNOOZED && GuardWindow.isWeakening(before, after, now())
+        return silencesRun && (isGuardOn || !current.isRemoteGroupEnabled(4))
+    }
+
+    /** The phase of the run of [alarm] in progress, or null without one. A snooze that only waits as a system alarm counts. */
+    private fun phaseOf(alarm: Alarm): String? {
+        val isSnoozing = alarm.snoozedUntil?.isAfter(now().toInstant()) == true
+        val phase = runPort.currentRun()?.takeIf { it.alarmId == alarm.id }?.phase
+        return if (isSnoozing && phase != CurrentRun.RINGING) CurrentRun.SNOOZED else phase
+    }
+
+    /** Whether a run of [alarm] came and ended after [issuedAt], which a command to skip the next run then meant. */
+    private fun hasRungSince(alarm: Alarm, issuedAt: Long): Boolean {
+        if (phaseOf(alarm) != null) return false
+        val current = now()
+        // The stored plan has moved on by now, so only the time and the days tell what was next.
+        val regular = alarm.copy(snoozedUntil = null, skippedDate = null)
+        val meant = NextAlarmCalculator.next(regular, Instant.ofEpochMilli(issuedAt).atZone(current.zone)).wakeAt
+        return !meant.isAfter(current.toInstant())
+    }
+
+    /** The day of the run that skipping [alarm] means now, or null for the run in progress and for other commands. */
+    private fun meantRunDate(command: RemoteCommand, alarm: Alarm?): LocalDate? =
+        alarm?.takeIf { command.op == RemoteOp.ALARM_SKIP_NEXT && phaseOf(it) == null }
+            ?.let { NextAlarmCalculator.nextRunDate(it, now()) }
 
     /** What the alarm looks like after [command], for the [GuardWindow]; null when it is gone. */
     private fun after(command: RemoteCommand, before: Alarm?): Alarm? {
@@ -133,7 +185,12 @@ class RemoteCommandExecutor(
             RemoteOp.ALARM_ENABLE -> before.copy(enabled = true, snoozedUntil = null, skippedDate = null)
             RemoteOp.ALARM_DISABLE -> before.copy(enabled = false)
             // Like AlarmController.skipNextRun.
-            RemoteOp.ALARM_SKIP_NEXT -> before.copy(snoozedUntil = null, skippedDate = NextAlarmCalculator.nextRunDate(before, now()))
+            RemoteOp.ALARM_SKIP_NEXT ->
+                if (phaseOf(before) == CurrentRun.SNOOZED && before.repeatDays.isNotEmpty()) {
+                    before.copy(snoozedUntil = null)
+                } else {
+                    before.copy(snoozedUntil = null, skippedDate = NextAlarmCalculator.nextRunDate(before, now()))
+                }
             RemoteOp.ALARM_CANCEL_SKIP -> before.copy(skippedDate = null)
             RemoteOp.ALARM_UPDATE -> merged(before, command.fields).copy(snoozedUntil = null)
             RemoteOp.ALARM_DELETE -> null
@@ -149,7 +206,7 @@ class RemoteCommandExecutor(
             RemoteOp.STATE_SNAPSHOT, RemoteOp.COMMAND_STATUS -> RemoteStatus.DONE
             RemoteOp.ALARM_ENABLE -> change(command, before) { controller.setEnabled(alarmId, true) }
             RemoteOp.ALARM_DISABLE -> change(command, before) { controller.setEnabled(alarmId, false) }
-            RemoteOp.ALARM_SKIP_NEXT -> change(command, before) { controller.skipNextRun(alarmId) }
+            RemoteOp.ALARM_SKIP_NEXT -> change(command, before) { controller.skipNextRun(alarmId, onlySnooze = true) }
             RemoteOp.ALARM_CANCEL_SKIP -> change(command, before) { controller.cancelSkip(alarmId) }
             // Onto the alarm as stored when its turn comes, so that a skip or a switch in the meantime stays (smart-sunrise#110).
             RemoteOp.ALARM_UPDATE -> change(command, before) { controller.update(alarmId) { merged(it, command.fields) } }
@@ -209,7 +266,8 @@ class RemoteCommandExecutor(
 
     /**
      * Runs the waiting command [commandId] after the tap on the phone. Group, alarm and lock are checked again, as
-     * they may have changed in the meantime.
+     * they may have changed in the meantime, and so is whether the run to skip is still to come or in progress
+     * (smart-sunrise#156).
      *
      * @return The result, or null when no such command waits (any more).
      */
@@ -222,7 +280,9 @@ class RemoteCommandExecutor(
             val before = command.alarmId?.let { repository.get(it) }
             when {
                 !settings().isRemoteGroupEnabled(command.op.group) -> refused(command.id, RefusalReason.GROUP_DISABLED)
-                else -> checkAlarm(command, before) ?: run(command, before)
+                else -> checkAlarm(command, before)
+                    ?: refused(command.id, RefusalReason.RUN_PASSED).takeIf { before != null && isRunOver(approval, before) }
+                    ?: run(command, before)
             }
         } catch (e: CancellationException) {
             throw e
@@ -235,6 +295,11 @@ class RemoteCommandExecutor(
         onDecided(commandId)
         result
     }
+
+    /** Whether [approval] waited to skip a run of [alarm] that is over by now. */
+    private fun isRunOver(approval: PendingApproval, alarm: Alarm): Boolean =
+        approval.command.op == RemoteOp.ALARM_SKIP_NEXT && phaseOf(alarm) == null &&
+            meantRunDate(approval.command, alarm) != approval.runDate
 
     /**
      * Drops the waiting command [commandId], which then never runs.
@@ -317,7 +382,7 @@ class RemoteCommandExecutor(
             val alarm = repository.get(running.alarmId)
             SnapshotRun(
                 alarmId = running.alarmId,
-                phase = running.phase,
+                phase = alarm?.let(::phaseOf) ?: running.phase,
                 snoozeCount = alarm?.snoozeCount ?: 0,
                 snoozeUntil = alarm?.snoozedUntil?.toEpochMilli(),
                 taskRequired = alarm?.dismissTask?.isEnabled ?: false,
@@ -385,6 +450,9 @@ class RemoteCommandExecutor(
 
     companion object {
         private const val TAG = "RemoteCommandExecutor"
+
+        /** The operations that stop a run in progress of their alarm. */
+        private val CALLING_OFF = setOf(RemoteOp.ALARM_DISABLE, RemoteOp.ALARM_SKIP_NEXT, RemoteOp.ALARM_DELETE)
 
         /** How far `issuedAt` may lie ahead of the clock of the phone before a command is refused. */
         val MAX_CLOCK_SKEW: Duration = Duration.ofMinutes(2)

@@ -933,7 +933,7 @@
     <string name="remote_guard_label">Schutzfenster</string>
     <string name="remote_guard_off">Aus</string>
     <string name="remote_guard_hours">%1$d h</string>
-    <string name="remote_guard_hint">Abschwächende Befehle (ausschalten, aussetzen, löschen, später legen) für einen Wecker, der innerhalb dieser Zeit klingelt, brauchen einen Tipp am Handy.</string>
+    <string name="remote_guard_hint">Abschwächende Befehle (ausschalten, aussetzen, löschen, später oder mehr als 2 Stunden früher legen) für einen Wecker, der innerhalb dieser Zeit klingelt, brauchen einen Tipp am Handy. Das gilt auch für das Stoppen während des Lichts.</string>
     <string name="remote_guard_warning">Ohne Schutzfenster kann ein fremder Befehl einen nahen Wecker ohne Rückfrage abschalten.</string>
     <string name="remote_bridge_installed">Brücke installiert</string>
     <string name="remote_last_command">Letzter Befehl</string>
@@ -972,6 +972,7 @@
     <string name="remote_reason_invalid">Abgelehnt: nicht lesbar</string>
     <string name="remote_reason_unknown_alarm">Abgelehnt: Wecker gibt es nicht</string>
     <string name="remote_reason_not_running">Abgelehnt: Wecker läuft nicht</string>
+    <string name="remote_reason_run_passed">Abgelehnt: Dieser Lauf ist schon vorbei</string>
     <string name="remote_reason_clock_skew">Abgelehnt: Uhr des Absenders geht vor</string>
     <string name="remote_reason_cannot_snooze">Abgelehnt: Wecker kann nicht schlummern</string>
     <string name="remote_reason_rejected">Am Handy abgelehnt</string>
@@ -1000,6 +1001,7 @@
     <string name="remote_waiting_alarm_create">%1$s möchte „%2$s“ anlegen</string>
     <string name="remote_waiting_alarm_update">%1$s möchte „%2$s“ ändern</string>
     <string name="remote_waiting_alarm_delete">%1$s möchte „%2$s“ löschen</string>
+    <string name="remote_waiting_run_stop">%1$s möchte „%2$s“ stoppen, bevor er klingelt</string>
     <string name="remote_allow">Erlauben</string>
     <string name="remote_reject">Ablehnen</string>
 </resources>

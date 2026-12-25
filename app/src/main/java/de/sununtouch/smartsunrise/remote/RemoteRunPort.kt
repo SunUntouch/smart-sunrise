@@ -8,9 +8,21 @@ import de.sununtouch.smartsunrise.data.AppLog
 /**
  * The run in progress as the remote control sees it.
  *
- * @property phase `LIGHT`, `RINGING` or `SNOOZED`.
+ * @property phase [LIGHT], [RINGING] or [SNOOZED]. A snooze that keeps its light on may show as [LIGHT], as only the
+ *   stored alarm tells it apart.
  */
-data class CurrentRun(val alarmId: Long, val phase: String)
+data class CurrentRun(val alarmId: Long, val phase: String) {
+    companion object {
+        /** Before the ringing, also when the light has been ended or there is only a sound. */
+        const val LIGHT = "LIGHT"
+
+        /** The alarm rings. */
+        const val RINGING = "RINGING"
+
+        /** The alarm rang and rings again after the snooze. */
+        const val SNOOZED = "SNOOZED"
+    }
+}
 
 /** The narrow way of the remote control to the run in progress, which tests replace. */
 interface RemoteRunPort {
@@ -38,7 +50,12 @@ class SunriseRemoteRunPort(private val context: Context, private val runStore: A
     override fun currentRun(): CurrentRun? {
         val alarmId = runStore.runningAlarmId.value ?: return null
         val active = runStore.activeRun.value?.takeIf { it.alarmId == alarmId }
-        val phase = if (runStore.darkSnoozeAlarmId == alarmId || active == null) "SNOOZED" else active.phase.name
+        val phase = when {
+            runStore.darkSnoozeAlarmId == alarmId -> CurrentRun.SNOOZED
+            // Nothing is published once the light has been ended, but the alarm still has to ring (smart-sunrise#160).
+            active == null -> CurrentRun.LIGHT
+            else -> active.phase.name
+        }
         return CurrentRun(alarmId, phase)
     }
 

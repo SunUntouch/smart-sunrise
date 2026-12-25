@@ -85,16 +85,22 @@ class AlarmController(
      * While the alarm is running, this means the run in progress. It is only stopped, as planning from now on
      * would skip the run of the next day instead, and stopping already moves a repeating alarm on. After a run that
      * ended during its light, the next run is the one after it.
+     *
+     * @param onlySnooze Whether a snooze in progress counts as the next run of a repeating alarm: then only the snooze
+     *   ends, and the next regular run stays. The remote control asks for that, as its snapshot names the snooze as the
+     *   next run (smart-sunrise#156).
      */
-    suspend fun skipNextRun(id: Long): Unit = planning {
+    suspend fun skipNextRun(id: Long, onlySnooze: Boolean = false): Unit = planning {
         val alarm = repository.get(id) ?: return@planning
         if (runControl.isRunning(id)) {
             AppLog.i(TAG, "Alarm $id is running, stopping instead of skipping")
             runControl.stop(id)
             return@planning
         }
-        val date = NextAlarmCalculator.nextRunDate(alarm, now())
-        AppLog.i(TAG, "Alarm $id skips its run on $date")
+        val isSnoozing = alarm.snoozedUntil?.isAfter(now().toInstant()) == true
+        val endsSnooze = onlySnooze && isSnoozing && alarm.repeatDays.isNotEmpty()
+        val date = if (endsSnooze) alarm.skippedDate else NextAlarmCalculator.nextRunDate(alarm, now())
+        AppLog.i(TAG, if (endsSnooze) "Alarm $id ends its snooze" else "Alarm $id skips its run on $date")
         val skipping = alarm.copy(snoozedUntil = null, skippedDate = date, unansweredRuns = 0, snoozeCount = 0)
         storeAndPlan(skipping, NextAlarmCalculator.replanFrom(alarm, skipping, now()))
         // A snooze in the dark that waits in the service belongs to the run just called off.

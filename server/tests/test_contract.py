@@ -52,7 +52,8 @@ class ContractTest(unittest.TestCase):
         ops = {load(p)["command"]["op"] for p in EXAMPLES.glob("*.json")}
         self.assertEqual(ops, set(protocol.OP_GROUPS))
         for name in ("command.status.json", "command.status.rejected.json", "command.status.unknown.json",
-                     "run.snooze.cannot_snooze.json", "alarm.disable.clock_skew.json"):
+                     "run.snooze.cannot_snooze.json", "alarm.disable.clock_skew.json",
+                     "run.stop.waiting.json", "alarm.skip_next.run_passed.json"):
             self.assertTrue((EXAMPLES / name).is_file(), name)
         self.assertTrue(list((EXAMPLES / "invalid").glob("command-status-*.json")))
 

@@ -937,7 +937,7 @@
     <string name="remote_guard_label">Guard window</string>
     <string name="remote_guard_off">Off</string>
     <string name="remote_guard_hours">%1$d h</string>
-    <string name="remote_guard_hint">Weakening commands (switch off, skip, delete, move later) for an alarm that rings within this time need a tap on the phone.</string>
+    <string name="remote_guard_hint">Weakening commands (switch off, skip, delete, move later or more than 2 hours earlier) for an alarm that rings within this time need a tap on the phone. So does stopping it during its light.</string>
     <string name="remote_guard_warning">Without a guard window, a command from outside can switch off an alarm that is about to ring, without asking you.</string>
     <string name="remote_bridge_installed">Bridge installed</string>
     <string name="remote_last_command">Last command</string>
@@ -976,6 +976,7 @@
     <string name="remote_reason_invalid">Refused: not readable</string>
     <string name="remote_reason_unknown_alarm">Refused: no such alarm</string>
     <string name="remote_reason_not_running">Refused: the alarm is not running</string>
+    <string name="remote_reason_run_passed">Refused: that run is already over</string>
     <string name="remote_reason_clock_skew">Refused: the clock of the sender is ahead</string>
     <string name="remote_reason_cannot_snooze">Refused: the alarm cannot snooze</string>
     <string name="remote_reason_rejected">Rejected on the phone</string>
@@ -1005,6 +1006,7 @@
     <string name="remote_waiting_alarm_create">%1$s wants to create “%2$s”</string>
     <string name="remote_waiting_alarm_update">%1$s wants to change “%2$s”</string>
     <string name="remote_waiting_alarm_delete">%1$s wants to delete “%2$s”</string>
+    <string name="remote_waiting_run_stop">%1$s wants to stop “%2$s” before it rings</string>
     <string name="remote_allow">Allow</string>
     <string name="remote_reject">Reject</string>
 </resources>

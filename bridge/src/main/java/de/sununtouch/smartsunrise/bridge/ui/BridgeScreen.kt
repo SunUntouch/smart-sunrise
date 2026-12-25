@@ -402,6 +402,7 @@ internal fun outcomeLabel(status: String?, reason: String?): Int = when (reason)
     "invalid" -> R.string.reason_invalid
     "unknown_alarm" -> R.string.reason_unknown_alarm
     "not_running" -> R.string.reason_not_running
+    "run_passed" -> R.string.reason_run_passed
     "clock_skew" -> R.string.reason_clock_skew
     "cannot_snooze" -> R.string.reason_cannot_snooze
     "rejected" -> R.string.reason_rejected

@@ -788,7 +788,8 @@ Jeder Fehler und jede Unklarheit lässt den Wecker so, wie er ist.
 ### Das Schutzfenster: Rückfrage am Handy
 
 Manche Befehle schwächen einen Wecker ab: ausschalten, aussetzen, löschen, auf eine spätere Uhrzeit legen oder Tage
-wegnehmen. Liegt der nächste Lauf dieses Weckers innerhalb des Schutzfensters, führt Smart Sunrise so einen Befehl
+wegnehmen. Auch mehr als 2 Stunden früher gehört dazu: Von 6:30 auf 22:05 am Vorabend gelegt, würde der Wecker einmal
+um 22:05 klingeln und am Morgen still bleiben. Liegt der nächste Lauf dieses Weckers innerhalb des Schutzfensters, führt Smart Sunrise so einen Befehl
 nicht sofort aus. Stattdessen erscheint eine Benachrichtigung **Am Handy erlauben?**, zum Beispiel „Claude möchte
 „Arbeit 06:30“ ausschalten“.
 
@@ -801,8 +802,19 @@ nicht sofort aus. Stattdessen erscheint eine Benachrichtigung **Am Handy erlaube
   <img src="images/de/remote-approval-dark.png" width="270" alt="die Benachrichtigung Am Handy erlauben? mit den Knöpfen Erlauben und Ablehnen">
 </picture>
 
-Einschalten, Anlegen und eine frühere Uhrzeit fragen nie nach. Befehle an einen gerade laufenden Wecker fragen auch
-nicht nach.
+Einschalten, Anlegen und eine Uhrzeit, die höchstens 2 Stunden früher liegt, fragen nie nach.
+
+Läuft der Wecker gerade, gilt:
+
+- Ausschalten, Aussetzen und Löschen fragen nach, denn sie machen ihn still. Ohne Schutzfenster fragen sie nur nach,
+  wenn **Laufenden Wecker steuern** aus ist.
+- **Stopp** während des Lichts fragt nach, denn dann würde der Wecker gar nicht klingeln. Klingelt er schon oder
+  schlummert er, stoppt der Befehl ihn sofort.
+- Schlummern geht erst, wenn der Wecker klingelt. Während des Lichts wird es abgelehnt.
+
+Aussetzen gilt immer für den Lauf, der beim Absenden des Befehls der nächste war. Ist er vorbei, bevor du auf
+**Erlauben** tippst, passiert nichts, und der Wecker klingelt am nächsten Tag wie gewohnt. Im Protokoll steht dann
+**Abgelehnt: Dieser Lauf ist schon vorbei**.
 
 Ein Beispiel mit dem Schutzfenster von 12 Stunden: Dein Wecker „Arbeit“ klingelt nur montags um 6:30. Schaltet der
 Assistent ihn am Freitagabend aus, ist der nächste Lauf mehr als 12 Stunden entfernt, und der Befehl wird gleich

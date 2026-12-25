@@ -24,8 +24,10 @@ data class UndoEntry(val commandId: String, val alarmId: Long, val previous: Ala
  * A command that waits for a tap on the phone.
  *
  * @property validUntil Until when it can be approved, in epoch milliseconds.
+ * @property runDate For [RemoteOp.ALARM_SKIP_NEXT]: the day of the run it means, or null when it means the run in
+ *   progress. Null for all other operations.
  */
-data class PendingApproval(val command: RemoteCommand, val validUntil: Long)
+data class PendingApproval(val command: RemoteCommand, val validUntil: Long, val runDate: LocalDate? = null)
 
 /**
  * One line of the remote protocol log.
@@ -89,7 +91,8 @@ class RemoteStateStore(private val directory: File) {
             json.optJSONArray("pending")?.let { array ->
                 (0 until array.length()).map(array::getJSONObject).forEach { entry ->
                     val parsed = RemoteJson.parseCommand(entry.getJSONObject("command").toString())
-                    if (parsed is ParsedCommand.Valid) pending += PendingApproval(parsed.command, entry.getLong("validUntil"))
+                    val runDate = entry.longOrNull("runDate")?.let(LocalDate::ofEpochDay)
+                    if (parsed is ParsedCommand.Valid) pending += PendingApproval(parsed.command, entry.getLong("validUntil"), runDate)
                 }
             }
         } catch (e: JSONException) {
@@ -129,7 +132,10 @@ class RemoteStateStore(private val directory: File) {
                 "pending",
                 JSONArray(
                     pending.map {
-                        JSONObject().put("command", RemoteJson.commandToJson(it.command)).put("validUntil", it.validUntil)
+                        JSONObject()
+                            .put("command", RemoteJson.commandToJson(it.command))
+                            .put("validUntil", it.validUntil)
+                            .put("runDate", it.runDate?.toEpochDay() ?: JSONObject.NULL)
                     },
                 ),
             )

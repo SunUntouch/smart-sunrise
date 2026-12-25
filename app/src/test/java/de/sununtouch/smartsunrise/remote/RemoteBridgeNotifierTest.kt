@@ -125,6 +125,20 @@ class RemoteBridgeNotifierTest {
     }
 
     @Test
+    fun anAlarmWhoseLightWasEndedHasNotRungYet() {
+        val runStore = AlarmRunStore()
+        val port = SunriseRemoteRunPort(context, runStore)
+        assertNull(port.currentRun())
+
+        // Ending the light publishes no run any more, while the service still waits for the wake-up time.
+        runStore.setRunningAlarm(5)
+        assertEquals(CurrentRun(5, CurrentRun.LIGHT), port.currentRun())
+
+        runStore.darkSnoozeAlarmId = 5
+        assertEquals(CurrentRun(5, CurrentRun.SNOOZED), port.currentRun())
+    }
+
+    @Test
     fun theEndOfTheLightNamesItsAlarm() {
         SunriseRemoteRunPort(context, AlarmRunStore()).endLight(5)
 

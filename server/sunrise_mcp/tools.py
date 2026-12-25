@@ -14,9 +14,10 @@ from .commands import QueueError
 log = logging.getLogger(__name__)
 
 GUARDRAILS = (
-    " Geländer: Ein abschwächender Befehl (aus, aussetzen, löschen, spätere Zeit, weniger Tage) wartet bis zu "
-    "10 min auf ein Tippen am Handy (Status waiting_for_phone), wenn der nächste Lauf im Schutzfenster liegt "
-    "(am Handy eingestellt, Standard 12 h); bis dahin ist nichts geändert. Jede Änderung lässt sich am Handy "
+    " Geländer: Ein abschwächender Befehl (aus, aussetzen, löschen, spätere oder mehr als 2 h frühere Zeit, "
+    "weniger Tage) wartet bis zu 10 min auf ein Tippen am Handy (Status waiting_for_phone), wenn der nächste Lauf im "
+    "Schutzfenster liegt (am Handy eingestellt, Standard 12 h); ebenso aus, aussetzen und löschen, während der Wecker "
+    "läuft, und stoppen während des Lichts. Bis dahin ist nichts geändert. Jede Änderung lässt sich am Handy "
     "rückgängig machen (bis zum nächsten Lauf, höchstens 24 h). Höchstens 20 ändernde Befehle pro Stunde. "
     "Bei not_reached oder expired hat sich am Handy nichts geändert. Nichts wird automatisch wiederholt. "
     "Berichte den Status ehrlich: nur done heißt ausgeführt."
@@ -44,7 +45,9 @@ REASON_TEXT = {
     "unknown_alarm": "kein Wecker mit dieser ID, nichts geändert",
     "locked": "der Wecker ist gesperrt, von außen ist nur Lesen erlaubt, nichts geändert",
     "not_running": "dieser Wecker läuft gerade nicht, nichts geändert",
-    "cannot_snooze": "dieser Wecker kann nicht (mehr) schlummern",
+    "run_passed": "der gemeinte Lauf ist schon vorbei, nichts ausgesetzt; vor einem neuen Befehl beim "
+                  "Menschen nachfragen",
+    "cannot_snooze": "dieser Wecker kann nicht (mehr) schlummern oder klingelt noch nicht",
     "rejected": "am Handy abgelehnt, nichts geändert",
     "approval_timeout": "niemand hat am Handy getippt, nichts geändert",
     "unknown_command": "das Handy kennt diesen Befehl nicht (mehr)",
@@ -376,11 +379,13 @@ TOOLS = [
     Tool("wecker_loeschen_bestaetigen", 3, "Löscht den Wecker zum Code aus wecker_loeschen_vorschau." + GUARDRAILS,
          _schema({"code": {"type": "string"}}, ["code"]), _wecker_loeschen_bestaetigen),
     Tool("schlummern", 4, "Schlummern für den gerade klingelnden Wecker (id = laufender Wecker). Gilt nie für "
-         "einen anderen Wecker. cannot_snooze: dieser Wecker kann nicht (mehr) schlummern." + GUARDRAILS,
+         "einen anderen Wecker. cannot_snooze: dieser Wecker kann nicht (mehr) schlummern "
+         "oder klingelt noch nicht (Licht)." + GUARDRAILS,
          _schema({"id": _ALARM_ID}, ["id"]), _alarm_cmd("run.snooze")),
     Tool("licht_aus", 4, "Beendet das Licht des laufenden Weckers (id = laufender Wecker)." + GUARDRAILS,
          _schema({"id": _ALARM_ID}, ["id"]), _alarm_cmd("run.end_light")),
     Tool("stoppen", 4, "Stoppt den laufenden Wecker. Hat er eine Aufgabe, wird sie am Handy angefordert "
-         "(task_on_phone) und er klingelt weiter, bis sie gelöst ist." + GUARDRAILS,
+         "(task_on_phone) und er klingelt weiter, bis sie gelöst ist. Während des Lichts heißt Stoppen, dass er gar "
+         "nicht klingelt." + GUARDRAILS,
          _schema({"id": _ALARM_ID}, ["id"]), _alarm_cmd("run.stop")),
 ]

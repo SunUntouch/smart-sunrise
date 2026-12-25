@@ -1,0 +1,52 @@
+{
+  "command": {
+    "id": "c-25",
+    "op": "run.stop",
+    "args": {
+      "alarmId": 65
+    },
+    "issuedAt": 1781844000000,
+    "expiresAt": 1781844090000,
+    "client": "claude"
+  },
+  "result": {
+    "id": "c-25",
+    "status": "waiting_for_phone",
+    "reason": null,
+    "snapshot": {
+      "alarms": [
+        {
+          "id": 65,
+          "name": "Work",
+          "time": "06:30",
+          "days": [
+            1,
+            2,
+            3,
+            4,
+            5
+          ],
+          "enabled": true,
+          "skippedDate": null,
+          "lock": "NONE",
+          "leadMinutes": 30,
+          "light": true,
+          "hasTask": false,
+          "nextRun": {
+            "lightStart": 1781843400000,
+            "alarmTime": 1781845200000
+          }
+        }
+      ],
+      "run": {
+        "alarmId": 65,
+        "phase": "LIGHT",
+        "snoozeCount": 0,
+        "snoozeUntil": null,
+        "taskRequired": false
+      },
+      "takenAt": 1781844001500
+    },
+    "outcome": null
+  }
+}

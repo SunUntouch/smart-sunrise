@@ -758,7 +758,8 @@ Any error and anything unclear leaves the alarm as it is.
 ### The guard window: asking on the phone
 
 Some commands weaken an alarm: switching it off, skipping it, deleting it, moving it to a later time or taking days
-away. If the next run of this alarm lies within the guard window, Smart Sunrise does not run such a command at once.
+away. More than 2 hours earlier counts too: moved from 6:30 am to 10:05 pm of the evening before, the alarm would ring
+once at 10:05 pm and stay silent in the morning. If the next run of this alarm lies within the guard window, Smart Sunrise does not run such a command at once.
 Instead a notification **Allow on the phone?** shows, for example "Claude wants to switch off “Work 6:30 AM”".
 
 - Tap **Allow**, and the command runs.
@@ -770,7 +771,19 @@ Instead a notification **Allow on the phone?** shows, for example "Claude wants 
   <img src="images/en/remote-approval-dark.png" width="270" alt="the notification Allow on the phone? with the buttons Allow and Reject">
 </picture>
 
-Switching on, creating and an earlier time never ask. Commands to an alarm that is running right now do not ask either.
+Switching on, creating and a time at most 2 hours earlier never ask.
+
+While the alarm is running:
+
+- Switching off, skipping and deleting ask, as they silence it. Without a guard window they only ask if **Control the
+  running alarm** is off.
+- **Stop** during the light asks, as the alarm would then not ring at all. If it already rings or snoozes, the command
+  stops it right away.
+- Snoozing only works once the alarm rings. During the light it is refused.
+
+Skipping always means the run that was the next one when the command was sent. If that run is over before you tap
+**Allow**, nothing happens, and the alarm rings on the next day as usual. The log then says **Refused: that run is
+already over**.
 
 An example with the guard window at 12 hours: your alarm "Work" rings only on Mondays at 6:30. If the assistant
 switches it off on Friday evening, the next run is more than 12 hours away, and the command runs right away. On Sunday

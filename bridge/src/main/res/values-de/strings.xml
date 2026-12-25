@@ -103,6 +103,7 @@
     <string name="reason_invalid">Abgelehnt: nicht lesbar</string>
     <string name="reason_unknown_alarm">Abgelehnt: Wecker gibt es nicht</string>
     <string name="reason_not_running">Abgelehnt: Wecker läuft nicht</string>
+    <string name="reason_run_passed">Abgelehnt: Dieser Lauf ist schon vorbei</string>
     <string name="reason_clock_skew">Abgelehnt: Uhr des Absenders geht vor</string>
     <string name="reason_cannot_snooze">Abgelehnt: Wecker kann nicht schlummern</string>
     <string name="reason_rejected">Am Handy abgelehnt</string>

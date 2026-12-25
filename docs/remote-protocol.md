@@ -79,7 +79,7 @@ All five keys are always present. `id` is the ID of the command, or `""` when it
 |---|---|---|
 | `done` | app | The command ran. |
 | `refused` | app | Refused, `reason` tells why. Nothing changed. |
-| `waiting_for_phone` | app | The command is weakening and the next run is close, see guard window. It waits up to 10 minutes for a tap on the phone. |
+| `waiting_for_phone` | app | The command weakens a run that is close or in progress, see guard window. It waits up to 10 minutes for a tap on the phone. |
 | `task_on_phone` | app | `run.stop` of an alarm with a dismiss task: the task was requested on the phone (a heads-up notification asks for it while the screen is on), the alarm rings until it is solved. |
 | `failed` | app | An error inside the app, for example a database write. The alarm stays as it was. |
 | `not_reached` | server only | The phone did not fetch the command. |
@@ -98,7 +98,8 @@ All five keys are always present. `id` is the ID of the command, or `""` when it
 | `unknown_alarm` | No alarm has this `alarmId`. |
 | `locked` | The alarm is locked (`DELETE` or `FULL`): from outside, only reading is allowed then. |
 | `not_running` | Group 4: the named alarm does not run (any more). Never passed on to the next alarm. |
-| `cannot_snooze` | `run.snooze` of an alarm that cannot snooze (any more), for example after its last allowed snooze. |
+| `run_passed` | `alarm.skip_next`: the run that was the next one when the command was issued is over. The run after it is never skipped instead. |
+| `cannot_snooze` | `run.snooze` of an alarm that cannot snooze (any more), for example after its last allowed snooze, or that is still in its light and has not rung yet. |
 | `rejected` | Only in an `outcome`: the command waited for a tap, and the user rejected it on the phone. |
 | `approval_timeout` | Only in an `outcome`: the command waited for a tap, and nobody tapped within 10 minutes. |
 | `unknown_command` | `command.status` asks about an `id` the log of the app does not hold (never seen, or pushed out). |
@@ -115,7 +116,7 @@ for `refused` or when the state could not be read.
 It holds the latest status of the command asked about, with `reason` by the same rule as above and `at` in epoch
 milliseconds. A command that waits shows `waiting_for_phone`; once the user taps or the 10 minutes pass, it shows
 `done`, `task_on_phone`, `failed`, or `refused` with `rejected`, `approval_timeout` or the reason of a check that failed
-on approval (the group, the alarm and its lock are checked again then). A replay of an `id` does not count as its
+on approval (the group, the alarm, its lock and, for `alarm.skip_next`, the run it means are checked again then). A replay of an `id` does not count as its
 outcome.
 
 ### Waiting for the phone
@@ -144,8 +145,8 @@ it is checked like any other (group 1 must be on) but does not count for the rat
 - `lock`: `NONE`, `DELETE` or `FULL`.
 - `nextRun`: the run as it is planned on the phone, so a run stopped during its light no longer shows. `null` when the
   alarm is off. `lightStart` is `null` without a screen light. Epoch milliseconds.
-- `run`: the run in progress or `null`. `phase` is `LIGHT`, `RINGING` or `SNOOZED`; `snoozeUntil` epoch milliseconds or
-  `null`.
+- `run`: the run in progress or `null`. `phase` is `LIGHT`, `RINGING` or `SNOOZED`; `LIGHT` lasts until the alarm rings,
+  also after `run.end_light`. `snoozeUntil` epoch milliseconds or `null`.
 - `takenAt`: epoch milliseconds.
 
 ## Transport on the phone
@@ -193,21 +194,45 @@ times out sends nothing; the bridge asks by itself after 10 minutes.
 5. Rate limit for changing commands (`rate_limited`). A command that passes counts, whatever follows.
 6. Alarm unknown (`unknown_alarm`).
 7. Alarm locked (`locked`); group 4 also: alarm not running (`not_running`), and for `run.snooze` an alarm that
-   cannot snooze (`cannot_snooze`).
+   cannot snooze or has not rung yet (`cannot_snooze`). `alarm.skip_next` also: the run it means is over (`run_passed`).
 8. Guard window (`waiting_for_phone`).
 9. Run it.
 
 ## Guard window
 
 A command is weakening when the next run of its alarm lies later afterwards or is gone: switching off, skipping,
-deleting, a later time, fewer days. Switching on, creating and an earlier time are never weakening. Group 4 is never
-held back, as it only acts on a run in progress.
+deleting, a later time, fewer days. A new time or new days are weakening too when the alarm then rings more than 2 hours
+before that run and no longer at it: moved from 06:30 to 22:05 of the evening before, it would ring once at 22:05 and
+stay silent in the morning. Changes from outside that can still be undone count together, so several small steps are
+measured from the time before the first of them. Switching on, creating and a time up to 2 hours earlier are never
+weakening.
 
 A weakening command waits for a tap on the phone when the next run before the change, as it is planned (like `nextRun`
 of the snapshot), lies within `guardHours` from now, the edge included (a run exactly `guardHours` ahead is inside).
 `guardHours` is set on the phone: 0 (off, nothing waits) or 2 to 24, default 12. A command that waits is approved or
 rejected on the phone within 10 minutes, and otherwise dropped (`approval_timeout`). The app never
 retries anything on its own.
+
+While the alarm runs:
+
+| Command | `LIGHT` | `RINGING` | `SNOOZED` |
+|---|---|---|---|
+| `alarm.disable`, `alarm.skip_next`, `alarm.delete` | waits | waits | waits |
+| another change that would end the snooze | - | - | waits |
+| `run.stop` | waits with the guard window on, as the alarm would not ring at all | runs | runs |
+| `run.snooze` | refused (`cannot_snooze`) | runs | runs |
+| `run.end_light` | runs, the alarm still rings | runs | runs |
+
+The first two rows hold while the guard window is on, and without it as long as group 4 is off: only group 4 may silence
+a run in progress without a tap. With the guard window off and group 4 on, they run at once.
+
+### Which run `alarm.skip_next` means
+
+It means the run that was the next one at `issuedAt`: the run in progress if there is one, else the next regular run.
+Skipping a run in progress stops it, and skipping a snooze of a repeating alarm ends only the snooze. When the run meant
+is over by the time the command arrives or is approved, the command is refused with `run_passed`. One gap remains: the
+phone does not store when a run was stopped during its light, so a command issued during the light that arrives after
+such a stop, at most 90 s later, skips the run after it.
 
 ## Undo and log (in the app)
 
