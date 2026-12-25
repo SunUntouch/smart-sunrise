@@ -30,6 +30,22 @@ class SkippedDateTest {
     }
 
     @Test
+    fun `a skipped run of a single weekday is two weeks away once the alarm of today has rung`() {
+        val alarm = alarm(setOf(DayOfWeek.MONDAY), skipped = monday.plusWeeks(1))
+
+        val next = NextAlarmCalculator.next(alarm, ZonedDateTime.of(monday.atTime(8, 0), zone))
+
+        assertEquals(monday.plusWeeks(2), next.wakeAt.atZone(zone).toLocalDate())
+    }
+
+    @Test
+    fun `skipping again names the same day, not the one after it`() {
+        val alarm = alarm(DayOfWeek.entries.toSet(), skipped = monday)
+
+        assertEquals(monday, NextAlarmCalculator.nextRunDate(alarm, now))
+    }
+
+    @Test
     fun `a skipped day that has passed changes nothing`() {
         assertEquals(monday, nextDate(alarm(setOf(DayOfWeek.MONDAY), skipped = monday.minusWeeks(1))))
     }

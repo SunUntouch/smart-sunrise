@@ -440,6 +440,37 @@ class RemoteCommandExecutorTest {
     }
 
     @Test
+    fun aReplayIsStillKnownAlmostADayLater() = runTest {
+        val id = addAlarm(enabled = false)
+        run("alarm.enable", mapOf("alarmId" to id), id = "same")
+        harness.now = harness.now.plusHours(24).minusMinutes(1)
+
+        run("alarm.disable", mapOf("alarmId" to id), id = "same").assertRefused(RefusalReason.REPLAY)
+
+        assertTrue(repository.get(id)!!.enabled)
+    }
+
+    @Test
+    fun everyGroupFollowsItsOwnSwitch() {
+        val off = harness.settings.copy(
+            remoteGroup1Enabled = false,
+            remoteGroup2Enabled = false,
+            remoteGroup3Enabled = false,
+            remoteGroup4Enabled = false,
+        )
+        val onlyOne = listOf(
+            off.copy(remoteGroup1Enabled = true),
+            off.copy(remoteGroup2Enabled = true),
+            off.copy(remoteGroup3Enabled = true),
+            off.copy(remoteGroup4Enabled = true),
+        )
+
+        onlyOne.forEachIndexed { index, settings ->
+            assertEquals(listOf(index + 1), (1..4).filter(settings::isRemoteGroupEnabled))
+        }
+    }
+
+    @Test
     fun aRefusedCommandCannotComeBackOnceItsGroupIsOn() = runTest {
         val id = addAlarm()
         harness.settings = harness.settings.copy(remoteGroup2Enabled = false)
@@ -514,6 +545,30 @@ class RemoteCommandExecutorTest {
 
         assertEquals(RemoteStatus.DONE, result.status)
         assertFalse(repository.get(id)!!.enabled)
+    }
+
+    @Test
+    fun skippingAndALaterTimeCloseToTheRunWaitForTheTap() = runTest {
+        val id = addAlarm()
+        harness.settings = harness.settings.copy(remoteGuardHours = 12)
+        val before = harness.fingerprint()
+
+        assertEquals(RemoteStatus.WAITING_FOR_PHONE, run("alarm.skip_next", mapOf("alarmId" to id)).status)
+        assertEquals(RemoteStatus.WAITING_FOR_PHONE, run("alarm.update", mapOf("alarmId" to id, "time" to "07:30")).status)
+
+        assertEquals(before, harness.fingerprint())
+    }
+
+    @Test
+    fun aTapDoesNotRunACommandWhoseGroupWasSwitchedOffMeanwhile() = runTest {
+        val id = addAlarm()
+        harness.settings = harness.settings.copy(remoteGuardHours = 12)
+        run("alarm.disable", mapOf("alarmId" to id), id = "close")
+        harness.settings = harness.settings.copy(remoteGroup2Enabled = false)
+
+        executor.approve("close")!!.assertRefused(RefusalReason.GROUP_DISABLED)
+
+        assertTrue(repository.get(id)!!.enabled)
     }
 
     @Test

@@ -884,6 +884,33 @@ class AlarmControllerTest {
     }
 
     @Test
+    fun `a run missed by exactly the grace period still rings, and a moment later no more`() = runTest {
+        val id = controller.create(alarm(repeatDays = setOf(DayOfWeek.MONDAY)))
+        now = at(7, 30)
+        controller.rescheduleAll()
+        assertEquals(at(7, 30).plusSeconds(5).toInstant(), plannedWake(id))
+
+        val late = controller.create(alarm(repeatDays = setOf(DayOfWeek.MONDAY)).copy(time = LocalTime.of(8, 0)))
+        now = at(8, 30).plusNanos(1_000_000)
+        controller.rescheduleAll()
+        assertEquals(at(8, day = 8).toInstant(), plannedWake(late))
+    }
+
+    @Test
+    fun `skipping during a snooze ends the snooze`() = runTest {
+        val id = controller.create(alarm(repeatDays = setOf(DayOfWeek.MONDAY, DayOfWeek.TUESDAY, DayOfWeek.WEDNESDAY)))
+        now = at(7)
+        controller.onRunSnoozed(id)
+        assertNotNull(repository.get(id)?.snoozedUntil)
+
+        now = at(7, 1)
+        controller.skipNextRun(id)
+
+        assertNull(repository.get(id)?.snoozedUntil)
+        assertEquals(at(7, day = 3).toInstant(), plannedWake(id))
+    }
+
+    @Test
     fun `repeating run missed long ago returns to the regular schedule`() = runTest {
         val id = repository.add(alarm(repeatDays = setOf(DayOfWeek.MONDAY)))
         controller.setEnabled(id, true)
