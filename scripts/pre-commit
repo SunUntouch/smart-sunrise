@@ -1,0 +1,9 @@
+#!/bin/sh
+# Git hook: stops a commit whose staged changes contain a secret, before it enters the history. Install it once per
+# clone with: cp scripts/pre-commit .git/hooks/pre-commit
+# The CI scans the whole history again (.github/workflows/secrets.yml). Known false alarms go into .gitleaks.toml.
+if ! command -v gitleaks > /dev/null; then
+    echo "pre-commit: gitleaks is not installed, see https://github.com/gitleaks/gitleaks" >&2
+    exit 1
+fi
+exec gitleaks git --pre-commit --staged --redact --no-banner --verbose --exit-code 1 .

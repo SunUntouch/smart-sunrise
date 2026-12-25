@@ -23,6 +23,21 @@ and runs the Python tests of `server/` and `scripts/`.
 `.nachtlauf-pruefung` runs the same tasks for unattended night runs in a sandbox VM: it is read from `main` before a
 run, so a run cannot weaken its own check. No emulator or UI tests run there; screen changes are checked by hand.
 
+### Secrets and dependency updates
+
+`.github/workflows/secrets.yml` scans the whole git history with [gitleaks](https://github.com/gitleaks/gitleaks) on
+every push. The same scan runs before each commit, for the staged changes, once gitleaks and the hook are installed:
+
+```
+cp scripts/pre-commit .git/hooks/pre-commit
+```
+
+A real secret that was pushed has to be replaced by a new one, as it stays in the history. A false alarm gets an entry
+with a reason in `.gitleaks.toml`.
+
+Renovate (`renovate.json`) suggests updates 14 days after their release at the earliest, as malicious releases are often
+found within days. It also keeps the GitHub Actions pinned to a commit SHA. gitleaks in `secrets.yml` is raised by hand.
+
 ## Version numbers
 
 The version name `X.Y.Z` and the version code live in `gradle.properties` (`appVersionName`, `appVersionCode`). The code

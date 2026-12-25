@@ -1,6 +1,7 @@
 {
   "$schema": "https://docs.renovatebot.com/renovate-schema.json",
-  "extends": ["config:recommended", "group:all", ":disableDependencyDashboard"],
+  "extends": ["config:recommended", "group:all", "helpers:pinGitHubActionDigests", ":disableDependencyDashboard"],
+  "minimumReleaseAge": "14 days",
   "packageRules": [
     {
       "description": "The CI Python matches the home server (Debian 13) where the MCP server runs; raised by hand with the server.",

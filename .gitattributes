@@ -1,5 +1,7 @@
 * text=auto
 gradlew text eol=lf
+# A git hook, run by sh.
+scripts/pre-commit text eol=lf
 *.bat text eol=crlf
 *.jar binary
 *.png binary

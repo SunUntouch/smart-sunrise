@@ -19,23 +19,27 @@ permissions:
 jobs:
   build:
     runs-on: ubuntu-latest
+    # Actions are pinned to a full commit SHA, as a tag can be moved to other code. Renovate raises the SHA together with
+    # the version in the comment (helpers:pinGitHubActionDigests), 14 days after a release at the earliest.
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
 
-      - uses: actions/setup-java@v6
+      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
         with:
           distribution: temurin
           java-version: "25"
 
       # build-tools: the default of AGP 9.5.3 (ToolsRevisionUtils), installed here so that the permission check finds
       # aapt2 without relying on Gradle downloading it; raise it together with AGP.
-      - uses: android-actions/setup-android@v4
+      - uses: android-actions/setup-android@be39fa834029ff78f1a44aa3bb0819b8fc2bd8fd # v4.0.4
         with:
           packages: platform-tools build-tools;36.0.0
 
       # basic = the MIT-licensed cache on actions/cache. From v5 on the default ("enhanced") is a proprietary component
       # under Gradle's terms of use (gradle/actions DISTRIBUTION.md); keep the CI on open source.
-      - uses: gradle/actions/setup-gradle@v6
+      - uses: gradle/actions/setup-gradle@e8fca55a592a1b6a1217db26eec54c8faaf5aceb # v6.5.0
         with:
           cache-provider: basic
 
@@ -44,7 +48,7 @@ jobs:
 
       # The Python of the home server (Debian 13), where the MCP server runs with /usr/bin/python3. Renovate leaves it
       # alone (renovate.json); raise it by hand together with the server's Debian release.
-      - uses: actions/setup-python@v7
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
           python-version: "3.13"
 

@@ -1,0 +1,18 @@
+# Secret scan (gitleaks) in .github/workflows/secrets.yml and in the pre-commit hook: the default rules plus the known
+# false alarms. An entry here needs a reason; a real secret has to be rotated instead, as it stays in the history.
+[extend]
+useDefault = true
+
+[[allowlists]]
+description = "Public by design: the SHA-256 of the signing certificate, which F-Droid compares with the released APK"
+condition = "AND"
+regexTarget = "line"
+regexes = ['''^\s*AllowedAPKSigningKeys: [0-9a-f]{64}\s*$''']
+paths = ['''^docs/store/fdroid/.*\.yml$''']
+
+[[allowlists]]
+description = "A made-up token of the bridge tests, valid nowhere"
+condition = "AND"
+regexTarget = "line"
+regexes = ['''TEST_TOKEN = "''']
+paths = ['''^bridge/src/test/.*/BridgeTestSupport\.kt$''']
