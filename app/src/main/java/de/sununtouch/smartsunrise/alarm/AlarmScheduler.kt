@@ -49,6 +49,10 @@ interface AlarmScheduler {
  *   gone for every later lookup, but a system alarm that another planning set with it a moment later stays, and no
  *   cancel can reach it any more. Seen on a phone as a second light start of the same run, and reproduced on an
  *   emulator by planning on two threads at once.
+ *
+ * Planning again sets the new wake-up time first and takes back what is left of the old plan after that. Setting replaces
+ * the system alarm of the same kind in one step, so the alarm has one at any moment, even if the process dies in between.
+ * Restoring a backup plans up to 200 alarms in a row, where that was seen on an emulator (smart-sunrise#173).
  */
 class SystemAlarmScheduler(private val context: Context) : AlarmScheduler {
 
@@ -56,18 +60,18 @@ class SystemAlarmScheduler(private val context: Context) : AlarmScheduler {
 
     override fun schedule(run: ScheduledRun) {
         synchronized(LOCK) {
-            cancelLocked(run.alarmId)
             AppLog.i("AlarmScheduler", "Planned alarm ${run.alarmId} for ${run.wake.wakeAt}, starting at ${run.wake.triggerAt}")
 
-            setLocked(run, startKind = KIND_START, wakeKind = KIND_WAKE)
+            val kept = setLocked(run, startKind = KIND_START, wakeKind = KIND_WAKE)
+            cancelLocked(run.alarmId, PLANNED_KINDS + FOLLOW_UP_KINDS - kept)
         }
     }
 
     override fun scheduleFollowUp(run: ScheduledRun) {
         synchronized(LOCK) {
-            cancelLocked(run.alarmId, FOLLOW_UP_KINDS)
             AppLog.i("AlarmScheduler", "Planned the follow-up of alarm ${run.alarmId} for ${run.wake.wakeAt}")
-            setLocked(run, startKind = KIND_NEXT_START, wakeKind = KIND_NEXT_WAKE)
+            val kept = setLocked(run, startKind = KIND_NEXT_START, wakeKind = KIND_NEXT_WAKE)
+            cancelLocked(run.alarmId, FOLLOW_UP_KINDS - kept)
         }
     }
 
@@ -76,16 +80,22 @@ class SystemAlarmScheduler(private val context: Context) : AlarmScheduler {
      * end the app nor keep the alarm from being stored: the alarm list and [ExactAlarmNotification] warn, and getting the
      * permission back plans everything again, see [RescheduleReceiver] (smart-sunrise#146). An inexact alarm would be no
      * help, as Android 12 does not let one start the service that rings.
+     *
+     * @return The kinds that were set, so that whatever else is planned is out of date.
      */
-    private fun setLocked(run: ScheduledRun, startKind: String, wakeKind: String) {
+    private fun setLocked(run: ScheduledRun, startKind: String, wakeKind: String): Set<String> {
+        val kept = mutableSetOf<String>()
         try {
             setAlarmClock(run.wake.wakeAt.toEpochMilli(), triggerIntent(run, wakeKind))
+            kept += wakeKind
             if (run.wake.triggerAt != run.wake.wakeAt) {
                 setExactWhileIdle(run.wake.triggerAt.toEpochMilli(), triggerIntent(run, startKind))
+                kept += startKind
             }
         } catch (e: SecurityException) {
             AppLog.e("AlarmScheduler", "Exact alarms are not allowed, alarm ${run.alarmId} cannot ring", e)
         }
+        return kept
     }
 
     override fun cancel(alarmId: Long) {
