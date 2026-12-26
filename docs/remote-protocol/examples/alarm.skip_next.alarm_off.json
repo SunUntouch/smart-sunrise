@@ -1,0 +1,19 @@
+{
+  "command": {
+    "id": "c-32",
+    "op": "alarm.skip_next",
+    "args": {
+      "alarmId": 65
+    },
+    "issuedAt": 1781762400000,
+    "expiresAt": 1781762490000,
+    "client": "claude"
+  },
+  "result": {
+    "id": "c-32",
+    "status": "refused",
+    "reason": "alarm_off",
+    "snapshot": null,
+    "outcome": null
+  }
+}
