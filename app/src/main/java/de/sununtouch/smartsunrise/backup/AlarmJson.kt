@@ -134,6 +134,15 @@ internal object AlarmJson {
         }.toDomain()
     }
 
+    /**
+     * Whether [json] tells when the alarm rings: its time, its days and whether it is on. All three have been in every
+     * backup, so a missing one is damage as well. The default that [decode] takes instead would ring at a wrong time.
+     */
+    fun hasReadableSchedule(json: JSONObject): Boolean {
+        fun int(name: String) = BackupJson.valueOf(json.opt(name), BackupValueKind.INT) as Int?
+        return int("minuteOfDay") in MINUTES_OF_DAY && int("repeatDaysMask") in DAY_MASKS && json.opt("enabled") is Boolean
+    }
+
     /** Null if a check of the domain model refuses a value, which no version of the app writes, but a file can hold. */
     private fun AlarmEntity.toDomainOrNull(): Alarm? = try {
         toDomain()
@@ -187,4 +196,8 @@ internal object AlarmJson {
         Field(name, BackupValueKind.LONG, isNullable = true, get, set)
 
     private const val DEFAULT_HOUR = 7
+    private val MINUTES_OF_DAY = 0 until 24 * 60
+
+    /** One bit per weekday, none for an alarm that rings once. */
+    private val DAY_MASKS = 0 until (1 shl 7)
 }

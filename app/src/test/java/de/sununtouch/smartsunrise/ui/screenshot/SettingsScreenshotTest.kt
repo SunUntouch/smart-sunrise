@@ -105,6 +105,13 @@ class SettingsScreenshotTest(private val variant: ScreenshotVariant) {
             rule.compose.onNodeWithText("Alles ersetzen").performScrollTo().performClick()
         }
 
+    /** A damaged file of some days ago, with everything the dialog can tell about its alarms. */
+    @Test
+    fun backupDamaged() {
+        val damaged = backupFile(alarms = 3).copy(unreadableAlarms = 1, lostEntries = 2, passedAlarms = 1)
+        captureDialog("settings-backup-damaged", BackupState.Choosing(damaged, ownAlarmCount = 4))
+    }
+
     @Test
     fun backupOutcome() =
         captureDialog("settings-backup-failed", BackupState.Finished(BackupOutcome.NotReadable(BackupReadError.NEWER_VERSION)))

@@ -895,6 +895,18 @@
         <item quantity="one">Diese Datei enthält keine Wecker. Ersetzen löscht deinen %d Wecker, und nichts weckt dich mehr.</item>
         <item quantity="other">Diese Datei enthält keine Wecker. Ersetzen löscht alle deine %d Wecker, und nichts weckt dich mehr.</item>
     </plurals>
+    <plurals name="backup_unreadable_alarms">
+        <item quantity="one">Bei %d Wecker sind Uhrzeit oder Tage in der Datei beschädigt. Er kommt ausgeschaltet dazu. Stelle ihn neu, bevor du dich auf ihn verlässt.</item>
+        <item quantity="other">Bei %d Weckern sind Uhrzeit oder Tage in der Datei beschädigt. Sie kommen ausgeschaltet dazu. Stelle sie neu, bevor du dich auf sie verlässt.</item>
+    </plurals>
+    <plurals name="backup_lost_entries">
+        <item quantity="one">%d beschädigter Eintrag der Datei lässt sich nicht einspielen.</item>
+        <item quantity="other">%d beschädigte Einträge der Datei lassen sich nicht einspielen.</item>
+    </plurals>
+    <plurals name="backup_passed_alarms">
+        <item quantity="one">%d einmaliger Wecker war nach dieser Sicherung schon dran. Er kommt ausgeschaltet dazu.</item>
+        <item quantity="other">%d einmalige Wecker waren nach dieser Sicherung schon dran. Sie kommen ausgeschaltet dazu.</item>
+    </plurals>
     <plurals name="backup_own_sounds">
         <item quantity="one">%d Wecker nutzt eine eigene Klangdatei. Fehlt sie auf diesem Handy, klingelt er mit dem Weckton des Systems.</item>
         <item quantity="other">%d Wecker nutzen eigene Klangdateien. Fehlen sie auf diesem Handy, klingeln sie mit dem Weckton des Systems.</item>

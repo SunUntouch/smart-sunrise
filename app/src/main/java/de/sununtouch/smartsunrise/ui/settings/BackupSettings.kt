@@ -194,6 +194,7 @@ private fun ImportDialog(
                     Text(createdText(preview.createdAt))
                     Text(contentText(preview.alarmCount, preview.templateCount), style = AppTheme.type.titleMedium)
                 }
+                DamageAndPassedHints(preview)
                 Column(modifier = Modifier.selectableGroup()) {
                     ImportMode.entries.forEach { option ->
                         ImportModeChoice(option, isSelected = option == mode, onSelect = { mode = option })
@@ -229,6 +230,17 @@ private fun ImportDialog(
             TextButton(onClick = onDismiss) { Text(stringResource(R.string.action_cancel)) }
         },
     )
+}
+
+/** What does not come in as it was, before the choice, as it holds for both ways. */
+@Composable
+private fun DamageAndPassedHints(preview: BackupPreview) {
+    val unreadable = preview.unreadableAlarms
+    if (unreadable > 0) WarningLine(pluralStringResource(R.plurals.backup_unreadable_alarms, unreadable, unreadable))
+    val lost = preview.lostEntries
+    if (lost > 0) WarningLine(pluralStringResource(R.plurals.backup_lost_entries, lost, lost))
+    val passed = preview.passedAlarms
+    if (passed > 0) DialogHint(pluralStringResource(R.plurals.backup_passed_alarms, passed, passed))
 }
 
 @Composable

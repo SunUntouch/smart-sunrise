@@ -127,6 +127,19 @@ class BackupTransferTest {
     }
 
     @Test
+    fun `the choice already tells of a one-time alarm that is over`() = runBlocking {
+        val alarm = """{"minuteOfDay": 400, "repeatDaysMask": 0, "enabled": true}"""
+        val text = """{"format": "${BackupJson.FORMAT}", "version": 1, "createdAt": "2026-01-02T03:00:00Z", "alarms": [$alarm]}"""
+        input = { text.byteInputStream() }
+
+        transfer.open(file)
+
+        val preview = (settled() as BackupState.Choosing).backup.preview
+        assertEquals(1, preview.passedAlarms)
+        assertEquals(0, preview.unreadableAlarms)
+    }
+
+    @Test
     fun `cancelling the choice changes nothing, and the import then has nothing to take over`() = runBlocking {
         addAlarm("Work")
         exported()

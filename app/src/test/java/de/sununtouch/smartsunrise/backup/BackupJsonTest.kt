@@ -10,6 +10,9 @@ import de.sununtouch.smartsunrise.domain.Alarm
 import de.sununtouch.smartsunrise.domain.AlarmSound
 import de.sununtouch.smartsunrise.domain.BeepVoice
 import de.sununtouch.smartsunrise.domain.LeadSound
+import de.sununtouch.smartsunrise.domain.RingBehavior
+import de.sununtouch.smartsunrise.domain.ScreenLight
+import de.sununtouch.smartsunrise.domain.withinLimits
 import org.json.JSONArray
 import org.json.JSONObject
 import org.junit.Assert.assertEquals
@@ -23,8 +26,12 @@ import java.io.ByteArrayInputStream
 import java.io.IOException
 import java.io.InputStream
 import java.lang.reflect.Modifier
+import java.time.DayOfWeek
 import java.time.Instant
+import java.time.LocalDate
 import java.time.LocalTime
+import java.time.ZoneId
+import java.time.ZonedDateTime
 
 // Robolectric for the real org.json, which the Android stubs of a plain JVM test leave out.
 @RunWith(RobolectricTestRunner::class)
@@ -167,6 +174,128 @@ class BackupJsonTest {
         assertEquals(mapOf("brightness_steps" to 20), backup.settings)
         assertEquals(mapOf("game_records" to "records"), backup.games)
         assertEquals(null, backup.createdAt)
+        assertEquals("its time, its days and its switch", 1, backup.unreadableAlarms)
+        assertEquals("42 and the text", 2, backup.lostEntries)
+    }
+
+    @Test
+    fun `an alarm without a readable time, days or switch comes in switched off and is counted`() {
+        val good = AlarmJson.encode(Alarm(name = "Early", time = LocalTime.of(5, 30), repeatDays = setOf(DayOfWeek.MONDAY), enabled = true))
+        fun broken(name: String, value: Any?) = JSONObject(good.toString()).also { if (value == null) it.remove(name) else it.put(name, value) }
+        val cases = listOf(
+            broken("minuteOfDay", 9_999), broken("minuteOfDay", -1), broken("minuteOfDay", "05:30"), broken("minuteOfDay", null),
+            broken("repeatDaysMask", "MONDAY"), broken("repeatDaysMask", 128), broken("repeatDaysMask", null),
+            broken("enabled", "yes"), broken("enabled", null),
+        )
+
+        cases.forEach { json ->
+            val backup = decoded(good, json)
+            assertEquals("$json", listOf(true, false), backup.alarms.map { it.enabled })
+            assertEquals("$json", "Early", backup.alarms.last().name)
+            assertEquals("$json", 1, backup.preview.unreadableAlarms)
+        }
+        assertEquals(0, decoded(good).unreadableAlarms)
+        assertEquals("the limits themselves are fine", 0, decoded(broken("minuteOfDay", 1439), broken("repeatDaysMask", 127), broken("repeatDaysMask", 0)).unreadableAlarms)
+    }
+
+    @Test
+    fun `an entry that is no alarm or template is counted as lost`() {
+        val file = file().put("alarms", JSONArray().put("broken").put(JSONObject())).put("templates", JSONArray().put(JSONObject.NULL))
+
+        val preview = (BackupJson.decode(file.toString()) as BackupReadResult.Success).backup.preview
+
+        assertEquals(1, preview.alarmCount)
+        assertEquals(2, preview.lostEntries)
+    }
+
+    @Test
+    fun `deeply nested JSON is a damaged file instead of a crash, also inside a text`() {
+        val nested = "[".repeat(1_000_000)
+        val inFile = file().toString().dropLast(1) + ",\"x\":" + nested
+        val inText = file().put("alarms", JSONArray().put(JSONObject().put("screenDayLooks", "{\"MONDAY\":$nested"))).toString()
+
+        listOf(inFile, inText).forEach {
+            assertEquals(BackupReadResult.Failure(BackupReadError.NOT_JSON), BackupJson.decode(it))
+        }
+    }
+
+    @Test
+    fun `texts and times beyond what the app offers are brought back into its limits`() {
+        val huge = JSONObject()
+            .put("name", "x".repeat(499) + "\uD83D\uDE00")
+            .put("soundUri", "content://" + "x".repeat(1_000_000))
+            .put("leadSoundUri", "content://" + "x".repeat(1_000_000))
+        listOf(
+            "screenLeadMinutes", "ledLeadMinutes", "leadSoundMinutes", "snoozeMinutes", "ringMinutes", "pauseMinutes", "repeatCount",
+            "snoozeLimit", "soundFadeInSeconds", "soundStartOffsetSeconds", "screenPlasmaSizePercent", "screenFractalJumps",
+        ).forEach { huge.put(it, 1_000_000) }
+        huge.put("screenDayLooks", """{"MONDAY": {"fractalJumps": 1000000}}""")
+        val file = file().put("alarms", JSONArray().put(huge)).put("templates", JSONArray().put(huge))
+
+        val backup = (BackupJson.decode(file.toString()) as BackupReadResult.Success).backup
+
+        (backup.alarms + backup.templates).forEach { alarm ->
+            assertEquals("no half emoji at the end", "x".repeat(499), alarm.name)
+            assertEquals(null, alarm.sound.uri)
+            assertEquals(null, alarm.leadSound.uri)
+            assertEquals(listOf(120, 120, 120), listOf(alarm.screenLight.leadMinutes, alarm.ledLight.leadMinutes, alarm.leadSound.leadMinutes))
+            assertEquals(60, alarm.snoozeMinutes)
+            assertEquals(5, alarm.snoozeLimit)
+            assertEquals(RingBehavior(ringMinutes = 30, repeatCount = 10, pauseMinutes = 30), alarm.ringing)
+            assertEquals(300, alarm.sound.fadeInSeconds)
+            assertEquals(86_400, alarm.sound.startOffsetSeconds)
+            assertEquals(200, alarm.screenLight.plasmaSizePercent)
+            assertEquals(10, alarm.screenLight.fractalJumps)
+            assertEquals(10, alarm.screenLight.dayLooks.getValue(DayOfWeek.MONDAY).fractalJumps)
+        }
+    }
+
+    @Test
+    fun `everything the app itself can set passes the limits unchanged`() {
+        val light = ScreenLight(leadMinutes = 120, plasmaSizePercent = 50, fractalSpeedPercent = 500, fractalStartLevel = 10, fractalJumps = 2)
+        val alarm = Alarm(
+            name = "x".repeat(500),
+            time = LocalTime.of(5, 30),
+            snoozeMinutes = 0,
+            snoozeLimit = 0,
+            ringing = RingBehavior(ringMinutes = 1, repeatCount = RingBehavior.UNTIL_STOPPED, pauseMinutes = 30),
+            sound = AlarmSound(uri = "content://" + "x".repeat(4_000), fadeInSeconds = 300),
+            screenLight = light.copy(dayLooks = mapOf(DayOfWeek.MONDAY to ScreenLight(plasmaSpeedPercent = 200))),
+        )
+
+        assertEquals(alarm, alarm.withinLimits())
+    }
+
+    @Test
+    fun `a date that no backup can have counts as unknown`() {
+        listOf("1970-01-01T00:00:00Z", "+1000000000-12-31T23:59:59Z", "-1000000000-01-01T00:00:00Z").forEach {
+            val backup = (BackupJson.decode(file().put("createdAt", it).toString()) as BackupReadResult.Success).backup
+            assertEquals(it, null, backup.createdAt)
+        }
+    }
+
+    @Test
+    fun `a one-time alarm whose run is over since the backup comes in switched off`() {
+        val berlin = ZoneId.of("Europe/Berlin")
+        // A Monday evening.
+        val written = ZonedDateTime.of(2026, 12, 21, 22, 0, 0, 0, berlin)
+        val once = Alarm(time = LocalTime.of(5, 30), enabled = true)
+        val weekly = once.copy(repeatDays = setOf(DayOfWeek.TUESDAY))
+        val skipsTuesday = once.copy(skippedDate = LocalDate.of(2026, 12, 22))
+        val off = once.copy(enabled = false)
+        val backup = BackupFile(written.toInstant(), null, listOf(once, weekly, skipsTuesday, off), emptyList(), emptyMap(), emptyMap())
+        fun at(day: Int, hour: Int, minute: Int) = backup.withPassedAlarmsOff(ZonedDateTime.of(2026, 12, day, hour, minute, 0, 0, berlin))
+
+        assertEquals("before its run", backup, at(22, 5, 29))
+        val tuesday = at(22, 5, 30)
+        assertEquals(listOf(false, true, true, false), tuesday.alarms.map { it.enabled })
+        assertEquals(1, tuesday.preview.passedAlarms)
+        assertEquals("the skipped day moved it to Wednesday", listOf(false, true, false, false), at(23, 6, 0).alarms.map { it.enabled })
+        assertEquals("counted once, however often it is prepared", tuesday, tuesday.withPassedAlarmsOff(ZonedDateTime.of(2026, 12, 22, 6, 0, 0, 0, berlin)))
+
+        assertEquals("a file of the future", backup, at(20, 6, 0))
+        val undated = backup.copy(createdAt = null)
+        assertEquals("nobody can tell", undated, undated.withPassedAlarmsOff(written.plusDays(9)))
     }
 
     @Test
@@ -305,6 +434,11 @@ class BackupJsonTest {
         const val DEBUG_PACKAGE = "de.sununtouch.smartsunrise.debug"
         const val RELEASE_PREFIX = "android.resource://$RELEASE_PACKAGE"
         const val DEBUG_PREFIX = "android.resource://$DEBUG_PACKAGE"
+    }
+
+    private fun decoded(vararg alarms: JSONObject): BackupFile {
+        val text = file().put("alarms", JSONArray().apply { alarms.forEach(::put) }).toString()
+        return (BackupJson.decode(text) as BackupReadResult.Success).backup
     }
 
     private fun file() = JSONObject().put("format", BackupJson.FORMAT).put("version", BackupJson.VERSION)

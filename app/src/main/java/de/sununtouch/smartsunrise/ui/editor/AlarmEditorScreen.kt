@@ -98,6 +98,7 @@ import de.sununtouch.smartsunrise.alarm.TorchController
 import de.sununtouch.smartsunrise.alarm.VibrationController
 import de.sununtouch.smartsunrise.data.SettingsRepository
 import de.sununtouch.smartsunrise.domain.Alarm
+import de.sununtouch.smartsunrise.domain.AlarmLimits
 import de.sununtouch.smartsunrise.domain.AlarmSound
 import de.sununtouch.smartsunrise.domain.AlarmVibration
 import de.sununtouch.smartsunrise.domain.AppSettings
@@ -146,11 +147,7 @@ import java.time.DayOfWeek
 import java.time.LocalTime
 import kotlin.random.Random
 
-private const val MAX_SNOOZE_MINUTES = 60
-private const val MAX_RING_MINUTES = 30
-private const val MAX_PAUSE_MINUTES = 30
 private const val MAX_LEAD_MINUTES = 100
-private const val MAX_FADE_IN_SECONDS = 300
 
 // The ranges the sliders shade as recommended, which a line under each slider names in words.
 private val RECOMMENDED_SNOOZE_MINUTES = 5..10
@@ -868,10 +865,10 @@ private fun SnoozeSlider(alarm: Alarm, onEdit: ((Alarm) -> Alarm) -> Unit) {
         LabeledSlider(
             label = stringResource(R.string.alarm_snooze_duration),
             value = alarm.snoozeMinutes,
-            range = 0..MAX_SNOOZE_MINUTES,
+            range = AlarmLimits.SNOOZE_MINUTES,
             marks = SliderMarks.of(
                 DEFAULT_ALARM.snoozeMinutes,
-                minor = SliderMarks.every(15, 0..MAX_SNOOZE_MINUTES),
+                minor = SliderMarks.every(15, AlarmLimits.SNOOZE_MINUTES),
                 recommended = RECOMMENDED_SNOOZE_MINUTES,
             ),
             valueText = if (alarm.snoozeMinutes == 0) {
@@ -922,7 +919,7 @@ private fun RingBehaviorControls(ringing: RingBehavior, onChange: (RingBehavior)
     LabeledSlider(
         label = stringResource(R.string.alarm_ring_duration),
         value = ringing.ringMinutes,
-        range = 1..MAX_RING_MINUTES,
+        range = AlarmLimits.RING_MINUTES,
         marks = SliderMarks.of(RingBehavior().ringMinutes, minor = listOf(20)),
         valueText = stringResource(R.string.value_minutes, ringing.ringMinutes),
         onValueChange = { minutes -> onChange(ringing.copy(ringMinutes = minutes)) },
@@ -955,7 +952,7 @@ private fun RingBehaviorControls(ringing: RingBehavior, onChange: (RingBehavior)
             LabeledSlider(
                 label = stringResource(R.string.alarm_repeat_pause),
                 value = ringing.pauseMinutes,
-                range = 1..MAX_PAUSE_MINUTES,
+                range = AlarmLimits.PAUSE_MINUTES,
                 marks = SliderMarks.of(
                     RingBehavior().pauseMinutes,
                     minor = listOf(20),
@@ -1285,7 +1282,7 @@ private fun PlasmaControls(light: ScreenLight, onChange: (ScreenLight) -> Unit) 
     LabeledSlider(
         label = stringResource(R.string.sunrise_plasma_size),
         value = light.plasmaSizePercent,
-        range = PLASMA_RANGE,
+        range = AlarmLimits.PLASMA_PERCENT,
         marks = SliderMarks.of(ScreenLight().plasmaSizePercent, minor = listOf(150)),
         valueText = stringResource(R.string.value_percent, light.plasmaSizePercent),
         onValueChange = { onChange(light.copy(plasmaSizePercent = it)) },
@@ -1293,7 +1290,7 @@ private fun PlasmaControls(light: ScreenLight, onChange: (ScreenLight) -> Unit) 
     LabeledSlider(
         label = stringResource(R.string.sunrise_plasma_speed),
         value = light.plasmaSpeedPercent,
-        range = PLASMA_RANGE,
+        range = AlarmLimits.PLASMA_PERCENT,
         marks = SliderMarks.of(ScreenLight().plasmaSpeedPercent, minor = listOf(150)),
         valueText = stringResource(R.string.value_percent, light.plasmaSpeedPercent),
         onValueChange = { onChange(light.copy(plasmaSpeedPercent = it)) },
@@ -1501,7 +1498,7 @@ private fun FractalZoomControls(light: ScreenLight, onChange: (ScreenLight) -> U
     LabeledSlider(
         label = stringResource(R.string.sunrise_fractal_rings),
         value = light.fractalRingsPercent,
-        range = FRACTAL_RINGS_RANGE,
+        range = AlarmLimits.FRACTAL_RINGS_PERCENT,
         marks = SliderMarks.of(ScreenLight().fractalRingsPercent, minor = listOf(150)),
         valueText = stringResource(R.string.value_percent, light.fractalRingsPercent),
         onValueChange = { onChange(light.copy(fractalRingsPercent = it)) },
@@ -1509,7 +1506,7 @@ private fun FractalZoomControls(light: ScreenLight, onChange: (ScreenLight) -> U
     LabeledSlider(
         label = stringResource(R.string.sunrise_plasma_speed),
         value = light.fractalSpeedPercent,
-        range = FRACTAL_SPEED_RANGE,
+        range = AlarmLimits.FRACTAL_SPEED_PERCENT,
         marks = SliderMarks.of(ScreenLight().fractalSpeedPercent, minor = listOf(200, 300, 400)),
         valueText = stringResource(R.string.value_percent, light.fractalSpeedPercent),
         onValueChange = { onChange(light.copy(fractalSpeedPercent = it)) },
@@ -1641,9 +1638,6 @@ private fun SunSizeSliders(light: ScreenLight, onChange: (ScreenLight) -> Unit) 
 }
 
 private val SUN_SIZE_RANGE = 10..100
-private val PLASMA_RANGE = 50..200
-private val FRACTAL_RINGS_RANGE = 50..200
-private val FRACTAL_SPEED_RANGE = 50..500
 private const val MAX_CHOICES_WITH_ICON = 3
 private val MIN_FITTING_FONT_SIZE = 8.sp
 
@@ -1873,10 +1867,10 @@ private fun SoundSection(alarm: Alarm, onEdit: ((Alarm) -> Alarm) -> Unit) {
             LabeledSlider(
                 label = stringResource(R.string.alarm_fade_in_duration),
                 value = sound.fadeInSeconds,
-                range = 0..MAX_FADE_IN_SECONDS,
+                range = AlarmLimits.FADE_IN_SECONDS,
                 marks = SliderMarks.of(
                     AlarmSound().fadeInSeconds,
-                    minor = SliderMarks.every(60, 0..MAX_FADE_IN_SECONDS),
+                    minor = SliderMarks.every(60, AlarmLimits.FADE_IN_SECONDS),
                     recommended = RECOMMENDED_FADE_IN_SECONDS,
                 ),
                 valueText = formatMinutesSeconds(sound.fadeInSeconds),

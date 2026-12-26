@@ -899,6 +899,18 @@
         <item quantity="one">This file has no alarms. Replacing deletes your %d alarm, and nothing will wake you.</item>
         <item quantity="other">This file has no alarms. Replacing deletes all your %d alarms, and nothing will wake you.</item>
     </plurals>
+    <plurals name="backup_unreadable_alarms">
+        <item quantity="one">The time or days of %d alarm are damaged in the file. It comes in switched off. Set it again before you rely on it.</item>
+        <item quantity="other">The time or days of %d alarms are damaged in the file. They come in switched off. Set them again before you rely on them.</item>
+    </plurals>
+    <plurals name="backup_lost_entries">
+        <item quantity="one">%d damaged entry in the file cannot be restored.</item>
+        <item quantity="other">%d damaged entries in the file cannot be restored.</item>
+    </plurals>
+    <plurals name="backup_passed_alarms">
+        <item quantity="one">%d one-time alarm was due after this backup was made. It comes in switched off.</item>
+        <item quantity="other">%d one-time alarms were due after this backup was made. They come in switched off.</item>
+    </plurals>
     <plurals name="backup_own_sounds">
         <item quantity="one">%d alarm uses a sound file of its own. If that is missing on this phone, it rings with the alarm sound of the system.</item>
         <item quantity="other">%d alarms use sound files of their own. If those are missing on this phone, they ring with the alarm sound of the system.</item>

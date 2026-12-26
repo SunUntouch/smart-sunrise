@@ -81,7 +81,7 @@ class BackupTransfer(
     fun open(source: Uri) = start(BackupWork.READING, onError = BackupOutcome.NotReadable(BackupReadError.UNREADABLE)) {
         val input = openInput(source) ?: throw IOException("The provider opened no file")
         when (val result = input.use(BackupJson::read)) {
-            is BackupReadResult.Success -> BackupState.Choosing(result.backup, manager.alarmCount())
+            is BackupReadResult.Success -> BackupState.Choosing(manager.prepare(result.backup), manager.alarmCount())
             is BackupReadResult.Failure -> {
                 AppLog.i(TAG, "The file is no usable backup: ${result.error}")
                 BackupState.Finished(BackupOutcome.NotReadable(result.error))

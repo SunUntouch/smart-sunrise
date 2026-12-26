@@ -4,14 +4,18 @@ import de.sununtouch.smartsunrise.data.BackupValueKind
 import de.sununtouch.smartsunrise.data.SettingsRepository
 import de.sununtouch.smartsunrise.domain.Alarm
 import de.sununtouch.smartsunrise.domain.GeneratedVoice
+import de.sununtouch.smartsunrise.domain.NextAlarmCalculator
+import de.sununtouch.smartsunrise.domain.withinLimits
 import org.json.JSONArray
 import org.json.JSONException
 import org.json.JSONObject
 import java.io.ByteArrayOutputStream
 import java.io.IOException
 import java.io.InputStream
+import java.time.DateTimeException
 import java.time.Instant
-import java.time.format.DateTimeParseException
+import java.time.ZoneOffset
+import java.time.ZonedDateTime
 
 /**
  * The content of a backup file: alarms, templates, settings, and the scores and records of the games. Running timers, the
@@ -23,6 +27,10 @@ import java.time.format.DateTimeParseException
  * @property templates The templates without IDs.
  * @property settings Stored values by key name, see [SettingsRepository.BackupKeys.settings]. Unset ones are missing.
  * @property games Scores and records by key name, see [SettingsRepository.BackupKeys.games].
+ * @property unreadableAlarms How many of [alarms] are switched off because the file does not tell when they ring.
+ * @property lostEntries How many entries of the file are no alarm or template at all and are missing here.
+ * @property passedAlarms How many of [alarms] are switched off because they were to ring once and that day is over, see
+ * [withPassedAlarmsOff].
  */
 data class BackupFile(
     val createdAt: Instant?,
@@ -31,6 +39,9 @@ data class BackupFile(
     val templates: List<Alarm>,
     val settings: Map<String, Any>,
     val games: Map<String, Any>,
+    val unreadableAlarms: Int = 0,
+    val lostEntries: Int = 0,
+    val passedAlarms: Int = 0,
 ) {
     /** What the user sees before choosing how to import the file. */
     val preview: BackupPreview
@@ -41,7 +52,25 @@ data class BackupFile(
             templateCount = templates.size,
             alarmsWithOwnSound = alarms.count { it.hasOwnSoundFile },
             hasOwnTimerSound = SettingsRepository.BackupKeys.timerSoundUri(settings).isDeviceBound(),
+            unreadableAlarms = unreadableAlarms,
+            lostEntries = lostEntries,
+            passedAlarms = passedAlarms,
         )
+
+    /**
+     * This backup with every one-time alarm switched off whose run lies between the writing of the file and [now]. Such an
+     * alarm stores no date, so it would ring once more on the next day (smart-sunrise#179). Without a date of the file
+     * nobody can tell, and the alarm stays on.
+     */
+    fun withPassedAlarmsOff(now: ZonedDateTime): BackupFile {
+        val writtenAt = createdAt?.atZone(now.zone) ?: return this
+        fun Alarm.hasPassed() = enabled && repeatDays.isEmpty() &&
+            !NextAlarmCalculator.next(this, writtenAt).wakeAt.isAfter(now.toInstant())
+        return copy(
+            alarms = alarms.map { if (it.hasPassed()) it.copy(enabled = false) else it },
+            passedAlarms = passedAlarms + alarms.count { it.hasPassed() },
+        )
+    }
 }
 
 /**
@@ -51,6 +80,9 @@ data class BackupFile(
  * address may lead nowhere on another device. Such an alarm then rings with the alarm sound of the system, or with a
  * generated tone if that cannot be played either, as for any sound that cannot be played.
  * @property hasOwnTimerSound Whether the timer plays such a file. It only matters for replacing, which takes over the settings.
+ * @property unreadableAlarms See [BackupFile.unreadableAlarms].
+ * @property lostEntries See [BackupFile.lostEntries].
+ * @property passedAlarms See [BackupFile.passedAlarms].
  */
 data class BackupPreview(
     val createdAt: Instant?,
@@ -59,6 +91,9 @@ data class BackupPreview(
     val templateCount: Int,
     val alarmsWithOwnSound: Int,
     val hasOwnTimerSound: Boolean,
+    val unreadableAlarms: Int = 0,
+    val lostEntries: Int = 0,
+    val passedAlarms: Int = 0,
 )
 
 /** Why a file cannot be imported. Nothing has been changed in any of these cases. */
@@ -91,7 +126,9 @@ sealed interface BackupReadResult {
  *
  * Reading checks the whole file before anything is written: a file that is no backup of this app, or one of a newer
  * format, gives a [BackupReadError]. Within a valid file it is forgiving, like reading the database: unknown names are
- * ignored, and a value that is missing or of the wrong kind keeps its default.
+ * ignored, and a value that is missing or of the wrong kind keeps its default. An alarm whose time, days or switch cannot
+ * be read comes in switched off, and [BackupFile] counts it, as a default would make it ring at a wrong time. Values
+ * beyond what the app offers are brought back into its limits, see [withinLimits].
  */
 object BackupJson {
     const val FORMAT = "smart-sunrise-backup"
@@ -130,7 +167,14 @@ object BackupJson {
     }
 
     /** Checks and reads the whole [text]. */
-    fun decode(text: String): BackupReadResult {
+    fun decode(text: String): BackupReadResult = try {
+        parse(text)
+    } catch (_: StackOverflowError) {
+        // The parser calls itself for every level, so a file built of a million brackets would end the app.
+        BackupReadResult.Failure(BackupReadError.NOT_JSON)
+    }
+
+    private fun parse(text: String): BackupReadResult {
         val json = try {
             // An editor on Windows may have put a byte order mark in front.
             JSONObject(text.removePrefix(BYTE_ORDER_MARK))
@@ -145,8 +189,10 @@ object BackupJson {
             version > VERSION -> return BackupReadResult.Failure(BackupReadError.NEWER_VERSION)
         }
 
-        val alarms = json.objects(KEY_ALARMS)
-        val templates = json.objects(KEY_TEMPLATES)
+        val alarmEntries = json.entries(KEY_ALARMS)
+        val templateEntries = json.entries(KEY_TEMPLATES)
+        val alarms = alarmEntries.filterNotNull()
+        val templates = templateEntries.filterNotNull()
         if (alarms.size > MAX_ALARMS || templates.size > MAX_TEMPLATES) {
             return BackupReadResult.Failure(BackupReadError.TOO_LARGE)
         }
@@ -155,12 +201,19 @@ object BackupJson {
             BackupFile(
                 createdAt = (json.opt(KEY_CREATED_AT) as? String)?.toInstantOrNull(),
                 appVersion = json.opt(KEY_APP_VERSION) as? String,
-                alarms = alarms.map(AlarmJson::decode),
-                templates = templates.map(AlarmJson::decode),
+                alarms = alarms.map(::decodeAlarm),
+                templates = templates.map { AlarmJson.decode(it).withinLimits() },
                 settings = json.values(KEY_SETTINGS, SettingsRepository.BackupKeys.settings),
                 games = json.values(KEY_GAMES, SettingsRepository.BackupKeys.games),
+                unreadableAlarms = alarms.count { !AlarmJson.hasReadableSchedule(it) },
+                lostEntries = (alarmEntries + templateEntries).count { it == null },
             ),
         )
+    }
+
+    private fun decodeAlarm(json: JSONObject): Alarm {
+        val alarm = AlarmJson.decode(json).withinLimits()
+        return if (AlarmJson.hasReadableSchedule(json)) alarm else alarm.copy(enabled = false)
     }
 
     /**
@@ -182,10 +235,10 @@ object BackupJson {
         BackupValueKind.STRING -> raw as? String
     }
 
-    /** The objects of the array under [key]. Anything else in the array is no alarm and is skipped. */
-    private fun JSONObject.objects(key: String): List<JSONObject> {
+    /** The objects of the array under [key], with null for anything else in it, which is no alarm. */
+    private fun JSONObject.entries(key: String): List<JSONObject?> {
         val array = optJSONArray(key) ?: return emptyList()
-        return (0 until array.length()).mapNotNull { array.optJSONObject(it) }
+        return (0 until array.length()).map { array.optJSONObject(it) }
     }
 
     /** The known values of the object under [key] that have the right kind. */
@@ -194,9 +247,10 @@ object BackupJson {
         return kinds.mapNotNull { (name, kind) -> valueOf(section.opt(name), kind)?.let { name to it } }.toMap()
     }
 
+    /** A date outside [PLAUSIBLE_YEARS] tells nothing about when the file was written, and an extreme one has no local time. */
     private fun String.toInstantOrNull(): Instant? = try {
-        Instant.parse(this)
-    } catch (_: DateTimeParseException) {
+        Instant.parse(this).takeIf { it.atOffset(ZoneOffset.UTC).year in PLAUSIBLE_YEARS }
+    } catch (_: DateTimeException) {
         null
     }
 
@@ -220,6 +274,9 @@ object BackupJson {
     private const val KEY_TEMPLATES = "templates"
     private const val KEY_SETTINGS = "settings"
     private const val KEY_GAMES = "games"
+
+    /** From the year of the first version of the app on. An earlier date comes from a clock that was wrong. */
+    private val PLAUSIBLE_YEARS = 2026..9999
     private const val INDENT = 2
     private const val BUFFER_BYTES = 8 * 1024
     private const val BYTE_ORDER_MARK = "\uFEFF"

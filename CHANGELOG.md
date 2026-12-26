@@ -49,6 +49,12 @@ version scheme existed.
   that breaks while it starts or plays makes way for the next one
 - The alarm volume of the phone no longer stays at its maximum if the phone ends the app while an alarm rings. It comes back
   with the next start of the app, unless you have changed it since
+- Restoring a backup: an alarm whose time or days are damaged in the file comes in switched off, and the app tells how many
+  there are before you restore. It used to ring at 07:00 without a word. Entries that cannot be restored are counted too
+- Restoring a backup: a one-time alarm that was due after the backup was made comes in switched off. It used to ring once
+  more on the next day
+- Restoring a backup: a changed or damaged file can no longer make the alarms unreadable with a huge name, start the light
+  far too early or end the app
 
 ## [1.2.0] - 2026-12-23
 

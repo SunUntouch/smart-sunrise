@@ -10,6 +10,7 @@ import de.sununtouch.smartsunrise.domain.Alarm
 import kotlinx.coroutines.flow.first
 import java.time.Duration
 import java.time.Instant
+import java.time.ZoneId
 
 /** How a backup is taken over, as the user chose it after seeing the [BackupPreview]. */
 enum class ImportMode {
@@ -73,6 +74,9 @@ class BackupManager(
     /** How many alarms this device has now. */
     suspend fun alarmCount(): Int = alarmRepository.alarms.first().size
 
+    /** [file] as an import would take it over now, for the choice that the user makes before. */
+    fun prepare(file: BackupFile): BackupFile = file.withPassedAlarmsOff(now().atZone(ZoneId.systemDefault()))
+
     /**
      * Takes over [file] as chosen by [mode]. Every imported alarm gets a new ID and is planned like a new one.
      *
@@ -80,12 +84,17 @@ class BackupManager(
      * too many alarms rather than none.
      */
     suspend fun import(file: BackupFile, mode: ImportMode): ImportResult {
-        val backup = file.forPackage(appPackage)
+        // Prepared once more, as the time of a one-time alarm may have passed while the user was choosing.
+        val backup = prepare(file).forPackage(appPackage)
         if (isRunActive() || alarmRepository.alarms.first().any { isSnoozing(it) }) {
             AppLog.i(TAG, "Import refused, an alarm is running or snoozing")
             return ImportResult.RunActive
         }
-        AppLog.i(TAG, "Import $mode of ${backup.alarms.size} alarms and ${backup.templates.size} templates")
+        AppLog.i(
+            TAG,
+            "Import $mode of ${backup.alarms.size} alarms and ${backup.templates.size} templates, switched off: " +
+                "${backup.unreadableAlarms} unreadable, ${backup.passedAlarms} passed; ${backup.lostEntries} entries lost",
+        )
 
         val oldAlarms = alarmRepository.alarms.first().map { it.id }
         val oldTemplates = templateRepository.templates.first().map { it.id }

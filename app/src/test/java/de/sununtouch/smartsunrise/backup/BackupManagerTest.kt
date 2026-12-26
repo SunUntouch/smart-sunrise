@@ -132,6 +132,35 @@ class BackupManagerTest {
         assertEquals(1, target.settledLosses)
     }
 
+    @Test
+    fun `an alarm with a huge name leaves all alarms readable and planned`() = runBlocking {
+        val target = device()
+        target.controller.create(nap.copy(enabled = true))
+        val huge = """{"name": "${"x".repeat(4 * 1024 * 1024)}", "minuteOfDay": 400, "repeatDaysMask": 0, "enabled": true}"""
+        val file = target.read("""{"format": "${BackupJson.FORMAT}", "version": 1, "alarms": [$huge]}""".toByteArray())
+
+        target.backup.import(file, ImportMode.ADD)
+
+        assertEquals(2, target.alarms.alarms.first().size)
+        target.scheduler.planned.clear()
+        target.controller.rescheduleAll()
+        assertEquals(2, target.scheduler.planned.size)
+    }
+
+    @Test
+    fun `a one-time alarm whose time passes before the import is stored switched off and not planned`() = runBlocking {
+        val target = device()
+        // The manager of the device lives on 2026-06-01 at 05:30 in Berlin.
+        val old = BackupFile(Instant.parse("2026-05-27T20:00:00Z"), null, listOf(nap.copy(enabled = true, repeatDays = emptySet())), emptyList(), emptyMap(), emptyMap())
+
+        target.backup.import(old, ImportMode.REPLACE)
+
+        val stored = target.alarms.alarms.first().single()
+        assertEquals(false, stored.enabled)
+        assertEquals(null, stored.plannedWakeAt)
+        assertEquals(emptyMap<Long, ScheduledRun>(), target.scheduler.planned)
+    }
+
     private fun device() = Device().also { devices += it }
 
     /** What a backup keeps of an alarm. */
