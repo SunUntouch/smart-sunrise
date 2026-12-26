@@ -221,6 +221,38 @@ class BridgeTest(ServerTestCase):
             self.assertNotIn(new, fh.read(), "only a hash is stored")
 
 
+    def _pair_in_another_process(self):
+        """What ``pair`` does: it only writes the token file, the running server gets no call. Returns the token."""
+        env = {"SUNRISE_MCP_DEVICE_TOKEN": self.device_path, "SUNRISE_MCP_PUBLIC_URL": "https://example.test"}
+        out = io.StringIO()
+        with mock.patch.dict(os.environ, env), contextlib.redirect_stdout(out), \
+                mock.patch.object(cli.logging, "basicConfig"):
+            self.assertEqual(cli.main(["pair"]), 0)
+        return out.getvalue().strip().split("&t=")[1]
+
+    def test_pairing_again_drops_the_cached_snapshot(self):
+        _request(self.base + "/bridge/snapshot", "POST", SNAPSHOT, self.device_token)
+        self.assertIn("Work", self.call_tool(ZHUN_TOKEN, "wecker_liste", {})["content"][0]["text"])
+        new = self._pair_in_another_process()
+        text = self.call_tool(ZHUN_TOKEN, "wecker_liste", {})["content"][0]["text"]
+        self.assertIn("Noch kein Stand", text, "also before the new phone calls")
+        older = {**SNAPSHOT, "takenAt": SNAPSHOT["takenAt"] - 1000}
+        self.assertEqual(_request(self.base + "/bridge/snapshot", "POST", older, new)[0], 204)
+        for _ in range(2):
+            self.assertIn("Work", self.call_tool(ZHUN_TOKEN, "wecker_liste", {})["content"][0]["text"])
+
+    def test_body_that_arrives_after_a_new_pairing_is_refused(self):
+        read_json = Handler._read_json
+
+        def pair_while_the_body_is_on_its_way(handler):
+            self._pair_in_another_process()
+            return read_json(handler)
+
+        with mock.patch.object(Handler, "_read_json", pair_while_the_body_is_on_its_way):
+            self.assertEqual(_request(self.base + "/bridge/snapshot", "POST", SNAPSHOT, self.device_token)[0], 401)
+        self.assertIsNone(self.service.queue.snapshot)
+
+
 class BrokenInputTest(ServerTestCase):
     """Broken input with a valid token gets a clean answer, never a dropped connection (smart-sunrise#166)."""
 

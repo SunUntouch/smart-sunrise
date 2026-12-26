@@ -29,6 +29,9 @@ DELETE_CODE_TTL_MS = 2 * 60_000
 #: Records kept in memory at most (oldest go first).
 MAX_RECORDS = 1000
 
+#: How far ahead of the server clock a snapshot may be taken (contract, like ``clock_skew`` in the app).
+MAX_AHEAD_MS = 120_000
+
 OPEN_STATUSES = frozenset({"pending", "delivered"})
 
 
@@ -99,7 +102,7 @@ class CommandQueue:
         self._delete_codes = {}
         self._bridge_seen_at = None
         self._snapshot = None
-        self._snapshot_received_at = None
+        self._pairing = None
         self._cond = threading.Condition()
 
     # -- commands ------------------------------------------------------------------------------------------------
@@ -170,15 +173,16 @@ class CommandQueue:
             record = self._records.get(result["id"])
             if record is None:
                 raise QueueError("unknown", "no command with this id")
-            if result["snapshot"] is not None:
-                self._update_snapshot(result["snapshot"], now)
+            snapshot = result["snapshot"]
+            if snapshot is not None and not self._update_snapshot(snapshot, now):
+                snapshot = None
             if record.status == "delivered":
                 record.set_status(now, result["status"], result["reason"])
-                record.snapshot, record.outcome = result["snapshot"], result["outcome"]
+                record.snapshot, record.outcome = snapshot, result["outcome"]
             elif record.status == "waiting_for_phone":
                 if result["status"] != "waiting_for_phone":
                     record.set_status(now, result["status"], result["reason"])
-                    record.snapshot = result["snapshot"] or record.snapshot
+                    record.snapshot = snapshot or record.snapshot
             else:
                 raise QueueError("conflict", f"command is {record.status}, no result expected")
             outcome = result["outcome"]
@@ -240,11 +244,33 @@ class CommandQueue:
     # -- snapshot cache ------------------------------------------------------------------------------------------
 
     def _update_snapshot(self, snapshot, now):
-        if self._snapshot is None or snapshot["takenAt"] >= self._snapshot["takenAt"]:
-            self._snapshot, self._snapshot_received_at = snapshot, now
+        """Cache ``snapshot`` unless it is older than the cached one. Return ``False`` for one from the future: it
+        comes from a wrong clock, so nothing in it can be trusted to be new, and it would block all later ones."""
+        taken = snapshot["takenAt"]
+        if taken > now + MAX_AHEAD_MS:
+            log.warning("snapshot taken %s s ahead of the server clock ignored", (taken - now) // 1000)
+            return False
+        # A cached snapshot that lies ahead of the clock was taken by a clock that has been set back since: it does
+        # not block one with a proper time.
+        cached = self._snapshot["takenAt"] if self._snapshot else None
+        if cached is None or taken >= cached or taken <= now < cached:
+            self._snapshot = snapshot
+        return True
+
+    def set_pairing(self, device_hash):
+        """Note the current pairing; a new one drops the cached snapshot, which came from the phone paired before.
+
+        ``pair`` runs in a process of its own and only writes the token file, so the HTTP side calls this with the
+        content of the file on every request. ``None`` (no file, not readable) changes nothing.
+        """
+        with self._cond:
+            if device_hash is not None and device_hash != self._pairing:
+                if self._snapshot is not None:
+                    log.info("new pairing, cached snapshot dropped")
+                self._pairing, self._snapshot = device_hash, None
 
     def put_snapshot(self, snapshot):
-        """Store a snapshot the bridge sent unasked (older ones than the cache are ignored)."""
+        """Store a snapshot the bridge sent unasked (one older than the cache or from the future is ignored)."""
         protocol.validate_snapshot(snapshot)
         with self._cond:
             self._update_snapshot(snapshot, self.clock())

@@ -1,6 +1,7 @@
 """Command lifecycle, waiting commands, rate limit and delete codes (clock injected)."""
 
 import unittest
+from unittest import mock
 
 from sunrise_mcp.commands import WAITING_LIMIT_MS, QueueError
 from sunrise_mcp.tools import ToolError
@@ -205,6 +206,57 @@ class ReadToolsTest(unittest.TestCase):
         service.queue.put_snapshot(SNAPSHOT)
         service.queue.put_snapshot({**SNAPSHOT, "alarms": [], "takenAt": SNAPSHOT["takenAt"] - 1})
         self.assertEqual(service.queue.snapshot, SNAPSHOT)
+
+    def test_snapshot_from_the_future_is_ignored(self):
+        service, clock, _ = make_service()
+        service.queue.put_snapshot({**SNAPSHOT, "takenAt": clock.now + 120_001})
+        self.assertIsNone(service.queue.snapshot)
+        clock.advance(3_600_000)
+        fresh = {**SNAPSHOT, "alarms": [], "takenAt": clock.now + 120_000}
+        service.queue.put_snapshot(fresh)
+        self.assertEqual(service.queue.snapshot, fresh, "two minutes ahead are still fine")
+
+    def test_snapshot_from_the_future_in_a_result_leaves_the_rest_of_the_result(self):
+        service, clock, _ = make_service()
+        service.queue.put_snapshot(SNAPSHOT)
+        record = service.queue.enqueue("alarm.enable", {"alarmId": 65}, "claude")
+        service.queue.next_for_bridge()
+        ahead = {**SNAPSHOT, "alarms": [], "takenAt": clock.now + 5 * 86_400_000}
+        service.queue.accept_result(result(record.id, snapshot=ahead))
+        self.assertEqual(record.status, "done")
+        self.assertIsNone(record.snapshot, "its times come from a wrong clock")
+        self.assertEqual(service.queue.snapshot, SNAPSHOT)
+
+    def test_fresh_list_without_a_usable_snapshot_says_so(self):
+        service, clock, _ = make_service()
+        service.queue.put_snapshot(SNAPSHOT)
+        ahead = {**SNAPSHOT, "alarms": [], "takenAt": clock.now + 5 * 86_400_000}
+
+        def answer(*_):
+            question = service.queue.next_for_bridge()
+            return service.queue.accept_result(result(question["id"], snapshot=ahead))
+
+        with mock.patch.object(service.queue, "wait_settled", answer):
+            text = service.call("zhun", "wecker_liste", {"frisch": True})
+        self.assertIn("Nicht frisch", text)
+        self.assertIn("Work", text)
+
+    def test_snapshot_slightly_ahead_does_not_block_the_ones_after_the_clock_is_right_again(self):
+        service, clock, _ = make_service()
+        service.queue.put_snapshot({**SNAPSHOT, "takenAt": clock.now + 100_000})
+        clock.advance(10_000)
+        right = {**SNAPSHOT, "alarms": [], "takenAt": clock.now}
+        service.queue.put_snapshot(right)
+        self.assertEqual(service.queue.snapshot, right)
+
+    def test_snapshot_taken_while_both_clocks_were_ahead_does_not_block_later_ones(self):
+        service, clock, _ = make_service()
+        clock.advance(5 * 86_400_000)
+        service.queue.put_snapshot({**SNAPSHOT, "takenAt": clock.now})
+        clock.advance(-5 * 86_400_000)
+        right = {**SNAPSHOT, "alarms": [], "takenAt": clock.now}
+        service.queue.put_snapshot(right)
+        self.assertEqual(service.queue.snapshot, right)
 
     def test_protokoll(self):
         service, _, _ = make_service()

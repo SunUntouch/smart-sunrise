@@ -162,9 +162,13 @@ class Handler(BaseHTTPRequestHandler):
         except RecursionError as exc:
             raise ValueError("nested too deeply") from exc
 
+    def _note_pairing(self):
+        self.server.service.queue.set_pairing(auth.stored_device_hash(self.server.config.device_token_path))
+
     def _device_ok(self):
         token = auth.bearer_token(self.headers.get("Authorization"))
         if auth.device_token_valid(self.server.config.device_token_path, token):
+            self._note_pairing()
             return True
         self._send(401, {"error": "unauthorized"})
         return False
@@ -204,6 +208,8 @@ class Handler(BaseHTTPRequestHandler):
         queue = self.server.service.queue
         try:
             body = self._read_json()
+            if not self._device_ok():  # paired anew while the body was on its way: it comes from the old phone
+                return
             if self.path == "/bridge/result":
                 record = queue.accept_result(body)
                 log.info("result for %s: %s %s", record.id, record.status, record.reason or "")
@@ -231,6 +237,7 @@ class Handler(BaseHTTPRequestHandler):
         if client is None:
             self._send(401, {"error": "unauthorized"})
             return
+        self._note_pairing()
         try:
             msg = self._read_json()
         except ValueError:

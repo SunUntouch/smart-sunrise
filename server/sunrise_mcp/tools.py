@@ -287,6 +287,9 @@ def _wecker_liste(service, client, args):
         record = service.send(client, "state.snapshot", {})
         if record.status != "done":
             return service.status_line(record) + "\n" + service.snapshot_text()
+        if record.snapshot is None:
+            return ("Nicht frisch: Das Handy hat geantwortet, aber ohne brauchbaren Stand (vielleicht geht seine Uhr "
+                    "falsch).\n" + service.snapshot_text())
     return service.snapshot_text()
 
 
