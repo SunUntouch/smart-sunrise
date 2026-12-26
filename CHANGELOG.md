@@ -38,6 +38,7 @@ version scheme existed.
   or is allowed. Skipping during a snooze ends only the snooze
 - Remote control: stopping an alarm during its light waits for a tap inside the guard window, and snoozing it then is
   refused, as the alarm has not rung yet
+- Remote control: if its saved state is damaged, the log no longer holds the names and times of alarms from it
 - The stopwatch stands in the middle of an upright screen again, with its buttons at the bottom. The first lap moves the
   time to the top to make room for the laps
 - Android 12: without the permission "Alarms & reminders", the app no longer crashes at every start. A notification and the

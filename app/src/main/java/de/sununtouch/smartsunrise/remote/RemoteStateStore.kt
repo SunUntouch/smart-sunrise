@@ -96,13 +96,19 @@ class RemoteStateStore(private val directory: File) {
                 }
             }
         } catch (e: JSONException) {
-            AppLog.w(TAG, "The remote state was damaged and starts over", e)
+            logDamage("The remote state was damaged and starts over", e)
             clearMemory()
         } catch (e: IllegalArgumentException) {
-            AppLog.w(TAG, "The remote state held an invalid alarm and starts over", e)
+            logDamage("The remote state held an invalid alarm and starts over", e)
             clearMemory()
         }
     }
+
+    /**
+     * Logs only the class of [error]. The messages of `org.json` carry the text they read, which is the whole file with
+     * the names and times of the alarms, and the file log can be exported and passed on (smart-sunrise#169).
+     */
+    private fun logDamage(message: String, error: Exception) = AppLog.w(TAG, "$message: ${error.javaClass.simpleName}")
 
     private fun clearMemory() {
         seen.clear()
@@ -158,7 +164,7 @@ class RemoteStateStore(private val directory: File) {
                 )
             }
         } catch (e: JSONException) {
-            AppLog.w(TAG, "The remote log was damaged and starts over", e)
+            logDamage("The remote log was damaged and starts over", e)
             emptyList()
         }
     }
