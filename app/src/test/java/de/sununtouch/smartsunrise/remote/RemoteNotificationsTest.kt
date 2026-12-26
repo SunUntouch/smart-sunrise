@@ -106,7 +106,7 @@ class RemoteNotificationsTest {
         executor.execute(harness.command("alarm.disable", mapOf("alarmId" to id), id = "off"))
         val notification = shown(NotificationIds.REMOTE_CHANGE, "off")!!
         // Undone once already, by an earlier tap.
-        assertTrue(executor.undo("off"))
+        assertEquals(UndoResult.UNDONE, executor.undo("off"))
         val after = harness.fingerprint()
 
         tap(notification, "Undo")
@@ -115,6 +115,32 @@ class RemoteNotificationsTest {
         val failed = shown(NotificationIds.REMOTE_CHANGE, "off")!!
         assertEquals("Could not undo, the alarm stays as it is.", failed.text())
         assertTrue(failed.actionTitles().isEmpty())
+    }
+
+    /** The text in place of the button after an undo of a rename, with the alarm moved on the phone in between. */
+    private suspend fun textAfterUndoOfAChangedAlarm(undo: String): String {
+        val id = addAlarm()
+        executor.execute(harness.command("alarm.update", mapOf("alarmId" to id, "name" to "Job"), id = "rename"))
+        harness.controller.update(id) { it.copy(time = LocalTime.of(6, 45)) }
+        val before = harness.fingerprint()
+
+        tap(shown(NotificationIds.REMOTE_CHANGE, "rename")!!, undo)
+
+        assertEquals(before, harness.fingerprint())
+        val answer = shown(NotificationIds.REMOTE_CHANGE, "rename")!!
+        assertTrue(answer.actionTitles().isEmpty())
+        return answer.text()
+    }
+
+    @Test
+    fun anUndoOfAnAlarmChangedSinceSaysWhyNothingWasUndone() = runTest {
+        assertEquals("Nothing undone: the alarm was changed or deleted since then.", textAfterUndoOfAChangedAlarm("Undo"))
+    }
+
+    @Test
+    fun anUndoOfAnAlarmChangedSinceSaysWhyInGerman() = runTest {
+        RuntimeEnvironment.setQualifiers("de")
+        assertEquals("Nichts zurückgenommen: Der Wecker wurde seitdem geändert oder gelöscht.", textAfterUndoOfAChangedAlarm("Rückgängig"))
     }
 
     @Test

@@ -157,6 +157,8 @@ class AlarmController(
         val restored = alarm.copy(plannedWakeAt = wake?.wakeAt)
         if (stored == null) repository.restore(restored) else repository.update(restored)
         if (wake != null) scheduler.schedule(ScheduledRun(alarm.id, wake)) else scheduler.cancel(alarm.id)
+        // A snooze that comes back or goes on keeps the run after it planned, like in [storeAndPlan].
+        if (wake != null && wake.wakeAt == alarm.snoozedUntil) planFollowUp(restored, wake.wakeAt)
         if (wake != null && stored != null && !restored.hasTimingOf(stored)) runControl.alarmMoved(alarm.id, wake.wakeAt)
     }
 
@@ -495,6 +497,12 @@ class AlarmController(
             currentCoroutineContext().ensureActive()
             result
         }
+
+    /**
+     * Runs [block] while no other change of any alarm gets in, for a change that depends on the alarm as it is stored
+     * right then, such as an undo (smart-sunrise#158). [block] may call the changes of this class.
+     */
+    suspend fun <T> withoutOtherChanges(block: suspend () -> T): T = planning(block)
 
     /** Marks a coroutine that holds [PLANNING_LOCK], see [planning]. */
     private object PlanningHeld : CoroutineContext.Element, CoroutineContext.Key<PlanningHeld> {

@@ -799,7 +799,11 @@ at 10 pm it is only 8 hours and 30 minutes away. Then the phone asks.
 Every change to an alarm from outside shows a notification **Changed from outside**, for example "Claude switched off
 “Work 6:30 AM”". With **Undo** you put the alarm back exactly as it was. That works for a deleted alarm too. An
 alarm created from outside is removed again by **Undo**. The notification stays until the next run of the alarm, for
-at most 24 hours. If you have locked the alarm since, it stays as it is.
+at most 24 hours.
+
+If you or another command have changed, locked or deleted the alarm since, **Undo** takes nothing back, and the
+notification says so. That way no later change gets lost. So undo several commands in the reverse order, the last one
+first.
 
 <picture>
   <source media="(prefers-color-scheme: light)" srcset="images/en/remote-undo-light.png">

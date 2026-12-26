@@ -830,8 +830,11 @@ ausgeführt. Am Sonntag um 22 Uhr sind es nur noch 8 Stunden und 30 Minuten. Dan
 Jede Änderung an einem Wecker von außen zeigt eine Benachrichtigung **Von außen geändert**, zum Beispiel „Claude hat
 „Arbeit 06:30“ ausgeschaltet“. Mit **Rückgängig** stellst du den Wecker genau so wieder her, wie er vorher war. Das
 geht auch bei einem gelöschten Wecker. Einen von außen angelegten Wecker entfernt **Rückgängig** wieder. Die
-Benachrichtigung bleibt bis zum nächsten Lauf des Weckers, höchstens 24 Stunden. Hast du den Wecker inzwischen
-gesperrt, bleibt er, wie er ist.
+Benachrichtigung bleibt bis zum nächsten Lauf des Weckers, höchstens 24 Stunden.
+
+Hast du oder ein weiterer Befehl den Wecker inzwischen geändert, gesperrt oder gelöscht, nimmt **Rückgängig** nichts
+zurück, und die Benachrichtigung sagt das. So geht keine spätere Änderung verloren. Mehrere Befehle nacheinander machst
+du deshalb in umgekehrter Reihenfolge rückgängig, den letzten zuerst.
 
 <picture>
   <source media="(prefers-color-scheme: light)" srcset="images/de/remote-undo-light.png">

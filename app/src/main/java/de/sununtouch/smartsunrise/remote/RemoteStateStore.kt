@@ -13,12 +13,22 @@ import java.time.Instant
 import java.time.LocalDate
 
 /**
- * The previous state of an alarm before a remote change, for [RemoteCommandExecutor.undo].
+ * The state of an alarm before and right after a remote change, for [RemoteCommandExecutor.undo].
  *
  * @property previous The full alarm before the change, or null when the command created it.
  * @property validUntil Until when the change can be undone, in epoch milliseconds.
+ * @property after The full alarm as the command left it, or null when the command deleted it.
+ * @property isAfterKnown Whether [after] is known. An entry that version 1.2.0 stored has none, and such a change is not
+ *   undone, as nobody can tell whether the alarm was changed since. It still counts for the guard window.
  */
-data class UndoEntry(val commandId: String, val alarmId: Long, val previous: Alarm?, val validUntil: Long)
+data class UndoEntry(
+    val commandId: String,
+    val alarmId: Long,
+    val previous: Alarm?,
+    val validUntil: Long,
+    val after: Alarm?,
+    val isAfterKnown: Boolean = true,
+)
 
 /**
  * A command that waits for a tap on the phone.
@@ -92,6 +102,8 @@ class RemoteStateStore(private val directory: File) {
                         alarmId = entry.getLong("alarmId"),
                         previous = entry.optJSONObject("previous")?.let(::decodeAlarm),
                         validUntil = entry.getLong("validUntil"),
+                        after = entry.optJSONObject("after")?.let(::decodeAlarm),
+                        isAfterKnown = entry.has("after"),
                     )
                 }
             }
@@ -138,6 +150,8 @@ class RemoteStateStore(private val directory: File) {
                             .put("alarmId", it.alarmId)
                             .put("previous", it.previous?.let(::encodeAlarm) ?: JSONObject.NULL)
                             .put("validUntil", it.validUntil)
+                            // Without the key, the state after the command counts as unknown.
+                            .apply { if (it.isAfterKnown) put("after", it.after?.let(::encodeAlarm) ?: JSONObject.NULL) }
                     },
                 ),
             )

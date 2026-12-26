@@ -1017,6 +1017,7 @@
     <string name="remote_changed_alarm_delete">%1$s hat „%2$s“ gelöscht</string>
     <string name="remote_undo">Rückgängig</string>
     <string name="remote_undo_failed">Rückgängig ging nicht, der Wecker bleibt, wie er ist.</string>
+    <string name="remote_undo_changed_since">Nichts zurückgenommen: Der Wecker wurde seitdem geändert oder gelöscht.</string>
     <string name="remote_waiting_title">Am Handy erlauben?</string>
     <string name="remote_waiting_alarm_enable">%1$s möchte „%2$s“ einschalten</string>
     <string name="remote_waiting_alarm_disable">%1$s möchte „%2$s“ ausschalten</string>

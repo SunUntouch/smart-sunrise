@@ -131,14 +131,16 @@ class RemoteNotifications(
                 manager.cancel(commandId, NotificationIds.REMOTE_APPROVAL)
                 executor.reject(commandId)
             }
-            ACTION_UNDO -> if (executor.undo(commandId)) {
-                manager.cancel(commandId, NotificationIds.REMOTE_CHANGE)
-            } else {
-                val failed = builder(R.string.remote_changed_title, context.getString(R.string.remote_undo_failed)).build()
-                post(NotificationIds.REMOTE_CHANGE, commandId, failed)
+            ACTION_UNDO -> when (executor.undo(commandId)) {
+                UndoResult.UNDONE -> manager.cancel(commandId, NotificationIds.REMOTE_CHANGE)
+                UndoResult.CHANGED_SINCE -> showNotUndone(commandId, R.string.remote_undo_changed_since)
+                UndoResult.FAILED -> showNotUndone(commandId, R.string.remote_undo_failed)
             }
         }
     }
+
+    private fun showNotUndone(commandId: String, textRes: Int) =
+        post(NotificationIds.REMOTE_CHANGE, commandId, builder(R.string.remote_changed_title, context.getString(textRes)).build())
 
     private fun nowMillis(): Long = now().toInstant().toEpochMilli()
 

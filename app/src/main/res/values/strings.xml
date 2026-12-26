@@ -1022,6 +1022,7 @@
     <string name="remote_changed_alarm_delete">%1$s deleted “%2$s”</string>
     <string name="remote_undo">Undo</string>
     <string name="remote_undo_failed">Could not undo, the alarm stays as it is.</string>
+    <string name="remote_undo_changed_since">Nothing undone: the alarm was changed or deleted since then.</string>
     <string name="remote_waiting_title">Allow on the phone?</string>
     <string name="remote_waiting_alarm_enable">%1$s wants to switch on “%2$s”</string>
     <string name="remote_waiting_alarm_disable">%1$s wants to switch off “%2$s”</string>

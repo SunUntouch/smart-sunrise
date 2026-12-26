@@ -284,6 +284,18 @@ data class RemoteSnapshot(
     val takenAt: Long,
 )
 
+/** What came of [RemoteCommandExecutor.undo]. */
+enum class UndoResult {
+    /** The alarm is back as it was before the command. */
+    UNDONE,
+
+    /** The alarm was changed or deleted after the command, so nothing was undone, as that change would be lost. */
+    CHANGED_SINCE,
+
+    /** Nothing was undone: the command can no longer be undone, or an error came up. */
+    FAILED,
+}
+
 /**
  * A change by the remote control that went through and can be undone, for the notification that tells about it.
  *

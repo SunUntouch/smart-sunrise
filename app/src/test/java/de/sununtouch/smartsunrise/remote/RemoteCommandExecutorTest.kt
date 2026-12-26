@@ -615,10 +615,10 @@ class RemoteCommandExecutorTest {
         assertEquals(RemoteStatus.DONE, run(op, args(id), id = "undo-$op").status)
         assertNotEquals(before, harness.fingerprint())
 
-        assertTrue(executor.undo("undo-$op"))
+        assertEquals(UndoResult.UNDONE, executor.undo("undo-$op"))
         assertEquals(alarm, repository.get(id))
         assertEquals(before, harness.fingerprint())
-        assertFalse(executor.undo("undo-$op"))
+        assertEquals(UndoResult.FAILED, executor.undo("undo-$op"))
     }
 
     @Test
@@ -646,7 +646,7 @@ class RemoteCommandExecutorTest {
         val before = harness.fingerprint()
         run("alarm.create", mapOf("time" to "08:00"), id = "made")
 
-        assertTrue(executor.undo("made"))
+        assertEquals(UndoResult.UNDONE, executor.undo("made"))
 
         assertEquals(before, harness.fingerprint())
     }
@@ -657,7 +657,7 @@ class RemoteCommandExecutorTest {
         run("alarm.update", mapOf("alarmId" to id, "name" to "Renamed"), id = "late")
         harness.now = harness.now.plusHours(1)
 
-        assertFalse(executor.undo("late"))
+        assertEquals(UndoResult.FAILED, executor.undo("late"))
         assertEquals("Renamed", repository.get(id)!!.name)
     }
 
@@ -668,7 +668,7 @@ class RemoteCommandExecutorTest {
         harness.controller.setLock(id, AlarmLock.FULL)
         val before = harness.fingerprint()
 
-        assertFalse(executor.undo("then-locked"))
+        assertEquals(UndoResult.CHANGED_SINCE, executor.undo("then-locked"))
 
         assertEquals(before, harness.fingerprint())
     }
@@ -755,5 +755,24 @@ class RemoteCommandExecutorTest {
         assertEquals(LocalDate.of(2026, 6, 1), after.skippedDate)
         // Skipped today, so the new time rings tomorrow.
         assertEquals(harness.now.plusDays(1).withHour(6).withMinute(45).toInstant(), after.plannedWakeAt)
+    }
+
+    @Test
+    fun undoKeepsASkipThatCameInAfterTheCommandReadTheAlarm() = runTest {
+        val id = addAlarm()
+        val reading = AlarmRepository(InterruptingDao(harness.database.alarmDao()) { harness.controller.skipNextRun(id) })
+        val executor = RemoteCommandExecutor(
+            harness.controller,
+            reading,
+            harness.runPort,
+            RemoteStateStore(harness.directory),
+            { harness.settings },
+        ) { harness.now }
+        executor.execute(harness.command("alarm.update", mapOf("alarmId" to id, "time" to "06:45"), id = "earlier"))
+
+        assertEquals(UndoResult.UNDONE, executor.undo("earlier"))
+
+        assertEquals(LocalTime.of(7, 0), repository.get(id)!!.time)
+        assertEquals(LocalDate.of(2026, 6, 1), repository.get(id)!!.skippedDate)
     }
 }

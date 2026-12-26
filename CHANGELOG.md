@@ -44,6 +44,8 @@ version scheme existed.
   reached are no longer reported as done
 - Remote control: reading no longer pushes changes out of the log. It keeps the last 200 changes and, apart from them, the
   last 50 reads
+- Remote control: Undo no longer overwrites what was changed after the command, on the phone or by another command. It then
+  undoes nothing and says so. A change from before this update can no longer be undone
 - Remote control: if its saved state is damaged, the log no longer holds the names and times of alarms from it
 - The stopwatch stands in the middle of an upright screen again, with its buttons at the bottom. The first lap moves the
   time to the top to make room for the laps
