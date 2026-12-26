@@ -615,7 +615,10 @@ class RunInServiceTest {
 
     @Test
     fun `an alarm that goes off in the moment a backup replaces it still shows its light, rings and snoozes`() {
-        val id = runBlocking { app.container.alarmController.create(alarm(minutesAhead = 10).copy(name = "Old", repeatDays = DayOfWeek.entries.toSet())) }
+        // The clock of the service goes 11 minutes ahead of the one the snooze is planned with. A snooze no longer than that
+        // is over at once, and the test can miss it (smart-sunrise#196).
+        val old = alarm(minutesAhead = 10).copy(name = "Old", repeatDays = DayOfWeek.entries.toSet(), snoozeMinutes = 60)
+        val id = runBlocking { app.container.alarmController.create(old) }
         val wake = NextAlarmCalculator.next(stored(id), ZonedDateTime.now())
         replaceAlarms()
 
@@ -629,7 +632,7 @@ class RunInServiceTest {
         waitForPhase(RunPhase.RINGING)
         SunriseService.snooze(app, id)
         waitUntil("the snooze") { store.runningAlarm.value?.status?.kind?.name.orEmpty().startsWith("SNOOZED") }
-        clockJump = Duration.ofMinutes(30)
+        clockJump = Duration.ofMinutes(80)
         pass(Duration.ofSeconds(11))
         waitForPhase(RunPhase.RINGING)
 
