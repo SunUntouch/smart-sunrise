@@ -797,6 +797,8 @@
     <string name="alarm_loss_title">Wecker verloren</string>
     <string name="alarm_loss_text">Die Datei mit deinen Weckern war beschädigt, deshalb sind alle Wecker weg. Spiele eine Sicherung ein oder lege sie neu an. Bis du hier entscheidest, pausiert die tägliche Sicherung, und schon geplante Wecker können noch mit dem Systemton klingeln.</string>
     <string name="alarm_loss_open_last_backup">Letzte Sicherung ansehen</string>
+    <string name="template_loss_title">Vorlagen verloren</string>
+    <string name="template_loss_text">Die Datei mit deinen Vorlagen war beschädigt, deshalb sind deine gespeicherten Vorlagen weg. Auf deine Wecker hat das keinen Einfluss. Um die Vorlagen zurückzuholen, spiele eine Sicherung ein und wähle „Nur Vorlagen“. Bis du hier entscheidest, pausiert die tägliche Sicherung.</string>
     <string name="alarm_loss_notification_text">Die Datei mit deinen Weckern war beschädigt. Öffne die App, um eine Sicherung einzuspielen oder die Wecker neu anzulegen.</string>
     <string name="restore_interrupted_title">Einspielen unterbrochen</string>
     <string name="restore_interrupted_text">Die App wurde beendet, während sie eine Sicherung eingespielt hat. Vielleicht fehlt etwas davon. Prüfe deine Wecker, Vorlagen und Einstellungen und spiele die Sicherung noch einmal ein, falls etwas fehlt. Bis du das hier bestätigst, pausiert die tägliche Sicherung.</string>
@@ -891,6 +893,8 @@
     </plurals>
     <string name="backup_add">Hinzufügen</string>
     <string name="backup_add_text">Wecker und Vorlagen kommen zu deinen dazu. Einen Wecker, den du schon hast, gibt es danach doppelt. Einstellungen und Spielstände bleiben, wie sie sind.</string>
+    <string name="backup_templates_only">Nur Vorlagen</string>
+    <string name="backup_templates_only_text">Fügt fehlende Vorlagen hinzu. Alles andere bleibt, wie es ist.</string>
     <string name="backup_replace">Alles ersetzen</string>
     <string name="backup_replace_text">Löscht deine Wecker, auch gesperrte, deine Vorlagen, Einstellungen und Spielstände und übernimmt die aus der Datei.</string>
     <string name="backup_replace_confirm">Ersetzen</string>
@@ -920,6 +924,12 @@
     <string name="backup_export_failed">Sicherung nicht gespeichert</string>
     <string name="backup_export_failed_text">Die Datei konnte nicht geschrieben werden und ist vielleicht unvollständig. Versuche es an einem anderen Ort.</string>
     <string name="backup_imported">Sicherung eingespielt</string>
+    <plurals name="backup_templates_added">
+        <item quantity="one">%d Vorlage hinzugefügt.</item>
+        <item quantity="other">%d Vorlagen hinzugefügt.</item>
+    </plurals>
+    <string name="backup_templates_rest_known">Die übrigen aus dieser Datei hast du schon.</string>
+    <string name="backup_templates_all_known">Du hast schon alle Vorlagen aus dieser Datei.</string>
     <string name="backup_not_imported">Es wurde nichts geändert</string>
     <string name="backup_error_unreadable">Die Datei konnte nicht gelesen werden. Kopiere sie am besten zuerst auf dieses Handy.</string>
     <string name="backup_error_too_large">Die Datei ist zu groß für eine Sicherung von Smart Sunrise.</string>

@@ -26,6 +26,9 @@ version scheme existed.
 - If the phone damages the file with the alarms, they no longer vanish without a word: a notification and a card in the
   alarm list tell you, a copy of the damaged file is kept, and a run that was already planned still rings, with the system
   sound. The card opens the last daily backup that holds alarms
+- If the phone damages the file with your templates, a card in the alarm list tells you, and the daily backup pauses until
+  you have decided what to do. Restoring a backup now also offers "Only templates": it adds the templates that you do not
+  have and leaves alarms, settings and scores as they are, even while an alarm is running
 - Daily backup: backups without any alarm no longer push out the last one with alarms. After a loss of all alarms, the
   daily backup pauses until you have decided what to do
 - Daily backup: a file left unfinished because the phone ended the app is deleted with the next backup

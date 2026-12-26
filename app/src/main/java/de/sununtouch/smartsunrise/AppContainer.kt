@@ -15,10 +15,11 @@ import de.sununtouch.smartsunrise.backup.AutoExporter
 import de.sununtouch.smartsunrise.backup.BackupManager
 import de.sununtouch.smartsunrise.backup.BackupTransfer
 import de.sununtouch.smartsunrise.backup.DocumentFolders
+import de.sununtouch.smartsunrise.backup.ImportMode
 import de.sununtouch.smartsunrise.backup.RestoreMark
 import de.sununtouch.smartsunrise.data.AlarmDatabase
-import de.sununtouch.smartsunrise.data.AlarmLoss
 import de.sununtouch.smartsunrise.data.AlarmRepository
+import de.sununtouch.smartsunrise.data.DatabaseLoss
 import de.sununtouch.smartsunrise.data.KeepDamagedDatabase
 import de.sununtouch.smartsunrise.data.SettingsRepository
 import de.sununtouch.smartsunrise.data.settingsCorruptionHandler
@@ -48,7 +49,10 @@ class AppContainer(context: Context) {
     private val deviceProtectedContext = appContext.createDeviceProtectedStorageContext()
 
     /** Whether the alarms were lost with a damaged database, until the user has answered the card about it. */
-    val alarmLoss by lazy { AlarmLoss(File(deviceProtectedContext.filesDir, "alarms.lost")) }
+    val alarmLoss by lazy { DatabaseLoss(File(deviceProtectedContext.filesDir, "alarms.lost"), what = "alarms") }
+
+    /** The same for the templates. Found once they are read, which the alarm list and every backup do. */
+    val templateLoss by lazy { DatabaseLoss(File(deviceProtectedContext.filesDir, "templates.lost"), what = "templates") }
 
     /** Whether restoring a backup was cut off by the end of the process, until the user has answered the card about it. */
     val restoreMark by lazy { RestoreMark(File(deviceProtectedContext.filesDir, "restore.running")) }
@@ -65,7 +69,7 @@ class AppContainer(context: Context) {
     val templateRepository by lazy {
         TemplateRepository(
             Room.databaseBuilder(appContext, TemplateDatabase::class.java, "templates.db")
-                .openHelperFactory(KeepDamagedDatabase())
+                .openHelperFactory(KeepDamagedDatabase(onDamaged = templateLoss::report))
                 .build()
                 .alarmDao(),
         )
@@ -107,6 +111,7 @@ class AppContainer(context: Context) {
             isRunActive = { alarmRunStore.runningAlarmId.value != null },
             appPackage = appContext.packageName,
             onAlarmsImported = alarmLoss::close,
+            onTemplatesImported = templateLoss::close,
         )
     }
 
@@ -120,6 +125,8 @@ class AppContainer(context: Context) {
             openInput = { appContext.contentResolver.openInputStream(it) },
             // Truncating, as a provider may hand out an existing file, whose longer rest would break the JSON.
             openOutput = { appContext.contentResolver.openOutputStream(it, "wt") },
+            // Whoever lost only the templates would get every alarm twice by adding everything.
+            suggestedMode = { if (templateLoss.isOpen.value && !alarmLoss.isOpen.value) ImportMode.TEMPLATES else ImportMode.ADD },
         )
     }
 
@@ -133,7 +140,7 @@ class AppContainer(context: Context) {
                 if (isShown) AutoExportNotification.show(appContext) else AutoExportNotification.hide(appContext)
             },
             // After an import that was cut off, a backup would hold a mix of the old and the restored state.
-            isPaused = { alarmLoss.isOpen.value || restoreMark.isInterrupted.value },
+            isPaused = { alarmLoss.isOpen.value || templateLoss.isOpen.value || restoreMark.isInterrupted.value },
         )
     }
 

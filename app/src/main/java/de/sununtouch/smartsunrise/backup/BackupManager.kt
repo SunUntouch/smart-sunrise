@@ -22,6 +22,12 @@ enum class ImportMode {
     /** Adds the alarms with new IDs and the templates. Settings, scores and records stay as they are. */
     ADD,
 
+    /**
+     * Adds the templates that are not there yet, after a loss of only these (smart-sunrise#187). Nothing else is touched.
+     * Offered only for a file with templates.
+     */
+    TEMPLATES,
+
     /** Replaces all alarms, locked ones too, templates, settings, scores and records with those of the file. */
     REPLACE,
 }
@@ -29,6 +35,14 @@ enum class ImportMode {
 /** The outcome of an import. */
 sealed interface ImportResult {
     data class Done(val alarms: Int, val templates: Int) : ImportResult
+
+    /**
+     * The outcome of [ImportMode.TEMPLATES].
+     *
+     * @property added How many templates are new.
+     * @property known How many of the file were there already.
+     */
+    data class TemplatesDone(val added: Int, val known: Int) : ImportResult
 
     /** An alarm rings, shows its light or snoozes. Nothing was changed, as the run must not lose its alarm. */
     data object RunActive : ImportResult
@@ -50,6 +64,7 @@ class WrittenBackup(val bytes: ByteArray, val alarmCount: Int)
  * points those of the file there, as a debug build has a package of its own.
  * @param restoreMark Remembers an import until it has ended.
  * @param onAlarmsImported Called after an import that brought alarms, which settles a loss of the alarms.
+ * @param onTemplatesImported The same for templates.
  */
 class BackupManager(
     private val alarmRepository: AlarmRepository,
@@ -61,6 +76,7 @@ class BackupManager(
     private val isRunActive: () -> Boolean,
     private val appPackage: String = BuildConfig.APPLICATION_ID,
     private val onAlarmsImported: () -> Unit = {},
+    private val onTemplatesImported: () -> Unit = {},
     private val now: () -> Instant = Instant::now,
 ) {
     private val oneAtATime = Mutex()
@@ -98,20 +114,41 @@ class BackupManager(
      * without its system alarm, see [AlarmController.import]. If the process ends in between, [RestoreMark] tells the next
      * start.
      *
+     * [ImportMode.TEMPLATES] is allowed during a run and a snooze as well: a run reads its alarm and the settings, never
+     * the templates, so there is nothing that it could lose.
+     *
      * An import that has begun goes on to its end even if its caller is cancelled.
      */
     suspend fun import(file: BackupFile, mode: ImportMode): ImportResult = oneAtATime.withLock {
         withContext(NonCancellable) {
             // Prepared once more, as the time of a one-time alarm may have passed while the user was choosing.
             val backup = prepare(file).forPackage(appPackage)
-            // Asked again when the alarms are exchanged. Here it only spares changing the rest for nothing.
-            if (isAnyActive(alarmRepository.alarms.first())) refused() else takeOver(backup, mode)
+            when {
+                mode == ImportMode.TEMPLATES -> addTemplates(backup.templates)
+                // Asked again when the alarms are exchanged. Here it only spares changing the rest for nothing.
+                isAnyActive(alarmRepository.alarms.first()) -> refused()
+                else -> takeOver(backup, mode)
+            }
         }
     }
 
     private fun refused(): ImportResult {
         AppLog.i(TAG, "Import refused, an alarm is running or snoozing")
         return ImportResult.RunActive
+    }
+
+    private suspend fun addTemplates(templates: List<Alarm>): ImportResult {
+        restoreMark.begin()
+        val added = try {
+            // One transaction, so there is nothing to put back after a failure.
+            templateRepository.addMissing(templates)
+        } finally {
+            // Never everything, so an interruption from before stays open: alarms or settings may be missing since.
+            restoreMark.end(isComplete = false)
+        }
+        AppLog.i(TAG, "Import of templates only, $added of ${templates.size} were missing")
+        if (templates.isNotEmpty()) onTemplatesImported()
+        return ImportResult.TemplatesDone(added = added, known = templates.size - added)
     }
 
     private suspend fun takeOver(backup: BackupFile, mode: ImportMode): ImportResult {
@@ -135,6 +172,7 @@ class BackupManager(
         }
         if (!isComplete) return refused()
         if (backup.alarms.isNotEmpty()) onAlarmsImported()
+        if (backup.templates.isNotEmpty()) onTemplatesImported()
         return ImportResult.Done(alarms = backup.alarms.size, templates = backup.templates.size)
     }
 

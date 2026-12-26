@@ -6,7 +6,9 @@ import androidx.room.Room
 import androidx.test.core.app.ApplicationProvider
 import de.sununtouch.smartsunrise.alarm.AlarmController
 import de.sununtouch.smartsunrise.alarm.AlarmScheduler
+import de.sununtouch.smartsunrise.data.AlarmDao
 import de.sununtouch.smartsunrise.data.AlarmDatabase
+import de.sununtouch.smartsunrise.data.AlarmEntity
 import de.sununtouch.smartsunrise.data.AlarmRepository
 import de.sununtouch.smartsunrise.data.SettingsRepository
 import de.sununtouch.smartsunrise.data.TemplateDatabase
@@ -22,7 +24,9 @@ import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.onStart
 import kotlinx.coroutines.job
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeout
@@ -57,9 +61,13 @@ class AutoExporterTest {
     private val shown: MutableList<Boolean> = Collections.synchronizedList(mutableListOf())
     private var now = Instant.parse("2026-12-17T11:00:00Z")
     private var isPaused = false
+
+    /** Runs before the templates are read. */
+    private var onRead: () -> Unit = {}
     private lateinit var alarmDatabase: AlarmDatabase
     private lateinit var templateDatabase: TemplateDatabase
     private lateinit var alarms: AlarmRepository
+    private lateinit var templates: TemplateRepository
     private lateinit var settings: SettingsRepository
     private lateinit var exporter: AutoExporter
 
@@ -67,6 +75,10 @@ class AutoExporterTest {
         override fun schedule(run: ScheduledRun) = Unit
 
         override fun cancel(alarmId: Long) = Unit
+    }
+
+    private inner class ReadingDao(private val real: AlarmDao) : AlarmDao by real {
+        override fun observeAll(): Flow<List<AlarmEntity>> = real.observeAll().onStart { onRead() }
     }
 
     /** Folders in memory, with the access of the app to them. */
@@ -114,11 +126,12 @@ class AutoExporterTest {
         alarmDatabase = Room.inMemoryDatabaseBuilder(context, AlarmDatabase::class.java).build()
         templateDatabase = Room.inMemoryDatabaseBuilder(context, TemplateDatabase::class.java).build()
         alarms = AlarmRepository(alarmDatabase.alarmDao())
+        templates = TemplateRepository(ReadingDao(templateDatabase.alarmDao()))
         val settingsFile = folder.newFile("settings.preferences_pb").also { it.delete() }
         settings = SettingsRepository(PreferenceDataStoreFactory.create(scope = scope) { settingsFile })
         val manager = BackupManager(
             alarmRepository = alarms,
-            templateRepository = TemplateRepository(templateDatabase.alarmDao()),
+            templateRepository = templates,
             settingsRepository = settings,
             alarmController = AlarmController(alarms, NoScheduler),
             restoreMark = RestoreMark(File(folder.root, "restore.running")),
@@ -192,8 +205,9 @@ class AutoExporterTest {
         assertEquals(folders.files.keys.toList(), settings.autoExportFiles())
     }
 
-    private fun alarmsIn(file: String) =
-        (BackupJson.read(folders.files.getValue(file).inputStream()) as BackupReadResult.Success).backup.alarms.map { it.name }
+    private fun backupIn(file: String) = (BackupJson.read(folders.files.getValue(file).inputStream()) as BackupReadResult.Success).backup
+
+    private fun alarmsIn(file: String) = backupIn(file).alarms.map { it.name }
 
     @Test
     fun `backups without alarms never push out the last one with alarms`() = runBlocking {
@@ -232,8 +246,28 @@ class AutoExporterTest {
     }
 
     @Test
+    fun `a loss that the backup itself finds pushes out nothing, and the last one before it is offered`() = runBlocking {
+        templates.add(Alarm(name = "Early shift", time = LocalTime.of(5, 0)))
+        chooseAndWait(CLOUD)
+        exportFor(days = 6)
+        val before = folders.files.keys.toList()
+
+        // What reading a damaged file does: an empty one takes its place, and the loss is open.
+        onRead = {
+            templateDatabase.clearAllTables()
+            isPaused = true
+        }
+        exportFor(days = 10)
+
+        assertEquals(before, folders.files.keys.toList())
+        assertEquals(before.last(), exporter.last())
+        assertEquals(listOf("Early shift"), backupIn(before.last()).templates.map { it.name })
+    }
+
+    @Test
     fun `there is no backup to restore while the daily backup is off`() = runBlocking {
         assertEquals(null, exporter.lastWithAlarms())
+        assertEquals(null, exporter.last())
         alarms.add(Alarm(name = "Work", time = LocalTime.of(6, 45)))
         chooseAndWait(CLOUD)
         assertEquals(folders.files.keys.single(), exporter.lastWithAlarms())
@@ -242,6 +276,7 @@ class AutoExporterTest {
         awaitState { !it.isOn }
 
         assertEquals(null, exporter.lastWithAlarms())
+        assertEquals(null, exporter.last())
     }
 
     @Test

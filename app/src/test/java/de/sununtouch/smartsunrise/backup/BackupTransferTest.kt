@@ -57,6 +57,7 @@ class BackupTransferTest {
     private lateinit var transfer: BackupTransfer
 
     private var isRunActive = false
+    private var suggestedMode = ImportMode.ADD
     private var written = ByteArrayOutputStream()
     private var input: () -> InputStream? = { written.toByteArray().inputStream() }
     private var output: () -> OutputStream? = { written }
@@ -84,7 +85,7 @@ class BackupTransferTest {
             appVersion = "1.0.0",
             isRunActive = { isRunActive },
         )
-        transfer = BackupTransfer(manager, scope, openInput = { input() }, openOutput = { output() })
+        transfer = BackupTransfer(manager, scope, openInput = { input() }, openOutput = { output() }, suggestedMode = { suggestedMode })
     }
 
     @After
@@ -139,6 +140,36 @@ class BackupTransferTest {
         val preview = (settled() as BackupState.Choosing).backup.preview
         assertEquals(1, preview.passedAlarms)
         assertEquals(0, preview.unreadableAlarms)
+    }
+
+    private suspend fun suggestedFor(templates: String): ImportMode {
+        input = { """{"format": "${BackupJson.FORMAT}", "version": 1, "templates": [$templates]}""".byteInputStream() }
+        transfer.open(file)
+        return (settled() as BackupState.Choosing).suggestedMode.also { transfer.close() }
+    }
+
+    @Test
+    fun `only the templates are suggested when they are missing and the file holds some`() = runBlocking {
+        assertEquals(ImportMode.ADD, suggestedFor("""{"minuteOfDay": 400}"""))
+
+        suggestedMode = ImportMode.TEMPLATES
+
+        assertEquals(ImportMode.TEMPLATES, suggestedFor("""{"minuteOfDay": 400}"""))
+        assertEquals(ImportMode.ADD, suggestedFor(""))
+    }
+
+    @Test
+    fun `importing only the templates tells how many are new`() = runBlocking {
+        input = { """{"format": "${BackupJson.FORMAT}", "version": 1, "alarms": [{"minuteOfDay": 400}], "templates": [{"minuteOfDay": 400}]}""".byteInputStream() }
+
+        listOf(BackupOutcome.TemplatesImported(added = 1, known = 0), BackupOutcome.TemplatesImported(added = 0, known = 1)).forEach { outcome ->
+            transfer.open(file)
+            settled()
+            transfer.import(ImportMode.TEMPLATES)
+            assertEquals(BackupState.Finished(outcome), settled())
+            transfer.close()
+        }
+        assertEquals(emptyList<String>(), names())
     }
 
     @Test
