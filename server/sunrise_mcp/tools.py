@@ -18,7 +18,8 @@ GUARDRAILS = (
     "weniger Tage) wartet bis zu 10 min auf ein Tippen am Handy (Status waiting_for_phone), wenn der nächste Lauf im "
     "Schutzfenster liegt (am Handy eingestellt, Standard 12 h); ebenso aus, aussetzen und löschen, während der Wecker "
     "läuft, und stoppen während des Lichts. Bis dahin ist nichts geändert. Jede Änderung lässt sich am Handy "
-    "rückgängig machen (bis zum nächsten Lauf, höchstens 24 h). Höchstens 20 ändernde Befehle pro Stunde. "
+    "rückgängig machen (bis zum nächsten Lauf, höchstens 24 h, und nur solange der Wecker seitdem nicht wieder geändert "
+    "wurde). Höchstens 20 ändernde Befehle pro Stunde. "
     "Bei not_reached oder expired hat sich am Handy nichts geändert. Nichts wird automatisch wiederholt. "
     "Berichte den Status ehrlich: nur done heißt ausgeführt."
 )
@@ -47,7 +48,15 @@ REASON_TEXT = {
     "not_running": "dieser Wecker läuft gerade nicht, nichts geändert",
     "run_passed": "der gemeinte Lauf ist schon vorbei, nichts ausgesetzt; vor einem neuen Befehl beim "
                   "Menschen nachfragen",
+    "alarm_off": "dieser Wecker ist ausgeschaltet, es gibt keinen Lauf zum Aussetzen, nichts geändert; mehr ist nicht "
+                 "zu tun, damit er still bleibt",
+    "one_time": "einmaliger Wecker ohne weiteren Lauf, nichts geändert; soll er nicht klingeln, stattdessen "
+                "wecker_ausschalten nehmen",
     "cannot_snooze": "dieser Wecker kann nicht (mehr) schlummern oder klingelt noch nicht",
+    "already_snoozing": "dieser Wecker schlummert schon, die Schlummerzeit wird nicht verlängert, nichts geändert; "
+                        "laufstatus zeigt, bis wann er schlummert",
+    "no_light": "gerade ist kein Licht dieses Weckers an, nichts geändert; soll der Wecker selbst verstummen, "
+                "schlummern oder stoppen nehmen",
     "rejected": "am Handy abgelehnt, nichts geändert",
     "approval_timeout": "niemand hat am Handy getippt, nichts geändert",
     "unknown_command": "das Handy kennt diesen Befehl nicht (mehr)",
@@ -365,7 +374,9 @@ TOOLS = [
          _schema({"id": _ALARM_ID}, ["id"]), _alarm_cmd("alarm.enable")),
     Tool("wecker_ausschalten", 2, "Schaltet einen Wecker aus." + GUARDRAILS,
          _schema({"id": _ALARM_ID}, ["id"]), _alarm_cmd("alarm.disable")),
-    Tool("naechsten_lauf_aussetzen", 2, "Setzt nur den nächsten Lauf eines Weckers aus." + GUARDRAILS,
+    Tool("naechsten_lauf_aussetzen", 2, "Setzt nur den nächsten Lauf eines Weckers aus, der sich wiederholt. "
+         "one_time: ein einmaliger Wecker hat keinen Lauf danach, dafür wecker_ausschalten nehmen. alarm_off: der "
+         "Wecker ist schon aus." + GUARDRAILS,
          _schema({"id": _ALARM_ID}, ["id"]), _alarm_cmd("alarm.skip_next")),
     Tool("aussetzen_zuruecknehmen", 2, "Nimmt das Aussetzen des nächsten Laufs zurück." + GUARDRAILS,
          _schema({"id": _ALARM_ID}, ["id"]), _alarm_cmd("alarm.cancel_skip")),
@@ -380,9 +391,11 @@ TOOLS = [
          _schema({"code": {"type": "string"}}, ["code"]), _wecker_loeschen_bestaetigen),
     Tool("schlummern", 4, "Schlummern für den gerade klingelnden Wecker (id = laufender Wecker). Gilt nie für "
          "einen anderen Wecker. cannot_snooze: dieser Wecker kann nicht (mehr) schlummern "
-         "oder klingelt noch nicht (Licht)." + GUARDRAILS,
+         "oder klingelt noch nicht (Licht). already_snoozing: er schlummert schon, die Zeit wird nicht "
+         "verlängert." + GUARDRAILS,
          _schema({"id": _ALARM_ID}, ["id"]), _alarm_cmd("run.snooze")),
-    Tool("licht_aus", 4, "Beendet das Licht des laufenden Weckers (id = laufender Wecker)." + GUARDRAILS,
+    Tool("licht_aus", 4, "Beendet das Licht des laufenden Weckers (id = laufender Wecker), nicht den Wecker selbst. "
+         "no_light: gerade ist kein Licht an." + GUARDRAILS,
          _schema({"id": _ALARM_ID}, ["id"]), _alarm_cmd("run.end_light")),
     Tool("stoppen", 4, "Stoppt den laufenden Wecker. Hat er eine Aufgabe, wird sie am Handy angefordert "
          "(task_on_phone) und er klingelt weiter, bis sie gelöst ist. Während des Lichts heißt Stoppen, dass er gar "

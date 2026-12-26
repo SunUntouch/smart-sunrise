@@ -37,6 +37,7 @@ FINAL_APP_STATUSES = frozenset({"done", "refused", "task_on_phone", "failed"})
 REASONS = frozenset({
     "invalid", "clock_skew", "expired", "replay", "group_disabled", "rate_limited", "unknown_alarm", "locked",
     "not_running", "run_passed", "cannot_snooze", "rejected", "approval_timeout", "unknown_command",
+    "one_time", "alarm_off", "already_snoozing", "no_light",
 })
 
 _ALARM_ID_ONLY = {"alarm.enable", "alarm.disable", "alarm.skip_next", "alarm.cancel_skip", "alarm.delete",
