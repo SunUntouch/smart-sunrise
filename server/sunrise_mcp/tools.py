@@ -61,13 +61,18 @@ REASON_TEXT = {
                 "schlummern oder stoppen nehmen",
     "rejected": "am Handy abgelehnt, nichts geändert",
     "approval_timeout": "niemand hat am Handy getippt, nichts geändert",
-    "unknown_command": "das Handy kennt diesen Befehl nicht (mehr)",
+    "unknown_command": "das Handy kennt den Befehl nicht, nach dem gefragt wurde: nicht ausgeführt oder nicht mehr im "
+                       "Protokoll des Handys",
 }
 
 UNKNOWN_WAITING = ("wartet, Ausgang unbekannt: keine Nachricht vom Handy nach 10 min. Wird nie automatisch "
                    "wiederholt, bitte am Handy nachsehen")
-UNKNOWN_DELIVERED = ("vom Handy abgeholt, aber kein Ergebnis gekommen: Ausgang unbekannt. Wird nie automatisch "
-                     "wiederholt, bitte am Handy nachsehen")
+UNKNOWN_DELIVERED = ("vom Handy abgeholt, aber kein Ergebnis gekommen: Ausgang unbekannt, vielleicht ist er ausgeführt. "
+                     "Wird nie automatisch wiederholt; nicht noch einmal stellen, sondern mit befehl_status beim Handy "
+                     "nachfragen oder am Handy nachsehen")
+UNKNOWN_ON_PHONE = ("vom Handy abgeholt, aber kein Ergebnis gekommen, und das Handy kennt den Befehl nicht: nicht "
+                    "ausgeführt oder nicht mehr im Protokoll des Handys. Ausgang bleibt unbekannt. Wird nie automatisch wiederholt; "
+                    "vor einem neuen Befehl mit wecker_liste frisch=true oder am Handy nachsehen")
 
 WEEKDAYS = ["Mo", "Di", "Mi", "Do", "Fr", "Sa", "So"]
 
@@ -303,7 +308,8 @@ class SunriseService:
     def status_line(self, record):
         """German one-liner with status and reason of ``record``."""
         if self.queue.outcome_unknown(record):
-            text = UNKNOWN_WAITING if record.status == "waiting_for_phone" else UNKNOWN_DELIVERED
+            text = (UNKNOWN_WAITING if record.status == "waiting_for_phone"
+                    else UNKNOWN_ON_PHONE if record.unknown_on_phone else UNKNOWN_DELIVERED)
         else:
             text = STATUS_TEXT[record.status]
         line = f"Befehl {record.id} ({record.op}): {record.status} – {text}"
@@ -405,7 +411,8 @@ def _befehl_status(service, client, args):
     now = service.queue.clock()
     lines += [f"  {fmt_when(at, now)} {status}" + (f" ({reason})" if reason else "")
               for at, status, reason in record.history]
-    if record.status == "waiting_for_phone" and not service.queue.outcome_unknown(record):
+    lost = record.status == "delivered" and not record.unknown_on_phone
+    if lost or (record.status == "waiting_for_phone" and not service.queue.outcome_unknown(record)):
         question = service.ask(client, "command.status", {"commandId": record.id})
         if question is None:
             lines.append(f"{service.read_limit_text(client)} Der Status oben ist nicht frisch, sondern der letzte "
@@ -477,8 +484,10 @@ TOOLS = [
     Tool("laufstatus", 1, "Ob gerade ein Wecker läuft (Licht, klingelt, schlummert), aus dem letzten Stand.",
          _schema(), _laufstatus),
     Tool("befehl_status", 1, "Lebenslauf eines früheren Befehls (pending, delivered, done, refused, "
-         "waiting_for_phone, task_on_phone, failed, not_reached, expired). Bei waiting_for_phone fragt der Server "
-         "beim Handy nach. not_reached/expired: am Handy hat sich nichts geändert.",
+         "waiting_for_phone, task_on_phone, failed, not_reached, expired). Bei waiting_for_phone und wenn nach "
+         "delivered kein Ergebnis kam, fragt der Server beim Handy nach (höchstens 60 Lesebefehle je Stunde und "
+         "Zugang); danach erneut aufrufen. Ein Befehl ohne Ergebnis kann ausgeführt sein: nicht noch einmal stellen. "
+         "not_reached/expired: am Handy hat sich nichts geändert.",
          _schema({"id": {"type": "string", "description": "Befehls-ID"}}, ["id"]), _befehl_status),
     Tool("protokoll", 1, "Befehle der letzten Stunden (Standard 24) mit Client, Operation und Status.",
          _schema({"stunden": {"type": "number", "minimum": 0, "maximum": 168}}), _protokoll),

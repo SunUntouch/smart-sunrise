@@ -121,6 +121,96 @@ class WaitingTest(unittest.TestCase):
         self.assertIsNone(self.queue.next_for_bridge())
 
 
+class LostResultTest(unittest.TestCase):
+    """The phone is asked for the outcome of a command it fetched and never answered (smart-sunrise#165)."""
+
+    def setUp(self):
+        self.service, self.clock, _ = make_service()
+        self.queue = self.service.queue
+        self.record = self.queue.enqueue("alarm.create", {"time": "06:30"}, "claude")
+        self.queue.next_for_bridge()
+        self.clock.advance(300_000)
+
+    def _status(self):
+        return self.service.call("claude", "befehl_status", {"id": self.record.id})
+
+    def _ask(self):
+        """Ask for the status and fetch the question like the bridge; returns its ID."""
+        self.assertIn("Nachfrage beim Handy gestellt", self._status())
+        question = self.queue.next_for_bridge()
+        self.assertEqual((question["op"], question["args"]), ("command.status", {"commandId": self.record.id}))
+        return question["id"]
+
+    def _phone_knows(self, status, reason=None):
+        """Ask, and let the log of the phone answer with ``status``."""
+        outcome = {"commandId": self.record.id, "status": status, "reason": reason, "at": self.clock.now - 299_000}
+        self.queue.accept_result(result(self._ask(), outcome=outcome))
+
+    def test_outcome_is_taken_over(self):
+        for status, reason in (("done", None), ("refused", "group_disabled"), ("failed", None)):
+            with self.subTest(status=status):
+                self.setUp()
+                self._phone_knows(status, reason)
+                self.assertEqual((self.record.status, self.record.reason), (status, reason))
+                self.assertNotIn("Nachfrage", self._status())
+                self.assertEqual([r.op for r in self.queue.records_since(0)], ["command.status", "alarm.create"],
+                                 "the command itself is never sent again")
+
+    def test_waiting_for_a_tap_is_taken_over_and_asked_on(self):
+        self._phone_knows("waiting_for_phone")
+        self.assertEqual(self.record.status, "waiting_for_phone")
+        self.clock.advance(60_000)
+        self._phone_knows("refused", "rejected")
+        self.assertEqual((self.record.status, self.record.reason), ("refused", "rejected"))
+
+    def test_unknown_command_leaves_the_outcome_open(self):
+        self.queue.accept_result(result(self._ask(), "refused", "unknown_command"))
+        self.assertEqual(self.record.status, "delivered")
+        text = self._status()
+        self.assertIn("nicht ausgeführt oder nicht mehr im Protokoll", text)
+        self.assertIn("Ausgang bleibt unbekannt", text)
+        self.assertNotIn("Nachfrage", text, "the answer would be the same")
+        self.assertIsNone(self.queue.next_for_bridge())
+        # Should the real result come after all, it counts.
+        self.queue.accept_result(result(self.record.id))
+        self.assertIn("done – ausgeführt", self._status())
+
+    def test_lost_answer_to_the_question_is_asked_again(self):
+        self._ask()
+        self.clock.advance(10_000)
+        self._status()
+        self.assertIsNone(self.queue.next_for_bridge(), "the first question is still open")
+        self.clock.advance(200_000)
+        self._ask()
+
+    def test_late_result_after_the_outcome_changes_nothing_but_the_state(self):
+        for late in ("done", "failed", "waiting_for_phone"):
+            with self.subTest(late=late):
+                self.setUp()
+                self._phone_knows("done")
+                history = list(self.record.history)
+                snapshot = {**SNAPSHOT, "takenAt": self.clock.now}
+                self.queue.accept_result(result(self.record.id, late, snapshot=snapshot))
+                self.assertEqual((self.record.status, self.record.history), ("done", history))
+                self.assertEqual(self.queue.snapshot, snapshot)
+                with self.assertRaises(QueueError):
+                    self.queue.accept_result(result(self.record.id))
+
+    def test_late_waiting_result_after_the_same_outcome(self):
+        self._phone_knows("waiting_for_phone")
+        self.queue.accept_result(result(self.record.id, "waiting_for_phone"))
+        self.assertEqual(self.record.status, "waiting_for_phone")
+        self.queue.accept_result(result(self.record.id))
+        self.assertEqual(self.record.status, "done")
+
+    def test_outcome_of_another_command_than_asked_about_is_ignored(self):
+        other = self.queue.enqueue("alarm.enable", {"alarmId": 65}, "claude")
+        self.queue.next_for_bridge()
+        outcome = {"commandId": other.id, "status": "done", "reason": None, "at": self.clock.now}
+        self.queue.accept_result(result(self._ask(), outcome=outcome))
+        self.assertEqual((self.record.status, other.status), ("delivered", "delivered"))
+
+
 class RateLimitTest(unittest.TestCase):
     def test_twenty_changing_commands_per_hour(self):
         service, clock, _ = make_service()

@@ -7,7 +7,8 @@ Life of a command::
        \\--(TTL passed, never fetched)--> not_reached (bridge not seen) | expired (bridge polled, backlog)
 
 Nothing is ever retried. A delivered command without a result and a waiting command without news stay as they are
-and are reported as "outcome unknown".
+and are reported as "outcome unknown". A ``command.status`` question can still bring the outcome of both from the log of
+the phone.
 """
 
 import json
@@ -67,6 +68,10 @@ class CommandRecord:
         self.reason = None
         self.snapshot = None
         self.outcome = None
+        #: The phone was asked about this delivered command and does not know it.
+        self.unknown_on_phone = False
+        #: The final status came from the log of the phone, and the result itself may still turn up.
+        self.settled_by_outcome = False
         self.history = [(command["issuedAt"], "pending", None)]
 
     @property
@@ -206,9 +211,11 @@ class CommandQueue:
         """Take a result from the bridge and return the record it belongs to.
 
         A delivered command takes any result. A ``waiting_for_phone`` command takes a second result with its
-        final status (a repeated ``waiting_for_phone`` changes nothing). A done ``command.status`` answer carries
-        its ``outcome`` over to the waiting command it asks about. Raises :class:`protocol.ProtocolError` or
-        :class:`QueueError` (``unknown`` / ``conflict``).
+        final status (a repeated ``waiting_for_phone`` changes nothing). A ``command.status`` answer carries its
+        ``outcome`` over to the command it asks about, see :meth:`_take_outcome`. The first result that comes after such
+        an outcome is taken without an error, but only its snapshot counts: the log of the phone knows better than a
+        result that was late, which may be an older step or a ``failed`` of the bridge.
+        Raises :class:`protocol.ProtocolError` or :class:`QueueError` (``unknown`` / ``conflict``).
         """
         protocol.validate_result(result)
         with self._cond:
@@ -222,20 +229,37 @@ class CommandQueue:
             if record.status == "delivered":
                 record.set_status(now, result["status"], result["reason"])
                 record.snapshot, record.outcome = snapshot, result["outcome"]
+                record.unknown_on_phone = False
             elif record.status == "waiting_for_phone":
                 if result["status"] != "waiting_for_phone":
                     record.set_status(now, result["status"], result["reason"])
                     record.snapshot = snapshot or record.snapshot
+            elif record.settled_by_outcome:
+                record.settled_by_outcome = False
             else:
                 raise QueueError("conflict", f"command is {record.status}, no result expected")
-            outcome = result["outcome"]
-            if record.op == "command.status" and outcome is not None:
-                target = self._records.get(outcome["commandId"])
-                if (target is not None and target.status == "waiting_for_phone"
-                        and outcome["status"] in protocol.FINAL_APP_STATUSES):
-                    target.set_status(outcome["at"], outcome["status"], outcome["reason"])
+            if record.op == "command.status":
+                self._take_outcome(record.command["args"]["commandId"], result)
             self._cond.notify_all()
             return record
+
+    def _take_outcome(self, command_id, answer):
+        """Carry the ``answer`` to a question about ``command_id`` over to that command.
+
+        A delivered command, whose result got lost, takes any outcome, a waiting one only a final one. When the phone
+        does not know a delivered command, that is noted; its status stays, as nobody knows the outcome.
+        """
+        target, outcome = self._records.get(command_id), answer["outcome"]
+        if target is None:
+            return
+        if outcome is None:
+            if answer["reason"] == "unknown_command" and target.status == "delivered":
+                target.unknown_on_phone = True
+        elif outcome["commandId"] == command_id:
+            final = outcome["status"] in protocol.FINAL_APP_STATUSES
+            if target.status == "delivered" or (target.status == "waiting_for_phone" and final):
+                target.set_status(outcome["at"], outcome["status"], outcome["reason"])
+                target.settled_by_outcome = final
 
     def get(self, command_id):
         """Return the record of ``command_id`` or ``None``."""
@@ -269,7 +293,7 @@ class CommandQueue:
             since = next(at for at, status, _ in reversed(record.history) if status == "waiting_for_phone")
             return now > since + WAITING_LIMIT_MS
         if record.status == "delivered":
-            return now > record.command["expiresAt"] + DELIVERED_LIMIT_MS
+            return record.unknown_on_phone or now > record.command["expiresAt"] + DELIVERED_LIMIT_MS
         return False
 
     def wait_settled(self, command_id, timeout_s):
