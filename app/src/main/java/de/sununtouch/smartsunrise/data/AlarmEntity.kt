@@ -119,6 +119,7 @@ data class AlarmEntity(
     @ColumnInfo(defaultValue = ShaderTuning.DEFAULT_SCALE_NAME) val screenLightPlayScale: String,
     @ColumnInfo(defaultValue = ShaderTuning.DEFAULT_FRAMES_PER_SECOND_TEXT) val screenLightPlayFramesPerSecond: Int,
     @ColumnInfo(defaultValue = "") val screenExtendedEffects: String,
+    val wakeAtAfterRunEpochMillis: Long?,
 )
 
 private const val MINUTES_PER_HOUR = 60
@@ -149,6 +150,7 @@ internal fun Alarm.toEntity() = AlarmEntity(
     ledLeadMinutes = ledLight.leadMinutes,
     snoozedUntilEpochMillis = snoozedUntil?.toEpochMilli(),
     plannedWakeAtEpochMillis = plannedWakeAt?.toEpochMilli(),
+    wakeAtAfterRunEpochMillis = wakeAtAfterRun?.toEpochMilli(),
     ringMinutes = ringing.ringMinutes,
     repeatCount = ringing.repeatCount,
     pauseMinutes = ringing.pauseMinutes,
@@ -276,6 +278,7 @@ internal fun AlarmEntity.toDomain() = Alarm(
     ),
     snoozedUntil = snoozedUntilEpochMillis?.let(Instant::ofEpochMilli),
     plannedWakeAt = plannedWakeAtEpochMillis?.let(Instant::ofEpochMilli),
+    wakeAtAfterRun = wakeAtAfterRunEpochMillis?.let(Instant::ofEpochMilli),
     ringing = RingBehavior(
         ringMinutes = ringMinutes,
         repeatCount = repeatCount,

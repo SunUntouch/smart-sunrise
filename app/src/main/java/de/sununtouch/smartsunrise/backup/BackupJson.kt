@@ -13,7 +13,6 @@ import java.io.ByteArrayOutputStream
 import java.io.IOException
 import java.io.InputStream
 import java.time.DateTimeException
-import java.time.Duration
 import java.time.Instant
 import java.time.ZoneOffset
 import java.time.ZonedDateTime
@@ -80,25 +79,12 @@ data class BackupFile(
      *
      * One that only shows its light stays on, as nobody was woken yet: a file restored before its time must still ring it,
      * and after that, [withPassedAlarmsOff] takes care of it. One that got a new time while it rang stays on as well, as
-     * its planned run is still to come then (smart-sunrise#145).
+     * that is still to come (smart-sunrise#145), also behind a snooze, see [Alarm.wakeAtAfterRun].
      */
     fun withBegunAlarmsOff(now: ZonedDateTime): BackupFile {
-        fun Alarm.hasBegun() = enabled && repeatDays.isEmpty() &&
-            if (snoozedUntil == null) plannedWakeAt?.isAfter(now.toInstant()) == false else hasRungBefore(now)
+        fun Alarm.hasBegun() = enabled && repeatDays.isEmpty() && !isSetBeyondRun(now.toInstant()) &&
+            (snoozedUntil != null || plannedWakeAt?.isAfter(now.toInstant()) == false)
         return copy(alarms = alarms.map { if (it.hasBegun()) it.copy(enabled = false) else it })
-    }
-
-    /**
-     * Whether the time of this snoozing alarm is the one that it rang at, and not a new one set before the snooze, which
-     * hides the plan for it. Then the time was over a while ago. A new time that is a little earlier than the old one looks
-     * the same, and the alarm goes into the file switched off.
-     */
-    private fun Alarm.hasRungBefore(now: ZonedDateTime): Boolean =
-        !NextAlarmCalculator.next(copy(snoozedUntil = null), now.minus(LONGEST_SNOOZING)).wakeAt.isAfter(now.toInstant())
-
-    private companion object {
-        /** How long after its time an alarm may still snooze to be taken for the same run. */
-        val LONGEST_SNOOZING: Duration = Duration.ofHours(3)
     }
 }
 

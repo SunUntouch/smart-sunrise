@@ -5,9 +5,12 @@ import android.content.Context
 import android.content.Intent
 import android.database.sqlite.SQLiteDiskIOException
 import android.os.Looper
+import android.provider.AlarmClock
+import android.text.format.DateFormat
 import androidx.room.Room
 import androidx.test.core.app.ApplicationProvider
 import de.sununtouch.smartsunrise.AppContainer
+import de.sununtouch.smartsunrise.R
 import de.sununtouch.smartsunrise.SmartSunriseApplication
 import de.sununtouch.smartsunrise.data.AlarmDao
 import de.sununtouch.smartsunrise.data.AlarmDatabase
@@ -35,16 +38,20 @@ import org.robolectric.RobolectricTestRunner
 import org.robolectric.Shadows.shadowOf
 import org.robolectric.android.controller.ServiceController
 import org.robolectric.annotation.Config
+import org.robolectric.shadows.ShadowToast
 import java.time.DayOfWeek
 import java.time.Duration
 import java.time.Instant
 import java.time.LocalTime
+import java.time.ZoneId
 import java.time.ZonedDateTime
+import java.util.Date
 
 /**
  * What a run in the real service leaves planned, with the real database and system alarms (smart-sunrise#145,
  * smart-sunrise#150), that it rings when its alarm or the settings cannot be read (smart-sunrise#147, smart-sunrise#171), and
  * that it rings on time when the clock is set during its light (smart-sunrise#148) or a backup replaces it (smart-sunrise#174).
+ * And what the requests of other apps do to it (smart-sunrise#168).
  */
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [36])
@@ -167,6 +174,46 @@ class RunInServiceTest {
     }
 
     @Test
+    fun `a new time set while ringing survives the end of the app during the snooze`() {
+        val id = runBlocking { app.container.alarmRepository.add(alarm(minutesAhead = 0).copy(snoozeMinutes = 10)) }
+        run(id, ScheduledWake(Instant.now()))
+        waitForPhase(RunPhase.RINGING)
+        moveBy(id, HALF_AN_HOUR)
+        val moved = stored(id).plannedWakeAt!!
+        SunriseService.snooze(app, id)
+        waitUntil("the snooze") { store.runningAlarm.value?.status?.isSnoozed == true }
+
+        service?.destroy()
+        service = null
+        clockJump = Duration.ofMinutes(10)
+        run(id, ScheduledWake(stored(id).snoozedUntil!!))
+        waitForPhase(RunPhase.RINGING)
+        SunriseService.stop(app, id)
+
+        waitUntil("the end of the run") { store.runningAlarmId.value == null }
+        assertRingsAt(id, moved)
+    }
+
+    @Test
+    fun `a ringing one-time alarm that another app sets again rings the next day as well`() {
+        val id = runBlocking { app.container.alarmRepository.add(alarm(minutesAhead = 0)) }
+        run(id, ScheduledWake(Instant.now()))
+        waitForPhase(RunPhase.RINGING)
+
+        val time = stored(id).time
+        val request = Intent(AlarmClock.ACTION_SET_ALARM)
+            .putExtra(AlarmClock.EXTRA_HOUR, time.hour)
+            .putExtra(AlarmClock.EXTRA_MINUTES, time.minute)
+            .putExtra(AlarmClock.EXTRA_SKIP_UI, true)
+        Robolectric.buildActivity(AlarmClockIntentActivity::class.java, request).create()
+        waitUntil("the new plan") { stored(id).plannedWakeAt != null }
+        SunriseService.stop(app, id)
+
+        waitUntil("the end of the run") { store.runningAlarmId.value == null }
+        assertRingsAt(id, ZonedDateTime.now().toLocalDate().plusDays(1).atTime(time).atZone(ZoneId.systemDefault()).toInstant())
+    }
+
+    @Test
     fun `a ringing repeating alarm has its next day planned already`() {
         val everyDay = alarm(minutesAhead = 0).copy(repeatDays = DayOfWeek.entries.toSet())
         val id = runBlocking { app.container.alarmRepository.add(everyDay) }
@@ -180,16 +227,19 @@ class RunInServiceTest {
         assertNotEquals(null, alarmManager.nextAlarmClock)
     }
 
+    /** The clock went forward, so the stored run and its system alarm are due while the service still waits. */
+    private fun ringNow(id: Long) {
+        val due = Instant.now()
+        runBlocking { app.container.alarmRepository.update(stored(id).copy(plannedWakeAt = due)) }
+        run(id, ScheduledWake(due))
+        waitForPhase(RunPhase.RINGING)
+    }
+
     @Test
     fun `the system alarm at the wake-up time rings a run still in its light`() {
         val id = startLight(alarm(minutesAhead = 20))
-        // The clock went forward, so the stored run and its system alarm are due while the service still waits.
-        val due = Instant.now()
-        runBlocking { app.container.alarmRepository.update(stored(id).copy(plannedWakeAt = due)) }
+        ringNow(id)
 
-        run(id, ScheduledWake(due))
-
-        waitForPhase(RunPhase.RINGING)
         SunriseService.stop(app, id)
         waitUntil("the end of the run") { store.runningAlarmId.value == null }
         assertEquals("a one-time alarm is done", false, stored(id).enabled)
@@ -404,6 +454,74 @@ class RunInServiceTest {
         waitUntil("the end of the run") { store.runningAlarmId.value == null }
         waitUntil("the system alarms to go") { alarmManager.nextAlarmClock == null }
         assertEquals(listOf("New"), runBlocking { app.container.alarmRepository.alarms.first() }.map { it.name })
+    }
+
+    /** What another app or a voice assistant sends, and the message the app answers with. */
+    private fun request(action: String): String? {
+        ShadowToast.reset()
+        Robolectric.buildActivity(AlarmClockIntentActivity::class.java, Intent(action)).create()
+        return ShadowToast.getTextOfLatestToast()
+    }
+
+    private fun stillRingsAt(wakeAt: Instant): String =
+        app.getString(R.string.notification_run_light_ended, DateFormat.getTimeFormat(app).format(Date.from(wakeAt)))
+
+    @Test
+    fun `another app that stops an alarm during its light ends only the light`() {
+        val id = startLight(alarm(minutesAhead = 20).copy(dismissTask = DismissTask(DismissTaskKind.MATH)))
+        val wakeAt = stored(id).plannedWakeAt!!
+
+        assertEquals(stillRingsAt(wakeAt), request(AlarmClock.ACTION_DISMISS_ALARM))
+        waitUntil("the end of the light") { store.runningAlarm.value?.status?.kind == RunStatusKind.LIGHT_ENDED }
+        assertEquals(null, store.activeRun.value)
+
+        // With the light off, nothing is published any more, but the alarm still has to ring.
+        assertEquals(stillRingsAt(wakeAt), request(AlarmClock.ACTION_DISMISS_ALARM))
+        pass(Duration.ofSeconds(1))
+        assertEquals(id, store.runningAlarmId.value)
+        assertRingsAt(id, wakeAt)
+        clockJump = Duration.ofMinutes(21)
+        pass(Duration.ofSeconds(11))
+        waitForPhase(RunPhase.RINGING)
+    }
+
+    @Test
+    fun `another app cannot snooze an alarm that has not rung yet`() {
+        val id = startLight(alarm(minutesAhead = 20))
+        val before = stored(id)
+
+        assertEquals(app.getString(R.string.external_nothing_ringing), request(AlarmClock.ACTION_SNOOZE_ALARM))
+        // A snooze that comes in all the same, such as one from a button of a run before.
+        SunriseService.snooze(app, id)
+        waitUntil("the snooze to arrive") { shadowOf(app).peekNextStartedService() == null }
+        pass(Duration.ofSeconds(1))
+
+        assertEquals(RunPhase.LIGHT, store.activeRun.value?.phase)
+        assertEquals(before, stored(id))
+    }
+
+    @Test
+    fun `another app stops an alarm that rings or snoozes, with its light on or in the dark`() {
+        for (snooze in listOf(null, RunStatusKind.SNOOZED, RunStatusKind.SNOOZED_WITH_LIGHT)) {
+            val id = startLight(alarm(minutesAhead = 10).copy(snoozeKeepsLight = snooze == RunStatusKind.SNOOZED_WITH_LIGHT))
+            ringNow(id)
+            if (snooze != null) {
+                request(AlarmClock.ACTION_SNOOZE_ALARM)
+                waitUntil("$snooze") { store.runningAlarm.value?.status?.kind == snooze }
+            }
+
+            request(AlarmClock.ACTION_DISMISS_ALARM)
+
+            waitUntil("the end of the run after $snooze") { store.runningAlarmId.value == null }
+            assertEquals("on after $snooze", false, stored(id).enabled)
+            service?.destroy()
+            service = null
+        }
+    }
+
+    @Test
+    fun `another app that stops an alarm between two runs hears that nothing rings`() {
+        assertEquals(app.getString(R.string.external_nothing_ringing), request(AlarmClock.ACTION_DISMISS_ALARM))
     }
 
     private companion object {

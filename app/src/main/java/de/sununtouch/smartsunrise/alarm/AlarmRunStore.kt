@@ -110,6 +110,18 @@ class AlarmRunStore {
     var darkSnoozeAlarmId: Long? = null
         internal set
 
+    /** The alarm whose run snoozes, in the dark or with its light on, or null. */
+    @Volatile
+    internal var snoozingAlarmId: Long? = null
+
+    /**
+     * Whether the run of [alarmId] rings or snoozes after it rang. If not, it still has to ring for the first time. The
+     * phase of [activeRun] alone does not tell: a snooze that keeps its light on counts as [RunPhase.LIGHT] there, and
+     * once a light was ended, nothing is published at all.
+     */
+    fun hasRung(alarmId: Long): Boolean = snoozingAlarmId == alarmId ||
+        activeRun.value?.let { it.alarmId == alarmId && it.phase == RunPhase.RINGING } == true
+
     private val mutableRunningAlarm = MutableStateFlow<RunningAlarm?>(null)
 
     /**

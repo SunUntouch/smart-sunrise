@@ -15,6 +15,9 @@ import java.time.ZonedDateTime
  * @property snoozeMinutes Snooze duration. Zero disables snoozing.
  * @property snoozedUntil Pending snooze wake-up time, if any.
  * @property plannedWakeAt Wake-up time of the planned run, used to detect a run that was missed.
+ * @property wakeAtAfterRun Wake-up time that was set while a run of this alarm was in progress, and that the end of that run
+ *   must leave on, see [staysOnAfter]. Null without such a run. Once the moment has come it means nothing any more, so a
+ *   value left behind by a run that never ended does no harm.
  * @property unansweredRuns How many runs in a row ended without any reaction from the user.
  * @property deleteAfterRinging Whether the alarm removes itself once a run has finally ended.
  * @property lock What the alarm is protected from, see [AlarmLock].
@@ -71,6 +74,7 @@ data class Alarm(
     val lock: AlarmLock = AlarmLock.NONE,
     val autoLight: AutoLight = AutoLight(),
     val dismissTask: DismissTask = DismissTask(),
+    val wakeAtAfterRun: Instant? = null,
 ) {
     /** Whether the alarm may go away, by the user or by deleting itself after ringing. */
     val canBeDeleted: Boolean
@@ -84,6 +88,15 @@ data class Alarm(
     val canSnooze: Boolean
         get() = snoozeMinutes > 0 && (snoozeLimit == 0 || snoozeCount < snoozeLimit)
 
+    /** Whether this alarm got a time during its run that is still ahead at [now], see [wakeAtAfterRun]. */
+    fun isSetBeyondRun(now: Instant): Boolean = enabled && wakeAtAfterRun?.isAfter(now) == true
+
+    /**
+     * Whether the end of the run at [wakeAt] leaves this alarm on for the time that was set meanwhile, see [wakeAtAfterRun].
+     * New days during the light may leave the run in progress the next one, which then ends as usual.
+     */
+    fun staysOnAfter(wakeAt: Instant, now: Instant): Boolean = isSetBeyondRun(now) && wakeAtAfterRun != wakeAt
+
     /**
      * A new alarm with all settings of this one but nothing of its runs. It is switched off, so that the two do not ring
      * at the same time before the copy is changed.
@@ -94,6 +107,7 @@ data class Alarm(
         enabled = false,
         snoozedUntil = null,
         plannedWakeAt = null,
+        wakeAtAfterRun = null,
         unansweredRuns = 0,
         lastRotationEffect = null,
         lastRotationDay = null,
@@ -124,6 +138,7 @@ data class Alarm(
             leadSound = pick { leadSound },
             snoozedUntil = pick { snoozedUntil },
             plannedWakeAt = pick { plannedWakeAt },
+            wakeAtAfterRun = pick { wakeAtAfterRun },
             ringing = pick { ringing },
             unansweredRuns = pick { unansweredRuns },
             deleteAfterRinging = pick { deleteAfterRinging },

@@ -4,6 +4,7 @@ import android.content.Intent
 import android.database.sqlite.SQLiteException
 import android.os.Bundle
 import android.provider.AlarmClock
+import android.text.format.DateFormat
 import android.text.format.DateUtils
 import android.widget.Toast
 import androidx.activity.ComponentActivity
@@ -23,14 +24,16 @@ import kotlinx.coroutines.launch
 import java.time.format.DateTimeFormatter
 import java.time.format.FormatStyle
 import java.io.IOException
+import java.util.Date
 
 /**
  * Takes the requests of other apps and voice assistants through the [AlarmClock] intents, as Android has no role for a
  * default alarm app. It shows nothing of its own: it acts, tells what it did in a short message, and opens the app where
  * that is asked for.
  *
- * Stopping and snoozing only reach an alarm or timer that rings already, so that a request can never switch off one
- * that is still to come.
+ * Stopping and snoozing only reach an alarm or timer that rings already or snoozes, so that a request can never switch off
+ * one that is still to come. During the light, a stop ends only the light, like its button, and the alarm still rings
+ * (smart-sunrise#168).
  */
 class AlarmClockIntentActivity : ComponentActivity() {
 
@@ -60,8 +63,8 @@ class AlarmClockIntentActivity : ComponentActivity() {
             AlarmClock.ACTION_SHOW_ALARMS -> open(ROUTE_LIST)
             AlarmClock.ACTION_SET_TIMER -> setTimer(container, request)
             AlarmClock.ACTION_SHOW_TIMERS -> open(ROUTE_TIMER)
-            AlarmClock.ACTION_DISMISS_ALARM -> commandRingingAlarm(container, SunriseService.ACTION_STOP)
-            AlarmClock.ACTION_SNOOZE_ALARM -> commandRingingAlarm(container, SunriseService.ACTION_SNOOZE)
+            AlarmClock.ACTION_DISMISS_ALARM -> dismissAlarm(container.alarmRunStore)
+            AlarmClock.ACTION_SNOOZE_ALARM -> snoozeAlarm(container.alarmRunStore)
             AlarmClock.ACTION_DISMISS_TIMER -> dismissTimer(container)
         }
     }
@@ -119,17 +122,34 @@ class AlarmClockIntentActivity : ComponentActivity() {
     }
 
     /**
-     * Stops or snoozes the alarm that runs. The request names that alarm, so that it does nothing to the next run if the
-     * running one has just ended (smart-sunrise#63).
+     * Stops the alarm that rings or snoozes, after its task if it has one. Before the ringing, it only ends the light. The
+     * request names the alarm, so that it does nothing to the next run if the running one has just ended (smart-sunrise#63).
      */
-    private fun commandRingingAlarm(container: AppContainer, action: String) {
+    private fun dismissAlarm(runStore: AlarmRunStore) {
         // Also a snooze in the dark, which has no alarm screen but still runs.
-        val alarmId = container.alarmRunStore.runningAlarmId.value
-        if (alarmId == null) {
-            say(getString(R.string.external_nothing_ringing))
-            return
+        val alarmId = runStore.runningAlarmId.value
+        val status = runStore.runningAlarm.value?.takeIf { it.alarmId == alarmId }?.status
+        when {
+            alarmId != null && runStore.hasRung(alarmId) -> SunriseService.stop(this, alarmId)
+            // Between two steps of a run, such as right after its end, there is neither a light nor a time to tell.
+            alarmId == null || status == null -> say(getString(R.string.external_nothing_ringing))
+            else -> {
+                // Also with the light off already, as a sound before the alarm may still play.
+                SunriseService.endLight(this, alarmId)
+                val time = DateFormat.getTimeFormat(this).format(Date.from(status.countsTo))
+                say(getString(R.string.notification_run_light_ended, time))
+            }
         }
-        if (action == SunriseService.ACTION_STOP) SunriseService.stop(this, alarmId) else SunriseService.snooze(this, alarmId)
+    }
+
+    /** Snoozes the alarm that rings. One that has not rung yet stays as it is, with its light. */
+    private fun snoozeAlarm(runStore: AlarmRunStore) {
+        val alarmId = runStore.runningAlarmId.value
+        if (alarmId != null && runStore.hasRung(alarmId)) {
+            SunriseService.snooze(this, alarmId)
+        } else {
+            say(getString(R.string.external_nothing_ringing))
+        }
     }
 
     private suspend fun dismissTimer(container: AppContainer) {

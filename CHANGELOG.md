@@ -71,6 +71,12 @@ version scheme existed.
 - A backup written while another one is being restored no longer holds the old and the new alarms together
 - A one-time alarm that rings or snoozes while a backup is written comes back switched off. Restored on the same day, it
   used to ring once more on the next one
+- When another app or a voice assistant stops an alarm during its light, only the light ends and the alarm still rings, as
+  a short message tells. It used to silence the alarm. Snoozing does nothing before the alarm has rung
+- A one-time alarm that is set again for its own time while it rings, by another app or by switching it off and on, stays on
+  for the next day. Stopping used to switch it off
+- A new time set while a one-time alarm rings is also kept if you snooze after that and the phone ends the app or is off
+  meanwhile
 
 ## [1.2.0] - 2026-12-23
 

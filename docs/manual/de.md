@@ -943,6 +943,9 @@ unter **Einstellungen** und dann **Anfragen anderer Apps** ein:
 - **Von außen gestellte Wecker bekommen den Sonnenaufgang**
 - **Wecker sofort stellen, wenn die App das möchte**
 
+Stoppst du auf diesem Weg einen Wecker, bei dem erst das Licht an ist, geht nur das Licht aus. Der Wecker klingelt
+trotzdem zu seiner Zeit.
+
 Ob das klappt, hängt vom Assistenten ab. Android hat keine Einstellung für eine Standard-Wecker-App. Google Assistant
 und Gemini fragen anscheinend direkt die Uhr-App des Systems, sodass sie Smart Sunrise vielleicht nicht erreichen.
 
