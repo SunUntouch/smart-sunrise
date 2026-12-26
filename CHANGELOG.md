@@ -42,6 +42,10 @@ version scheme existed.
   time to the top to make room for the laps
 - Android 12: without the permission "Alarms & reminders", the app no longer crashes at every start. A notification and the
   card in the alarm list tell that no alarm can ring, and giving the permission back plans all alarms again at once
+- Android 12 without the permission for alarms and reminders: a timer that runs out while the app is closed no longer
+  crashes it. It cannot ring then, so a notification with the alarm sound tells that the time is up
+- Remote control: after the clock of the phone was set back, the bridge no longer waits that long before it fetches
+  commands again
 - An alarm or timer that is due in the very moment another one ends is no longer lost
 - If the clock of the phone is set while the light is on, the alarm rings when the new clock shows its time. It used to ring
   too late or too early
