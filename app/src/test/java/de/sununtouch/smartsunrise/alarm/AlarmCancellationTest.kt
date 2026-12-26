@@ -247,7 +247,8 @@ class AlarmCancellationTest {
 
         cancelled { restore(before) }
 
-        assertEquals(before, stored(id))
+        // The old time counts as set by this.
+        assertEquals(before.copy(wakeAtAfterRun = before.plannedWakeAt), stored(id))
     }
 
     @Test

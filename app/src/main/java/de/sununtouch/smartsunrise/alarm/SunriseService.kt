@@ -878,9 +878,10 @@ class SunriseService : Service() {
     private fun waitForSnoozeEnd(wait: SnoozeWait, isFirst: Boolean) {
         runJob?.cancel()
         val begunAs = startedAs
+        val rangAt = queue.current?.wake?.wakeAt
         // Not part of the run, so that another alarm taking over right now cannot keep the snooze from being planned.
         val storing = if (isFirst) {
-            scope.launch(NonCancellable) { wait.unsavedUntil = container.alarmController.onRunSnoozed(wait.alarmId, begunAs) }
+            scope.launch(NonCancellable) { wait.unsavedUntil = container.alarmController.onRunSnoozed(wait.alarmId, begunAs, rangAt) }
                 .also { snoozeStoring = it }
         } else {
             null
@@ -1014,7 +1015,7 @@ class SunriseService : Service() {
                 when (end) {
                     RunEnd.STOPPED -> controller.onRunDismissed(run.alarmId, run.wake.wakeAt, begunAs)
                     RunEnd.SNOOZED -> {
-                        val unsavedUntil = controller.onRunSnoozed(run.alarmId, begunAs)
+                        val unsavedUntil = controller.onRunSnoozed(run.alarmId, begunAs, run.wake.wakeAt)
                         (unsavedUntil ?: container.alarmRepository.readForRinging(run.alarmId).alarm?.snoozedUntil)?.let(::confirmSnooze)
                     }
                     RunEnd.UNANSWERED -> {
