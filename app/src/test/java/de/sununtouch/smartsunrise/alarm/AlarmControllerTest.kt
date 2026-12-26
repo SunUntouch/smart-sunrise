@@ -41,8 +41,12 @@ class AlarmControllerTest {
         val planned = mutableMapOf<Long, ScheduledRun>()
         val followUps = mutableMapOf<Long, ScheduledRun>()
 
+        /** An alarm that the system refuses to plan. */
+        var refused: Long? = null
+
         override fun schedule(run: ScheduledRun) {
             cancel(run.alarmId)
+            check(run.alarmId != refused) { "Refused" }
             planned[run.alarmId] = run
         }
 
@@ -103,6 +107,17 @@ class AlarmControllerTest {
     @After
     fun tearDown() {
         database.close()
+    }
+
+    @Test
+    fun `an alarm that cannot be planned does not keep the others from being planned again`() = runBlocking {
+        val ids = List(3) { controller.create(alarm()) }
+        scheduler.planned.clear()
+        scheduler.refused = ids[1]
+
+        controller.rescheduleAll()
+
+        assertEquals(setOf(ids[0], ids[2]), scheduler.planned.keys)
     }
 
     private fun alarm(repeatDays: Set<DayOfWeek> = emptySet(), enabled: Boolean = true) = Alarm(

@@ -281,13 +281,14 @@ internal suspend fun SettingsRepository.updateTimer(id: Long, change: (Countdown
 
 /**
  * Removes the timers that rang, or lets them go on with added time. A button can also come in after a restart of the
- * app, when the service no longer knows what rang, so every timer that has ended counts as well. Without readable
- * settings nothing is saved, as that would overwrite the real timers.
+ * app, when the service no longer knows what rang, and only then every timer that has ended counts: otherwise one that is
+ * just about to ring would go away silently (smart-sunrise#149). Without readable settings nothing is saved, as that would
+ * overwrite the real timers.
  */
 internal suspend fun SettingsRepository.saveEndOfRinging(ringingIds: Set<Long>, addTime: Boolean, now: Long) {
     savingSettings("Could not save the timers after the ringing ended") {
         val saved = settings.first()
-        val affected = ringingIds + saved.timers.filter { it.hasEndedAt(now) }.map { it.id }
+        val affected = ringingIds.ifEmpty { saved.timers.filter { it.hasEndedAt(now) }.map { it.id }.toSet() }
         setTimers(
             saved.timers.mapNotNull { timer ->
                 when {

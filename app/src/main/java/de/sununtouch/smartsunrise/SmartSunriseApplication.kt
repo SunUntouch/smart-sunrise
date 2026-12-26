@@ -2,11 +2,13 @@ package de.sununtouch.smartsunrise
 
 import android.app.Application
 import android.content.res.Configuration
+import de.sununtouch.smartsunrise.alarm.ExactAlarmNotification
 import de.sununtouch.smartsunrise.alarm.ExternalRequestSync
 import de.sununtouch.smartsunrise.alarm.StopwatchNotification
 import de.sununtouch.smartsunrise.alarm.TextConfiguration
 import de.sununtouch.smartsunrise.alarm.TimerSync
 import de.sununtouch.smartsunrise.alarm.UpcomingNotifications
+import de.sununtouch.smartsunrise.alarm.shielded
 import de.sununtouch.smartsunrise.backup.AlarmLossNotification
 import de.sununtouch.smartsunrise.backup.AutoExportJob
 import de.sununtouch.smartsunrise.data.AppLog
@@ -37,6 +39,8 @@ class SmartSunriseApplication : Application() {
         super.onCreate()
         AppLog.init(this)
         textConfiguration = TextConfiguration(resources.configuration)
+        // Before anything can play in this process, which may have been brought back to ring on.
+        shielded(TAG, "Could not look after the alarm volume") { container.alarmVolume.recover() }
         follow("The log stopped following its setting") {
             container.settingsRepository.settings.collect { AppLog.isEnabled = it.fileLoggingEnabled }
         }
@@ -65,6 +69,7 @@ class SmartSunriseApplication : Application() {
                 }
             }
         }
+        followExactAlarmPermission()
         // Also on every start of this process, as ending the app in the system settings drops its jobs.
         follow("The daily backup stopped following its setting") {
             container.settingsRepository.settings
@@ -116,6 +121,14 @@ class SmartSunriseApplication : Application() {
                 .drop(1)
                 .collect { container.remoteBridgeNotifier.notifyChanged() }
         }
+    }
+
+    /** Also on every start of this process, as Android 12 ends it when the user takes the permission away. */
+    private fun followExactAlarmPermission() = follow("The warning about exact alarms stopped following the alarms") {
+        container.alarmRepository.alarms
+            .map { alarms -> alarms.any { it.enabled } }
+            .distinctUntilChanged()
+            .collect { ExactAlarmNotification.refresh(this, hasEnabledAlarm = it) }
     }
 
     /**

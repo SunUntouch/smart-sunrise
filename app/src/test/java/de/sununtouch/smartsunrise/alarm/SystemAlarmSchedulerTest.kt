@@ -19,6 +19,8 @@ import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
+import org.robolectric.annotation.Implementation
+import org.robolectric.annotation.Implements
 import org.robolectric.shadows.ShadowAlarmManager
 import org.robolectric.shadows.ShadowAlarmManager.ScheduledAlarm
 import java.time.Duration
@@ -156,6 +158,24 @@ class SystemAlarmSchedulerTest {
         scheduler.cancel(1)
 
         assertTrue(scheduledAlarms().isEmpty())
+    }
+
+    /** Android 12 without the permission for exact alarms (smart-sunrise#146). */
+    @Test
+    @Config(shadows = [NoExactAlarms::class])
+    fun withoutThePermissionForExactAlarmsPlanningDoesNotThrow() {
+        scheduler.schedule(runWithLight(alarmId = 1))
+        scheduler.scheduleFollowUp(runWithLight(alarmId = 1))
+
+        assertTrue(scheduledAlarms().isEmpty())
+    }
+
+    @Implements(AlarmManager::class)
+    class NoExactAlarms : ShadowAlarmManager() {
+        @Suppress("UnusedParameter")
+        @Implementation
+        public override fun setAlarmClock(info: AlarmManager.AlarmClockInfo, operation: PendingIntent): Unit =
+            throw SecurityException("needs to hold SCHEDULE_EXACT_ALARM")
     }
 
     private fun runWithLight(alarmId: Long) =

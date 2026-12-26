@@ -40,6 +40,15 @@ version scheme existed.
   refused, as the alarm has not rung yet
 - The stopwatch stands in the middle of an upright screen again, with its buttons at the bottom. The first lap moves the
   time to the top to make room for the laps
+- Android 12: without the permission "Alarms & reminders", the app no longer crashes at every start. A notification and the
+  card in the alarm list tell that no alarm can ring, and giving the permission back plans all alarms again at once
+- An alarm or timer that is due in the very moment another one ends is no longer lost
+- If the clock of the phone is set while the light is on, the alarm rings when the new clock shows its time. It used to ring
+  too late or too early
+- A failure of the camera LED, the vibration or the automatic light can no longer keep an alarm from ringing, and a sound
+  that breaks while it starts or plays makes way for the next one
+- The alarm volume of the phone no longer stays at its maximum if the phone ends the app while an alarm rings. It comes back
+  with the next start of the app, unless you have changed it since
 
 ## [1.2.0] - 2026-12-23
 

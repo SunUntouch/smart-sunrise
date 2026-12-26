@@ -8,6 +8,7 @@ import android.media.ToneGenerator
 import android.net.Uri
 import android.os.SystemClock
 import android.provider.Settings
+import de.sununtouch.smartsunrise.SmartSunriseApplication
 import de.sununtouch.smartsunrise.data.AppLog
 import androidx.core.net.toUri
 import de.sununtouch.smartsunrise.domain.AlarmSound
@@ -17,12 +18,11 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
-import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
-import java.io.IOException
+import kotlinx.coroutines.yield
 import kotlin.coroutines.resume
 import kotlin.math.PI
 import kotlin.math.cos
@@ -38,7 +38,7 @@ import kotlin.math.sin
  */
 class AudioController(private val context: Context, private val scope: CoroutineScope) {
 
-    private val audioManager = context.getSystemService(AudioManager::class.java)
+    private val volume by lazy { (context.applicationContext as SmartSunriseApplication).container.alarmVolume }
     private var player: MediaPlayer? = null
     private var tone: ToneGenerator? = null
     private var playJob: Job? = null
@@ -46,12 +46,12 @@ class AudioController(private val context: Context, private val scope: Coroutine
     private var loopJob: Job? = null
     private var incomingPlayer: MediaPlayer? = null
     private var currentGain = 0f
-    private var savedStreamVolume: Int? = null
     private var gainOverride: Float? = null
 
     /** Raises the alarm volume and plays [sound], or else the next best sound. Returns before it can be heard. */
     fun start(sound: AlarmSound) {
-        raiseStreamVolume()
+        // Volume is set relative to the alarm stream, so the stream itself has to be at its maximum.
+        volume.raise(this)
         play(sound, candidates(sound))
     }
 
@@ -72,7 +72,7 @@ class AudioController(private val context: Context, private val scope: Coroutine
         releasePlayer()
         tone?.release()
         tone = null
-        restoreStreamVolume()
+        volume.restore(this)
     }
 
     /** The sounds to try, best first. The generated tone in [play] is the last resort after these. */
@@ -93,8 +93,7 @@ class AudioController(private val context: Context, private val scope: Coroutine
                     continue
                 }
                 val isChosenSound = uri == sound.uri?.toUri()
-                startPlayback(prepared, uri, sound, isChosenSound, remaining.drop(index + 1))
-                return@launch
+                if (startPlayback(prepared, uri, sound, isChosenSound, remaining.drop(index + 1))) return@launch
             }
             startFallbackTone()
         }
@@ -133,28 +132,32 @@ class AudioController(private val context: Context, private val scope: Coroutine
     /** A generated sound is written to a file first. If that fails, the alarm goes on with the next sound. */
     private suspend fun playableSource(uri: Uri): Uri? {
         val voice = GeneratedVoice.fromUri(uri.toString()) ?: return uri
-        return try {
+        return shielded(TAG, "Could not write the generated sound") {
             withContext(Dispatchers.Default) { Uri.fromFile(GeneratedSoundFile.fileFor(context, voice)) }
-        } catch (e: IOException) {
-            AppLog.w(TAG, "Could not write the generated sound", e)
-            null
         }
     }
 
+    /**
+     * Starts [mediaPlayer]. A player can also break right here or while it plays, and then throws instead of telling its
+     * error listener. Either way the next sound of [fallbacks] has its turn (smart-sunrise#152).
+     *
+     * @return Whether it plays. If not, the caller goes on with the next sound.
+     */
     private fun startPlayback(
         mediaPlayer: MediaPlayer,
         uri: Uri,
         sound: AlarmSound,
         isChosenSound: Boolean,
         fallbacks: List<Uri>,
-    ) {
+    ): Boolean = shielded(TAG, "Could not start $uri, trying the next sound") {
         player = mediaPlayer
+        val playNext = {
+            dropPlayer()
+            play(sound, fallbacks)
+        }
         val onFailure = MediaPlayer.OnErrorListener { _, what, extra ->
             AppLog.w(TAG, "Playback failed ($what, $extra), trying the next sound")
-            fadeJob?.cancel()
-            loopJob?.cancel()
-            releasePlayer()
-            play(sound, fallbacks)
+            playNext()
             true
         }
         mediaPlayer.setOnErrorListener(onFailure)
@@ -170,8 +173,28 @@ class AudioController(private val context: Context, private val scope: Coroutine
         // Reads whichever player is current, so it follows the blended repeats on its own.
         PlayingSounds.started(this, uri.toString()) { player?.currentPosition }
 
-        if (gainOverride == null && sound.fadeInEnabled && sound.fadeInSeconds > 0) fadeIn(sound)
-        if (sound.blendRepeats && mediaPlayer.duration >= MIN_BLEND_LENGTH_MILLIS) blendRepeats(uri, startMillis, onFailure)
+        if (gainOverride == null && sound.fadeInEnabled && sound.fadeInSeconds > 0) fadeJob = launchOnPlayer(playNext) { fadeIn(sound) }
+        if (sound.blendRepeats && mediaPlayer.duration >= MIN_BLEND_LENGTH_MILLIS) {
+            loopJob = launchOnPlayer(playNext) { blendRepeats(uri, startMillis, onFailure) }
+        }
+        true
+    } ?: run {
+        dropPlayer()
+        false
+    }
+
+    /** Launches work on the current player, which goes on with the next sound by [playNext] if the player breaks meanwhile. */
+    private fun launchOnPlayer(playNext: () -> Unit, block: suspend () -> Unit): Job = scope.launch {
+        // Lets [startPlayback] finish first, as this would run right within it otherwise.
+        yield()
+        shielded(TAG, "The player broke, trying the next sound") { block() } ?: playNext()
+    }
+
+    /** Ends the current player with everything that works on it, before another sound has its turn. */
+    private fun dropPlayer() {
+        fadeJob?.cancel()
+        loopJob?.cancel()
+        releasePlayer()
     }
 
     private fun setGain(gain: Float) {
@@ -184,59 +207,55 @@ class AudioController(private val context: Context, private val scope: Coroutine
      * Starts each repeat a little before the sound ends and blends over to it. Every player also loops by itself,
      * so if a new one cannot be prepared, this just stops blending and the sound keeps playing.
      */
-    private fun blendRepeats(uri: Uri, startMillis: Int, onFailure: MediaPlayer.OnErrorListener) {
-        loopJob = scope.launch {
-            // Right after a seek, the player can still report its old position.
-            var earliestPosition = startMillis
-            while (isActive) {
-                val outgoing = player ?: return@launch
-                val position = maxOf(outgoing.currentPosition, earliestPosition)
-                earliestPosition = 0
-                delay((outgoing.duration - position - BLEND_MILLIS).coerceAtLeast(0).toLong())
-                val incoming = prepare(uri)
-                if (incoming == null) {
-                    AppLog.w(TAG, "Could not prepare the repeat of $uri, it repeats without blending")
-                    return@launch
-                }
-                incomingPlayer = incoming
-                incoming.setOnErrorListener(onFailure)
-                incoming.setVolume(0f, 0f)
-                incoming.start()
-                // Otherwise a short remainder would jump back to the start in the middle of the blend.
-                outgoing.isLooping = false
-                AppLog.i(TAG, "Blending the repeat of $uri")
-
-                val startedAt = SystemClock.elapsedRealtime()
-                while (true) {
-                    val share = (SystemClock.elapsedRealtime() - startedAt).toFloat() / BLEND_MILLIS
-                    if (share >= 1f) break
-                    // Equal power keeps the sum at the same loudness, where a linear blend would dip halfway.
-                    val out = cos(share * PI / 2).toFloat()
-                    val into = sin(share * PI / 2).toFloat()
-                    outgoing.setVolume(currentGain * out, currentGain * out)
-                    incoming.setVolume(currentGain * into, currentGain * into)
-                    delay(BLEND_INTERVAL_MILLIS)
-                }
-
-                outgoing.setOnErrorListener(null)
-                outgoing.release()
-                player = incoming
-                incomingPlayer = null
-                setGain(currentGain)
+    private suspend fun blendRepeats(uri: Uri, startMillis: Int, onFailure: MediaPlayer.OnErrorListener) {
+        // Right after a seek, the player can still report its old position.
+        var earliestPosition = startMillis
+        while (true) {
+            val outgoing = player ?: return
+            val position = maxOf(outgoing.currentPosition, earliestPosition)
+            earliestPosition = 0
+            delay((outgoing.duration - position - BLEND_MILLIS).coerceAtLeast(0).toLong())
+            val incoming = prepare(uri)
+            if (incoming == null) {
+                AppLog.w(TAG, "Could not prepare the repeat of $uri, it repeats without blending")
+                return
             }
+            incomingPlayer = incoming
+            incoming.setOnErrorListener(onFailure)
+            incoming.setVolume(0f, 0f)
+            incoming.start()
+            // Otherwise a short remainder would jump back to the start in the middle of the blend.
+            outgoing.isLooping = false
+            AppLog.i(TAG, "Blending the repeat of $uri")
+
+            val startedAt = SystemClock.elapsedRealtime()
+            while (true) {
+                val share = (SystemClock.elapsedRealtime() - startedAt).toFloat() / BLEND_MILLIS
+                if (share >= 1f) break
+                // Equal power keeps the sum at the same loudness, where a linear blend would dip halfway.
+                val out = cos(share * PI / 2).toFloat()
+                val into = sin(share * PI / 2).toFloat()
+                outgoing.setVolume(currentGain * out, currentGain * out)
+                incoming.setVolume(currentGain * into, currentGain * into)
+                delay(BLEND_INTERVAL_MILLIS)
+            }
+
+            outgoing.setOnErrorListener(null)
+            outgoing.release()
+            player = incoming
+            incomingPlayer = null
+            setGain(currentGain)
         }
     }
 
-    private fun fadeIn(sound: AlarmSound) {
+    private suspend fun fadeIn(sound: AlarmSound) {
         val startedAt = SystemClock.elapsedRealtime()
-        fadeJob = scope.launch {
-            val fadeMillis = sound.fadeInSeconds * 1000L
-            while (isActive) {
-                val elapsed = SystemClock.elapsedRealtime() - startedAt
-                setGain(VolumeCurve.gainAt(sound, elapsed))
-                if (elapsed >= fadeMillis) break
-                delay(FADE_INTERVAL_MILLIS)
-            }
+        val fadeMillis = sound.fadeInSeconds * 1000L
+        while (true) {
+            val elapsed = SystemClock.elapsedRealtime() - startedAt
+            setGain(VolumeCurve.gainAt(sound, elapsed))
+            if (elapsed >= fadeMillis) break
+            delay(FADE_INTERVAL_MILLIS)
         }
     }
 
@@ -259,28 +278,6 @@ class AudioController(private val context: Context, private val scope: Coroutine
         incomingPlayer?.setOnErrorListener(null)
         incomingPlayer?.release()
         incomingPlayer = null
-    }
-
-    /** Volume is set relative to the alarm stream, so the stream itself has to be at its maximum. */
-    private fun raiseStreamVolume() {
-        try {
-            savedStreamVolume = audioManager.getStreamVolume(AudioManager.STREAM_ALARM)
-            val max = audioManager.getStreamMaxVolume(AudioManager.STREAM_ALARM)
-            audioManager.setStreamVolume(AudioManager.STREAM_ALARM, max, 0)
-        } catch (e: SecurityException) {
-            AppLog.w(TAG, "Could not raise the alarm volume", e)
-            savedStreamVolume = null
-        }
-    }
-
-    private fun restoreStreamVolume() {
-        val saved = savedStreamVolume ?: return
-        savedStreamVolume = null
-        try {
-            audioManager.setStreamVolume(AudioManager.STREAM_ALARM, saved, 0)
-        } catch (e: SecurityException) {
-            AppLog.w(TAG, "Could not restore the alarm volume", e)
-        }
     }
 
     private companion object {

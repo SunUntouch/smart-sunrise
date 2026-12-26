@@ -1,11 +1,13 @@
 package de.sununtouch.smartsunrise
 
 import android.content.Context
+import android.media.AudioManager
 import androidx.datastore.preferences.core.PreferenceDataStoreFactory
 import androidx.room.Room
 import de.sununtouch.smartsunrise.alarm.AlarmController
 import de.sununtouch.smartsunrise.alarm.AlarmRunStore
 import de.sununtouch.smartsunrise.alarm.AlarmScheduler
+import de.sununtouch.smartsunrise.alarm.AlarmVolume
 import de.sununtouch.smartsunrise.alarm.SunriseRunControl
 import de.sununtouch.smartsunrise.alarm.SystemAlarmScheduler
 import de.sununtouch.smartsunrise.backup.AutoExportNotification
@@ -79,6 +81,12 @@ class AppContainer(context: Context) {
 
     val alarmScheduler: AlarmScheduler by lazy { SystemAlarmScheduler(appContext) }
     val alarmRunStore by lazy { AlarmRunStore() }
+
+    /** The one place that raises the alarm volume of the phone, for alarms, timers and previews. */
+    val alarmVolume by lazy {
+        AlarmVolume(appContext.getSystemService(AudioManager::class.java), File(deviceProtectedContext.filesDir, "alarm-volume.before"))
+    }
+
     val alarmController by lazy { AlarmController(alarmRepository, alarmScheduler, SunriseRunControl(appContext, alarmRunStore)) }
 
     /** The way back to the bridge app of the remote control. */

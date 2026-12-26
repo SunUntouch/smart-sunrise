@@ -230,8 +230,11 @@ An alarm must not stay silent. These fallbacks exist on purpose, so please keep 
 | --- | --- |
 | The system kills the service during the sunrise | A second system alarm at the wake-up time restarts the run |
 | The process dies during a run and Android does not bring it back | The start of a run of a repeating alarm plans the next regular run beside it as a follow-up, with system alarms of its own, until the end of the run plans it properly. The stored wake-up time stays as it is, as `RunQueue.isOutdatedByPlanning` would otherwise drop a run that does come back |
+| Another alarm or timer is due in the very moment one ends | The services end with `stopSelfResult` and the ID of the last start they have seen, and not while a run or a timer is still being looked up. With a further start on its way, they go on. A plain `stopSelf` would take that start down with them |
+| The clock is set during the light, or the service runs late | The service looks at the clock again every ten seconds instead of waiting for a fixed time, so the alarm rings when the new clock shows its time. The system alarm at the wake-up time also rings a run that is still in its light, see `RunQueue.isWakeCall` |
+| The LED, the vibration, the automatic light or the sound before the alarm fails | `shielded` keeps the failure of an extra in the log, and the alarm rings without it |
 | The time of an alarm is changed during its run | A light ends, after the task if there is one, and a ringing alarm rings on. Either way the end of the run compares the alarm with its state at the start of the run and keeps a new time, also for a one-time alarm |
-| The chosen sound cannot be played | System alarm sound, system ringtone, then a generated tone |
+| The chosen sound cannot be played, or its player breaks later | System alarm sound, system ringtone, then a generated tone |
 | Device restarted and not yet unlocked | Data in device-protected storage, components are direct boot aware |
 | Device was off at the wake-up time | Runs missed by up to 30 minutes ring right away |
 | System events are blocked by the vendor | All alarms are replanned whenever the app opens. A planned run that is still ahead stays as it is, so that a run stopped during its light does not come back, and only a change of the clock or the time zone plans from now |
@@ -239,9 +242,12 @@ An alarm must not stay silent. These fallbacks exist on purpose, so please keep 
 | The dark start does not bring the alarm screen into view | After about two seconds the alert opens it with its full-screen intent, as without the dark start |
 | Something covers the alarm screen, such as a vendor app lock | The service opens it again on a sleeping or locked device |
 | A permission is missing | The alarm list shows a warning that links to the fix |
+| Exact alarms are not allowed, which only Android 12 and 12L let the user choose | Android drops all system alarms then. Alarms are still stored, a notification tells that none can ring as soon as the process runs again, and getting the permission back plans them all at once through `RescheduleReceiver`. There is no inexact alarm instead, as Android 12 does not let one start the service that rings |
+| One alarm cannot be planned | `AlarmController.rescheduleAll` logs it and goes on with the others |
+| The process ends while the alarm volume is raised | `AlarmVolume` keeps the volume of the user in a file and puts it back with the next start of the process, unless the user has changed it since |
 | Nobody reacts | The run ends after its ring time and repeats after a pause, then a notification reports the missed alarm |
 | Another alarm is due while one still rings | The due alarm takes over, so that it rings on time, and an open alarm screen stays for it |
-| A timer ends while an alarm can be heard | The alarm stops the timer sound before starting its own, as both raise and restore the alarm volume, and the timer rings on afterwards |
+| A timer ends while an alarm can be heard | The alarm stops the timer sound before starting its own, and the timer rings on afterwards. Both share `AlarmVolume`, which puts the volume back only when nothing plays any more |
 | The system restarts while a timer runs | Every start of the process plans the system alarms of the timers again |
 | The widget fails to update | The failure is logged and the widget stays as it was |
 | The settings file is damaged | `settingsCorruptionHandler` copies it aside as `settings.preferences_pb.corrupt` and replaces it with the defaults, marked so that a card on the alarm list tells the user. Alarms and templates are in their own databases and stay |

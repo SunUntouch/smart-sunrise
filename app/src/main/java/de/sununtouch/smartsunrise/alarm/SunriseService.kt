@@ -16,6 +16,7 @@ import android.provider.Settings
 import android.text.format.DateFormat
 import android.widget.Toast
 import de.sununtouch.smartsunrise.data.AppLog
+import androidx.annotation.VisibleForTesting
 import androidx.core.app.ServiceCompat
 import androidx.core.content.ContextCompat
 import de.sununtouch.smartsunrise.R
@@ -36,6 +37,7 @@ import de.sununtouch.smartsunrise.domain.NextAlarmCalculator
 import de.sununtouch.smartsunrise.domain.standInAlarm
 import de.sununtouch.smartsunrise.ui.alarm.AlarmActivity
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -85,6 +87,16 @@ class SunriseService : Service() {
 
     private val queue = RunQueue()
     private var runJob: Job? = null
+
+    /** Completed by the system alarm at the wake-up time to end every wait of the current run, see [RunQueue.isWakeCall]. */
+    private var wakeCall = CompletableDeferred<Unit>()
+
+    /** The start that came in last, which decides whether the service may end, see [shutDown]. */
+    private var lastStartId = 0
+
+    /** The clock on the wall, which a test can move. */
+    @VisibleForTesting
+    internal var now: () -> Instant = Instant::now
     private var isRinging = false
     private var isLightEnded = false
 
@@ -191,11 +203,12 @@ class SunriseService : Service() {
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         AppLog.i(TAG, "Received ${intent?.action} while running ${queue.current?.alarmId}")
+        lastStartId = startId
         when (intent?.action) {
             ACTION_RUN -> {
                 // Android kills the app unless this follows a foreground start within seconds.
                 goForeground()
-                intent.getRun()?.let(::enqueueChecked)
+                intent.getRun()?.let(::enqueueChecked) ?: shutDownIfIdle()
                 // Brings the run back if the system kills the process, which only a run needs.
                 return START_REDELIVER_INTENT
             }
@@ -234,6 +247,7 @@ class SunriseService : Service() {
                 isAlertShown = false
                 postStatus()
             }
+            else -> shutDownIfIdle()
         }
         // After the process was killed, Android would hand in every intent again, and a button pressed back then
         // would snooze or stop once more. Seen on the emulator: the start flags did not tell a redelivered intent.
@@ -365,7 +379,7 @@ class SunriseService : Service() {
      */
     private fun openScreenDark(wakeAt: Instant): Boolean {
         val darkStart = DarkStart(this)
-        if (!DarkStart.hasTime(Instant.now(), wakeAt) || !darkStart.isPossible() || !darkStart.openScreen()) return false
+        if (!DarkStart.hasTime(now(), wakeAt) || !darkStart.isPossible() || !darkStart.openScreen()) return false
         // Beside the run, which goes on to wait for the wake-up time.
         scope.launch(runJob!!) {
             delay(DarkStart.LOCK_SCREEN_MILLIS)
@@ -431,10 +445,16 @@ class SunriseService : Service() {
             snoozeWait?.let { waitForSnoozeEnd(it, isFirst = false) }
             return
         }
+        if (!isRinging && queue.isWakeCall(run, now())) {
+            AppLog.i(TAG, "The system alarm of alarm ${run.alarmId} at ${run.wake.wakeAt} came in during its light and rings it")
+            queue.updateCurrentWake(run.wake)
+            wakeCall.complete(Unit)
+            return
+        }
         if (queue.snoozingAlarmId != null) AppLog.i(TAG, "Alarm ${run.alarmId} takes over from a snooze")
         val currentChanged = queue.offer(run, keepCurrent = isRinging)
         // Lets every alarm ring on time. The replaced one counts as unanswered, so it comes back as set.
-        if (isRinging && queue.replacesRinging(run, Instant.now())) {
+        if (isRinging && queue.replacesRinging(run, now())) {
             AppLog.i(TAG, "Alarm ${run.alarmId} takes over from the ringing alarm ${queue.current?.alarmId}")
             finishCurrentRun(RunEnd.UNANSWERED)
         } else if (currentChanged) {
@@ -451,20 +471,20 @@ class SunriseService : Service() {
     private fun enqueueChecked(run: ScheduledRun) {
         checkingRuns++
         // After a restart of the app, the alarm screen may be open already and waits for this run.
-        if (queue.current == null && run.isScreenDue(Instant.now())) container.alarmRunStore.expectRun(true)
+        if (queue.current == null && run.isScreenDue(now())) container.alarmRunStore.expectRun(true)
         scope.launch {
             val alarm = try {
                 container.alarmRepository.readForRinging(run.alarmId).alarm
             } finally {
                 checkingRuns--
             }
-            val now = Instant.now()
+            val checkedAt = now()
             val snoozedUntil = alarm?.snoozedUntil
             val plannedWakeAt = alarm?.plannedWakeAt
-            if (RunQueue.isOutdatedBySnooze(run, snoozedUntil, now)) {
+            if (RunQueue.isOutdatedBySnooze(run, snoozedUntil, checkedAt)) {
                 AppLog.i(TAG, "The run of alarm ${run.alarmId} is outdated by its snooze until $snoozedUntil")
                 if (queue.current == null && checkingRuns == 0) shutDown()
-            } else if (alarm != null && RunQueue.isOutdatedByPlanning(run, alarm.enabled, plannedWakeAt, now)) {
+            } else if (alarm != null && RunQueue.isOutdatedByPlanning(run, alarm.enabled, plannedWakeAt, checkedAt)) {
                 AppLog.i(TAG, "The run of alarm ${run.alarmId} at ${run.wake.wakeAt} is outdated by its planned run at $plannedWakeAt")
                 if (queue.current == null && checkingRuns == 0) shutDown()
             } else {
@@ -522,11 +542,12 @@ class SunriseService : Service() {
         dismissTask = DismissTask()
         runName = ""
         startedAs = null
+        wakeCall = CompletableDeferred()
 
         snoozeWait = null
         val run = queue.current
         container.alarmRunStore.setRunningAlarm(run?.alarmId)
-        container.alarmRunStore.expectRun(run != null && run.isScreenDue(Instant.now()))
+        container.alarmRunStore.expectRun(run != null && run.isScreenDue(now()))
         if (run == null) {
             shutDown()
             return
@@ -636,7 +657,7 @@ class SunriseService : Service() {
 
         val lightStartsAt = listOfNotNull(run.wake.screenStartAt, run.wake.ledStartAt).minOrNull()
         countsFrom = listOfNotNull(lightStartsAt, run.wake.leadSoundStartAt).minOrNull() ?: run.wake.wakeAt
-        val isLightDue = lightStartsAt != null && !lightStartsAt.isAfter(Instant.now())
+        val isLightDue = lightStartsAt != null && !lightStartsAt.isAfter(now())
         showStatus(if (isLightDue) RunStatusKind.LIGHT else RunStatusKind.WAITING)
         if (lightStartsAt != null && !isLightDue) {
             scope.launch(runJob!!) {
@@ -651,36 +672,41 @@ class SunriseService : Service() {
                 delayUntil(ledStartAt)
                 when {
                     isLightEnded -> Unit
-                    alarm.ledLight.gradual -> torch.turnOnGradually(Duration.between(Instant.now(), run.wake.wakeAt))
-                    else -> torch.turnOn()
+                    else -> shielded(TAG, "Could not turn on the LED") {
+                        if (alarm.ledLight.gradual) torch.turnOnGradually(Duration.between(now(), run.wake.wakeAt)) else torch.turnOn()
+                    }
                 }
             }
         }
         run.wake.leadSoundStartAt?.let { startAt ->
             leadSoundJob = scope.launch(runJob!!) {
                 delayUntil(startAt)
-                if (!isSoundEnded) playLeadSound(alarm.leadSound, run.wake.wakeAt)
+                if (!isSoundEnded) {
+                    shielded(TAG, "The sound before the alarm failed") { playLeadSound(alarm.leadSound, run.wake.wakeAt) }
+                }
             }
         }
         // Only while there is light to spare, and never past the wake-up time, as the alarm always rings.
         if (alarm.autoLight.enabled && lightStartsAt != null) {
             scope.launch(runJob!!) {
                 delayUntil(lightStartsAt)
-                val reason = withTimeoutOrNull(Duration.between(Instant.now(), run.wake.wakeAt).toMillis().coerceAtLeast(0)) {
-                    AutoLightWatcher(this@SunriseService, alarm.autoLight).awaitBright()
-                } ?: return@launch
-                AppLog.i(TAG, "The room of alarm ${alarm.id} is bright ($reason), ending its light")
-                endLightForBrightRoom(published, keepsScreen = run.wake.leadSoundStartAt != null && !isSoundEnded)
+                shielded(TAG, "The automatic light failed, the light stays on") {
+                    val reason = withTimeoutOrNull(Duration.between(now(), run.wake.wakeAt).toMillis().coerceAtLeast(0)) {
+                        AutoLightWatcher(this@SunriseService, alarm.autoLight).awaitBright()
+                    } ?: return@launch
+                    AppLog.i(TAG, "The room of alarm ${alarm.id} is bright ($reason), ending its light")
+                    endLightForBrightRoom(published, keepsScreen = run.wake.leadSoundStartAt != null && !isSoundEnded)
+                }
             }
         }
-        delayUntil(run.wake.screenStartAt ?: run.wake.wakeAt)
+        delayUntil(run.wake.screenStartAt ?: run.wake.wakeAt, wakeCall)
         alertCanSnooze = false
         if (!isScreenEnded) {
             if (!startsDark || !openScreenDark(run.wake.wakeAt)) showAlert()
             watchAlarmScreen()
         }
 
-        delayUntil(run.wake.wakeAt)
+        delayUntil(run.wake.wakeAt, wakeCall)
         ring(alarm, published)
     }
 
@@ -690,7 +716,7 @@ class SunriseService : Service() {
      */
     private suspend fun playLeadSound(sound: LeadSound, wakeAt: Instant) {
         val lead = Duration.ofMinutes(sound.leadMinutes.toLong()).toMillis().toDouble()
-        fun volume() = sound.volumeAt(1 - Duration.between(Instant.now(), wakeAt).toMillis() / lead)
+        fun volume() = sound.volumeAt(1 - Duration.between(now(), wakeAt).toMillis() / lead)
 
         container.alarmRunStore.alarmSoundBegins()
         leadAudio.setVolumePercent(volume())
@@ -855,7 +881,7 @@ class SunriseService : Service() {
             }
             queue.updateCurrentWake(ScheduledWake(wakeAt))
             if (isFirst) {
-                countsFrom = Instant.now()
+                countsFrom = now()
                 val keepsLight = wait.keepsLight && !isLightEnded
                 showStatus(if (keepsLight) RunStatusKind.SNOOZED_WITH_LIGHT else RunStatusKind.SNOOZED)
                 confirmSnooze(wakeAt)
@@ -960,7 +986,7 @@ class SunriseService : Service() {
         // The alarm screen stays open if the next alarm needs it right now. Closed, it would not come back on an
         // unlocked device, where the alert only shows as a heads-up (smart-sunrise#71).
         val next = queue.removeCurrent()
-        container.alarmRunStore.publish(null, isNextComing = next != null && next.isScreenDue(Instant.now()))
+        container.alarmRunStore.publish(null, isNextComing = next != null && next.isScreenDue(now()))
         val storing = snoozeStoring
         val begunAs = startedAs
         // Not part of the run, so that another alarm taking over right now cannot keep the alarm from being settled.
@@ -1013,17 +1039,34 @@ class SunriseService : Service() {
         if (queue.current == null) shutDown()
     }
 
+    /**
+     * Ends the service unless another start is on its way. A plain [stopSelf] would take that start down with it, such as
+     * the one of an alarm that is due in the very moment another one ends, which then stayed silent (smart-sunrise#149).
+     * Every start that finds nothing to do comes back here, so the service still ends.
+     */
     private fun shutDown() {
         // A run that is still being looked at comes next, see [enqueueChecked].
         if (checkingRuns > 0) return
+        if (!stopSelfResult(lastStartId)) {
+            AppLog.i(TAG, "Another start is on its way, the service goes on")
+            return
+        }
         container.alarmRunStore.expectRun(false)
         ServiceCompat.stopForeground(this, ServiceCompat.STOP_FOREGROUND_REMOVE)
-        stopSelf()
     }
 
-    private suspend fun delayUntil(moment: Instant) {
-        val remaining = Duration.between(Instant.now(), moment).toMillis()
-        if (remaining > 0) delay(remaining)
+    /**
+     * Waits until the clock on the wall shows [moment], or until [call] ends the wait. It looks at the clock again and
+     * again, as that can be set meanwhile, mostly by the network: the alarm rings when the new clock shows its time, and
+     * at once if that is over already (smart-sunrise#148).
+     */
+    private suspend fun delayUntil(moment: Instant, call: Job? = null) {
+        while (call?.isCompleted != true) {
+            val remaining = Duration.between(now(), moment).toMillis()
+            if (remaining <= 0) return
+            val step = minOf(remaining, CLOCK_CHECK_INTERVAL.toMillis())
+            if (call == null) delay(step) else withTimeoutOrNull(step) { call.join() }
+        }
     }
 
     private enum class RunEnd { STOPPED, SNOOZED, UNANSWERED }
@@ -1062,6 +1105,9 @@ class SunriseService : Service() {
         private const val END_LIGHT_URI_SCHEME = "smartsunrise-end-light"
 
         private val SCREEN_CHECK_INTERVAL: Duration = Duration.ofSeconds(10)
+
+        /** How late a clock that was set may be noticed. The run keeps the CPU awake anyway, so a look costs next to nothing. */
+        private val CLOCK_CHECK_INTERVAL: Duration = Duration.ofSeconds(10)
 
         /** Longer than any run: the maximum light lead of 100 minutes plus the maximum ring time. */
         private val WAKE_LOCK_TIMEOUT: Duration = Duration.ofHours(4)

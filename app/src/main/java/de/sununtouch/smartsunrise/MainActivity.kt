@@ -14,6 +14,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.lifecycleScope
+import de.sununtouch.smartsunrise.alarm.shielded
 import de.sununtouch.smartsunrise.domain.AppSettings
 import de.sununtouch.smartsunrise.domain.ThemeMode
 import de.sununtouch.smartsunrise.ui.SmartSunriseApp
@@ -30,7 +31,9 @@ class MainActivity : ComponentActivity() {
         val container = (application as SmartSunriseApplication).container
 
         // A vendor may have blocked the system events that normally replan the alarms.
-        lifecycleScope.launch { container.alarmController.rescheduleAll() }
+        lifecycleScope.launch {
+            shielded("MainActivity", "Could not replan the alarms") { container.alarmController.rescheduleAll() }
+        }
 
         setContent {
             val settings by container.settingsRepository.settings

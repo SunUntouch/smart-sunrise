@@ -2,7 +2,6 @@ package de.sununtouch.smartsunrise.ui.readiness
 
 import android.Manifest
 import android.annotation.SuppressLint
-import android.app.AlarmManager
 import android.app.AppOpsManager
 import android.app.NotificationManager
 import android.content.ActivityNotFoundException
@@ -12,6 +11,7 @@ import android.content.pm.PackageManager
 import android.os.Build
 import android.os.PowerManager
 import android.provider.Settings
+import de.sununtouch.smartsunrise.alarm.areExactAlarmsAllowed
 import de.sununtouch.smartsunrise.data.AppLog
 import androidx.core.content.ContextCompat
 import androidx.core.net.toUri
@@ -99,8 +99,7 @@ fun readReadinessFacts(context: Context): ReadinessFacts {
     val notifications = context.getSystemService(NotificationManager::class.java)
     return ReadinessFacts(
         notificationsAllowed = hasNotificationPermission(context) && notifications.areNotificationsEnabled(),
-        exactAlarmsAllowed = Build.VERSION.SDK_INT < Build.VERSION_CODES.S ||
-            context.getSystemService(AlarmManager::class.java).canScheduleExactAlarms(),
+        exactAlarmsAllowed = areExactAlarmsAllowed(context),
         fullScreenAllowed = Build.VERSION.SDK_INT < Build.VERSION_CODES.UPSIDE_DOWN_CAKE ||
             notifications.canUseFullScreenIntent(),
         batteryUnrestricted = context.getSystemService(PowerManager::class.java)

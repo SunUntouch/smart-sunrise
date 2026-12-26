@@ -408,6 +408,8 @@ class AlarmController(
      * lost. Planning from now instead brought back a run stopped during its light, which was seen on 2026-11-04: stopped
      * at 06:50 for 07:00, the app was opened at 06:56 and the alarm started again. Only a change of the clock or the
      * time zone plans from now, as the stored moment may no longer be the right one then.
+     *
+     * An alarm that cannot be planned is logged and does not keep the ones after it from being planned (smart-sunrise#146).
      */
     suspend fun rescheduleAll(keepPlannedRuns: Boolean = true): Unit = planning {
         repository.alarms.first()
@@ -419,7 +421,7 @@ class AlarmController(
                     planned.isAfter(now().toInstant())
                 // Just before the stored moment, so that the same run comes out of the calculation again.
                 val from = if (keeps) planned.minusMillis(1).atZone(now().zone) else now()
-                storeAndPlan(resolved, from, evenUnsaved = true)
+                shielded(TAG, "Could not plan alarm ${alarm.id} again") { storeAndPlan(resolved, from, evenUnsaved = true) }
             }
     }
 

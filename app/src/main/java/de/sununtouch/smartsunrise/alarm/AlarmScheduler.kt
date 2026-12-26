@@ -71,10 +71,20 @@ class SystemAlarmScheduler(private val context: Context) : AlarmScheduler {
         }
     }
 
+    /**
+     * On Android 12 the user can take away the permission for exact alarms, and setting one then throws. That must neither
+     * end the app nor keep the alarm from being stored: the alarm list and [ExactAlarmNotification] warn, and getting the
+     * permission back plans everything again, see [RescheduleReceiver] (smart-sunrise#146). An inexact alarm would be no
+     * help, as Android 12 does not let one start the service that rings.
+     */
     private fun setLocked(run: ScheduledRun, startKind: String, wakeKind: String) {
-        setAlarmClock(run.wake.wakeAt.toEpochMilli(), triggerIntent(run, wakeKind))
-        if (run.wake.triggerAt != run.wake.wakeAt) {
-            setExactWhileIdle(run.wake.triggerAt.toEpochMilli(), triggerIntent(run, startKind))
+        try {
+            setAlarmClock(run.wake.wakeAt.toEpochMilli(), triggerIntent(run, wakeKind))
+            if (run.wake.triggerAt != run.wake.wakeAt) {
+                setExactWhileIdle(run.wake.triggerAt.toEpochMilli(), triggerIntent(run, startKind))
+            }
+        } catch (e: SecurityException) {
+            AppLog.e("AlarmScheduler", "Exact alarms are not allowed, alarm ${run.alarmId} cannot ring", e)
         }
     }
 

@@ -45,6 +45,9 @@ internal object NotificationIds {
     /** The alarms were lost with a damaged database. */
     const val ALARM_LOSS = 10
 
+    /** Exact alarms are not allowed, so that no alarm can ring. */
+    const val EXACT_ALARMS_MISSING = 11
+
     /** All IDs that stand for exactly one notification. */
     val fixed = listOf(
         RUN_STATUS,
@@ -60,5 +63,6 @@ internal object NotificationIds {
         REMOTE_CHANGE,
         REMOTE_APPROVAL,
         ALARM_LOSS,
+        EXACT_ALARMS_MISSING,
     )
 }

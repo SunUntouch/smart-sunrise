@@ -1,7 +1,6 @@
 package de.sununtouch.smartsunrise.alarm
 
 import android.content.Context
-import android.hardware.camera2.CameraAccessException
 import android.hardware.camera2.CameraCharacteristics
 import android.hardware.camera2.CameraManager
 import android.os.Build
@@ -16,7 +15,8 @@ import kotlinx.coroutines.launch
 import java.time.Duration
 
 /**
- * Switches the camera LED. Failing to do so must never disturb the rest of the alarm.
+ * Switches the camera LED. Failing to do so must never disturb the rest of the alarm, whatever the camera throws: one that
+ * is gone for the moment throws an [IllegalArgumentException] instead of a camera error (smart-sunrise#152).
  *
  * Camera calls can block for many seconds, which must not delay the alarm sound, so they run in
  * order on their own background thread. That scope is never cancelled, so the LED also turns off
@@ -42,32 +42,21 @@ class TorchController(context: Context) {
     fun turnOnGradually(duration: Duration) {
         isOn = true
         rampJob = scope.launch {
-            val maxLevel = maxStrengthLevel()
-            val cameraId = try {
-                flashCameraId()
-            } catch (e: CameraAccessException) {
-                AppLog.w(TAG, "Could not find the camera LED", e)
-                null
-            }
-            if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU || maxLevel <= 1 || cameraId == null) {
-                setTorch(true)
-            } else {
-                for (level in 1..maxLevel) {
-                    try {
-                        cameraManager.turnOnTorchWithStrengthLevel(cameraId, level)
-                    } catch (e: CameraAccessException) {
-                        AppLog.w(TAG, "Could not dim the camera LED", e)
-                        setTorch(true)
-                        break
-                    } catch (e: IllegalArgumentException) {
-                        AppLog.w(TAG, "Could not dim the camera LED", e)
-                        setTorch(true)
-                        break
-                    }
-                    delay(duration.toMillis() / maxLevel)
-                }
-            }
+            val isRaised = shielded(TAG, "Could not dim the camera LED") { raiseSlowly(duration) } ?: false
+            if (!isRaised) setTorch(true)
         }
+    }
+
+    /** Returns false if this phone cannot dim its LED. */
+    private suspend fun raiseSlowly(duration: Duration): Boolean {
+        val maxLevel = maxStrengthLevel()
+        val cameraId = flashCameraId()
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU || maxLevel <= 1 || cameraId == null) return false
+        for (level in 1..maxLevel) {
+            cameraManager.turnOnTorchWithStrengthLevel(cameraId, level)
+            delay(duration.toMillis() / maxLevel)
+        }
+        return true
     }
 
     /** Ends the LED in any state, also while it grows brighter. */
@@ -83,14 +72,11 @@ class TorchController(context: Context) {
 
     private fun maxStrengthLevel(): Int {
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU) return 1
-        return try {
+        return shielded(TAG, "Could not read the levels of the camera LED") {
             flashCameraId()?.let { id ->
                 cameraManager.getCameraCharacteristics(id).get(CameraCharacteristics.FLASH_INFO_STRENGTH_MAXIMUM_LEVEL)
-            } ?: 1
-        } catch (e: CameraAccessException) {
-            AppLog.w(TAG, "Could not read the levels of the camera LED", e)
-            1
-        }
+            }
+        } ?: 1
     }
 
     private fun flashCameraId(): String? = cameraManager.cameraIdList.firstOrNull { id ->
@@ -99,7 +85,7 @@ class TorchController(context: Context) {
 
     private fun setTorch(enabled: Boolean) {
         val startedAt = SystemClock.elapsedRealtime()
-        try {
+        shielded(TAG, "Could not switch the camera LED") {
             val cameraId = flashCameraId()
             if (cameraId == null) {
                 AppLog.w(TAG, "This device has no camera LED")
@@ -107,10 +93,6 @@ class TorchController(context: Context) {
             }
             cameraManager.setTorchMode(cameraId, enabled)
             AppLog.i(TAG, "LED set to $enabled in ${SystemClock.elapsedRealtime() - startedAt} ms")
-        } catch (e: CameraAccessException) {
-            AppLog.w(TAG, "Could not switch the camera LED", e)
-        } catch (e: IllegalArgumentException) {
-            AppLog.w(TAG, "Could not switch the camera LED", e)
         }
     }
 

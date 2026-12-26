@@ -798,6 +798,9 @@
     <string name="alarm_loss_open_last_backup">Letzte Sicherung ansehen</string>
     <string name="alarm_loss_notification_text">Die Datei mit deinen Weckern war beschädigt. Öffne die App, um eine Sicherung einzuspielen oder die Wecker neu anzulegen.</string>
     <string name="notification_channel_alarm_loss">Verlorene Wecker</string>
+    <string name="exact_alarms_notification_title">Wecker können nicht klingeln</string>
+    <string name="exact_alarms_notification_text">Das Recht „Wecker und Erinnerungen“ fehlt, deshalb bleiben deine Wecker stumm. Öffne die App, um es wieder zu erlauben.</string>
+    <string name="notification_channel_exact_alarms">Fehlendes Recht für Wecker</string>
     <string name="setup_title">Einrichtung</string>
     <plurals name="setup_open">
         <item quantity="one">%1$d von %2$d Schritten offen</item>

@@ -40,7 +40,8 @@ import java.time.ZonedDateTime
 
 /**
  * What a run in the real service leaves planned, with the real database and system alarms (smart-sunrise#145,
- * smart-sunrise#150), and that it rings when its alarm or the settings cannot be read (smart-sunrise#147, smart-sunrise#171).
+ * smart-sunrise#150), that it rings when its alarm or the settings cannot be read (smart-sunrise#147, smart-sunrise#171), and
+ * that it rings on time when the clock is set during its light (smart-sunrise#148).
  */
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [36])
@@ -50,6 +51,9 @@ class RunInServiceTest {
     private val store get() = app.container.alarmRunStore
     private var service: ServiceController<SunriseService>? = null
     private var isUnreadable = false
+
+    /** How far the clock was set forward during the test, or back if negative. */
+    private var clockJump = Duration.ZERO
 
     @After
     fun tearDown() {
@@ -71,7 +75,10 @@ class RunInServiceTest {
     private fun send(intent: Intent) {
         val current = service
         if (current == null) {
-            service = Robolectric.buildService(SunriseService::class.java, intent).create().startCommand(0, 1)
+            service = Robolectric.buildService(SunriseService::class.java, intent)
+                .also { it.get().useLooperClock { clockJump } }
+                .create()
+                .startCommand(0, 1)
         } else {
             current.get().onStartCommand(intent, 0, 2)
         }
@@ -170,6 +177,56 @@ class RunInServiceTest {
         assertNotEquals(null, alarmManager.nextAlarmClock)
     }
 
+    @Test
+    fun `the system alarm at the wake-up time rings a run still in its light`() {
+        val id = startLight(alarm(minutesAhead = 20))
+        // The clock went forward, so the stored run and its system alarm are due while the service still waits.
+        val due = Instant.now()
+        runBlocking { app.container.alarmRepository.update(stored(id).copy(plannedWakeAt = due)) }
+
+        run(id, ScheduledWake(due))
+
+        waitForPhase(RunPhase.RINGING)
+        SunriseService.stop(app, id)
+        waitUntil("the end of the run") { store.runningAlarmId.value == null }
+        assertEquals("a one-time alarm is done", false, stored(id).enabled)
+    }
+
+    @Test
+    fun `the start of the light coming in once more does not ring it`() {
+        val id = startLight(alarm(minutesAhead = 20))
+
+        run(id, ScheduledWake(stored(id).plannedWakeAt!!, screenStartAt = Instant.now()))
+        repeat(20) {
+            pass(Duration.ofMillis(10))
+            Thread.sleep(STEP_MILLIS)
+        }
+
+        assertEquals(RunPhase.LIGHT, store.activeRun.value?.phase)
+    }
+
+    @Test
+    fun `a clock set forward past the wake-up time rings right away`() {
+        startLight(alarm(minutesAhead = 20))
+
+        clockJump = Duration.ofMinutes(25)
+        pass(Duration.ofSeconds(11))
+
+        waitForPhase(RunPhase.RINGING)
+    }
+
+    @Test
+    fun `a clock set back rings when it shows the wake-up time`() {
+        startLight(alarm(minutesAhead = 20))
+
+        clockJump = Duration.ofMinutes(-10)
+        pass(Duration.ofMinutes(21))
+        waitUntil("the light still being on") { store.activeRun.value?.phase == RunPhase.LIGHT }
+
+        pass(Duration.ofMinutes(10))
+        waitForPhase(RunPhase.RINGING)
+    }
+
     /** Puts a database in place whose alarms cannot be read while [isUnreadable] is set. Call it before anything else. */
     private fun useUnreliableDatabase() {
         val real = Room.inMemoryDatabaseBuilder(app, AlarmDatabase::class.java).build().alarmDao()
@@ -208,10 +265,6 @@ class RunInServiceTest {
         waitForPhase(RunPhase.LIGHT)
         assertEquals(null, store.activeRun.value?.timeline)
 
-        // Only the looper moves on and not the clock, and the service waits for the wake-up time once before and once after
-        // the alert, so this takes the time twice.
-        pass(Duration.ofMinutes(11))
-        waitUntil("the alert") { store.activeRun.value != null }
         pass(Duration.ofMinutes(11))
         waitForPhase(RunPhase.RINGING)
     }

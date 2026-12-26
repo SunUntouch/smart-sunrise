@@ -1,5 +1,6 @@
 package de.sununtouch.smartsunrise.domain
 
+import java.time.Duration
 import java.time.Instant
 
 /** One planned run of an alarm. */
@@ -60,6 +61,14 @@ class RunQueue {
     fun isSnoozeBackstop(run: ScheduledRun): Boolean = snoozingAlarmId != null && run.alarmId == snoozingAlarmId
 
     /**
+     * Whether [run] is the system alarm at the wake-up time of the current run, which then has to ring at once if it is
+     * still in its light. The service waits for that time as well, but it may run late, or the alarm was moved to an earlier
+     * time during its light (smart-sunrise#148).
+     */
+    fun isWakeCall(run: ScheduledRun, now: Instant): Boolean = snoozingAlarmId == null &&
+        run.alarmId == current?.alarmId && !run.wake.wakeAt.isAfter(now.plus(EARLY_TOLERANCE))
+
+    /**
      * Adds [run] unless its alarm is already queued, which happens when the wake-up system alarm of
      * a run fires as a backstop while the run is still active.
      *
@@ -92,7 +101,7 @@ class RunQueue {
     fun replacesRinging(run: ScheduledRun, now: Instant): Boolean =
         current?.alarmId != run.alarmId && !run.wake.wakeAt.isAfter(now)
 
-    /** Gives the current run a new wake-up time, for a snooze during which the run stays active. */
+    /** Gives the current run a new wake-up time, for a snooze during which the run stays active, and for a wake call. */
     fun updateCurrentWake(wake: ScheduledWake) {
         if (runs.isNotEmpty()) runs[0] = runs[0].copy(wake = wake)
     }
@@ -110,6 +119,9 @@ class RunQueue {
     }
 
     companion object {
+        /** The system may deliver a little early. */
+        private val EARLY_TOLERANCE: Duration = Duration.ofSeconds(1)
+
         /**
          * Whether a run that Android delivered again after the process was killed is outdated by a snooze: the alarm
          * now snoozes until another moment that is still ahead, and the system alarm of the snooze brings it back.

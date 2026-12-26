@@ -39,9 +39,8 @@ import kotlinx.coroutines.launch
  * failure in here can never touch an alarm.
  *
  * An alarm has priority. While one is audible this stays silent, and rings on after the alarm has ended, for the rest
- * of its ring time. Both sounds raise the alarm volume and restore it when they stop, so they must never overlap, or
- * the alarm could end up at the volume that the timer restored. The alarm therefore stops this sound through
- * [AlarmRunStore.alarmSoundBegins] on the same thread, before it starts its own.
+ * of its ring time. The alarm stops this sound through [AlarmRunStore.alarmSoundBegins] on the same thread, before it
+ * starts its own, so that the two never overlap.
  */
 class TimerRingService : Service() {
     private val container by lazy { (application as SmartSunriseApplication).container }
@@ -70,6 +69,12 @@ class TimerRingService : Service() {
     private var label: String? = null
     private lateinit var textConfiguration: TextConfiguration
     private var ringJob: Job? = null
+
+    /** How many timers are still being looked up, see [ring], which keeps the service from ending meanwhile. */
+    private var checkingTimers = 0
+
+    /** The start that came in last, which decides whether the service may end, see [shutDown]. */
+    private var lastStartId = 0
     private var wakeLock: PowerManager.WakeLock? = null
 
     override fun onBind(intent: Intent?): IBinder? = null
@@ -84,6 +89,7 @@ class TimerRingService : Service() {
     }
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
+        lastStartId = startId
         when (intent?.action) {
             ACTION_RING -> {
                 // First of all, as the system ends the app if a service started this way takes too long to do it.
@@ -245,8 +251,13 @@ class TimerRingService : Service() {
 
     /** Ignores an outdated system alarm, for a timer that was reset, paused or extended in the meantime. */
     private fun ring(id: Long) {
+        checkingTimers++
         scope.launch {
-            val read = container.settingsRepository.readForRinging()
+            val read = try {
+                container.settingsRepository.readForRinging()
+            } finally {
+                checkingTimers--
+            }
             val settings = read.settings
             val now = System.currentTimeMillis()
             val timer = timerForSystemAlarm(read, id, now)
@@ -352,9 +363,16 @@ class TimerRingService : Service() {
         shutDown()
     }
 
+    /**
+     * Ends the service unless another timer is about to ring: one that is still being looked up, or whose start is on its
+     * way. A plain [stopSelf] would take that one down as well, and it stayed silent (smart-sunrise#149).
+     */
     private fun shutDown() {
+        if (checkingTimers > 0 || !stopSelfResult(lastStartId)) {
+            AppLog.i(TAG, "Another timer is on its way, the service goes on")
+            return
+        }
         ServiceCompat.stopForeground(this, ServiceCompat.STOP_FOREGROUND_REMOVE)
-        stopSelf()
     }
 
     private fun actionIntent(action: String): PendingIntent = PendingIntent.getService(

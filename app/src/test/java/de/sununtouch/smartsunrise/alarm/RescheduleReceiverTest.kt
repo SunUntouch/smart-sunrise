@@ -69,6 +69,10 @@ class RescheduleReceiverTest {
     @Test
     fun `a change of the time zone plans from now`() = assertPlansAfter(Intent.ACTION_TIMEZONE_CHANGED) { nextRun }
 
+    @Test
+    fun `getting the permission for exact alarms back brings the stored run back`() =
+        assertPlansAfter(AlarmManager.ACTION_SCHEDULE_EXACT_ALARM_PERMISSION_STATE_CHANGED) { storedRun }
+
     private fun assertPlansAfter(action: String, expected: () -> Instant) {
         app.sendBroadcast(Intent(action).setPackage(app.packageName))
         ShadowLooper.idleMainLooper()

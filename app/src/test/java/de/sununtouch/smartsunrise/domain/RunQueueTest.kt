@@ -25,6 +25,28 @@ class RunQueueTest {
     }
 
     @Test
+    fun `only the system alarm of the current run at its wake-up time is its wake call`() {
+        val queue = RunQueue()
+        queue.offer(run(1, 10), keepCurrent = false)
+        queue.offer(run(2, 20), keepCurrent = false)
+        val wakeAt = base.plusSeconds(10 * 60)
+
+        assertFalse("the light starts", queue.isWakeCall(run(1, 10), base))
+        assertTrue(queue.isWakeCall(run(1, 10), wakeAt))
+        assertTrue("moved to an earlier time", queue.isWakeCall(run(1, 5), base.plusSeconds(5 * 60)))
+        assertFalse("another alarm", queue.isWakeCall(run(2, 10), wakeAt))
+    }
+
+    @Test
+    fun `the system alarm of a snooze is no wake call`() {
+        val queue = RunQueue()
+        queue.offer(run(1, 0), keepCurrent = false)
+        queue.snoozeCurrent()
+
+        assertFalse(queue.isWakeCall(run(1, 0), base))
+    }
+
+    @Test
     fun `the backstop of the ringing run does not replace it`() {
         val queue = RunQueue()
         queue.offer(run(1, 0), keepCurrent = false)

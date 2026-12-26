@@ -11,29 +11,36 @@ import android.os.VibratorManager
 import de.sununtouch.smartsunrise.domain.VibrationPattern
 
 private const val TICK_MILLIS = 80L
+private const val TAG = "VibrationController"
 
 /** Vibrates for an alarm, and gives a short tick as feedback where a strength can be set. */
 class VibrationController(context: Context) {
 
     private var lastTickAt = 0L
 
-    private val vibrator: Vibrator =
+    private val vibrator: Vibrator by lazy {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
             context.getSystemService(VibratorManager::class.java).defaultVibrator
         } else {
             @Suppress("DEPRECATION")
             context.getSystemService(Vibrator::class.java)
         }
+    }
 
-    /** Repeats until [stop], with the strength as amplitude if the phone can do that, and otherwise as length. */
+    /**
+     * Repeats until [stop], with the strength as amplitude if the phone can do that, and otherwise as length. A failure is
+     * only logged, as it must not keep the alarm from ringing (smart-sunrise#152).
+     */
     fun start(strengthPercent: Int) {
-        val timings = VibrationPattern.timings(strengthPercent)
-        val effect = if (vibrator.hasAmplitudeControl()) {
-            VibrationEffect.createWaveform(timings, VibrationPattern.amplitudes(strengthPercent), 0)
-        } else {
-            VibrationEffect.createWaveform(timings, 0)
+        shielded(TAG, "Could not vibrate") {
+            val timings = VibrationPattern.timings(strengthPercent)
+            val effect = if (vibrator.hasAmplitudeControl()) {
+                VibrationEffect.createWaveform(timings, VibrationPattern.amplitudes(strengthPercent), 0)
+            } else {
+                VibrationEffect.createWaveform(timings, 0)
+            }
+            vibrate(effect)
         }
-        vibrate(effect)
     }
 
     /** Plays a single pulse the way the alarm would, to give feedback while adjusting the strength. */
@@ -67,7 +74,7 @@ class VibrationController(context: Context) {
 
     /** Safe to call at any time, also when it does not vibrate. */
     fun stop() {
-        vibrator.cancel()
+        shielded(TAG, "Could not stop the vibration") { vibrator.cancel() }
     }
 
     private fun vibrate(effect: VibrationEffect) {
