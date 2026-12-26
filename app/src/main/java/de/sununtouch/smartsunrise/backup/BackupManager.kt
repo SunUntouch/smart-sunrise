@@ -71,14 +71,15 @@ class BackupManager(
      */
     suspend fun export(): WrittenBackup = oneAtATime.withLock {
         val values = settingsRepository.readBackupValues()
+        val writtenAt = now()
         val backup = BackupFile(
-            createdAt = now(),
+            createdAt = writtenAt,
             appVersion = appVersion,
             alarms = alarmRepository.alarms.first(),
             templates = templateRepository.templates.first(),
             settings = values.filterKeys { it in SettingsRepository.BackupKeys.settings },
             games = values.filterKeys { it in SettingsRepository.BackupKeys.games },
-        )
+        ).withBegunAlarmsOff(writtenAt.atZone(ZoneId.systemDefault()))
         AppLog.i(TAG, "Export of ${backup.alarms.size} alarms and ${backup.templates.size} templates")
         WrittenBackup(BackupJson.encode(backup).toByteArray(Charsets.UTF_8), backup.alarms.size)
     }

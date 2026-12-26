@@ -62,6 +62,8 @@ version scheme existed.
 - Restoring a backup: an alarm that goes off at that very moment is no longer silenced. The app then leaves everything as
   it was and asks you to stop the alarm first
 - A backup written while another one is being restored no longer holds the old and the new alarms together
+- A one-time alarm that rings or snoozes while a backup is written comes back switched off. Restored on the same day, it
+  used to ring once more on the next one
 
 ## [1.2.0] - 2026-12-23
 
