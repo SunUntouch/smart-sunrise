@@ -1019,6 +1019,7 @@
     <string name="remote_changed_alarm_cancel_skip">%1$s took back the skip of “%2$s”</string>
     <string name="remote_changed_alarm_create">%1$s created “%2$s”</string>
     <string name="remote_changed_alarm_update">%1$s changed “%2$s”</string>
+    <string name="remote_changed_alarm_update_to">%1$s changed “%2$s”: %3$s</string>
     <string name="remote_changed_alarm_delete">%1$s deleted “%2$s”</string>
     <string name="remote_undo">Undo</string>
     <string name="remote_undo_failed">Could not undo, the alarm stays as it is.</string>
@@ -1026,10 +1027,21 @@
     <string name="remote_waiting_title">Allow on the phone?</string>
     <string name="remote_waiting_alarm_enable">%1$s wants to switch on “%2$s”</string>
     <string name="remote_waiting_alarm_disable">%1$s wants to switch off “%2$s”</string>
-    <string name="remote_waiting_alarm_skip_next">%1$s wants to skip the next run of “%2$s”</string>
+    <string name="remote_waiting_alarm_skip_next">%1$s wants to skip “%2$s” for %3$s</string>
     <string name="remote_waiting_alarm_cancel_skip">%1$s wants to take back the skip of “%2$s”</string>
     <string name="remote_waiting_alarm_create">%1$s wants to create “%2$s”</string>
     <string name="remote_waiting_alarm_update">%1$s wants to change “%2$s”</string>
+    <string name="remote_waiting_alarm_update_to">%1$s wants to change “%2$s”: %3$s</string>
+    <string name="remote_update_line">%1$s · “%2$s” (%3$s)</string>
+    <string name="remote_change_from_to" translatable="false">%1$s → %2$s</string>
+    <string name="remote_change_only">only %1$s</string>
+    <string name="remote_change_light">light %1$s</string>
+    <string name="remote_change_on">on</string>
+    <string name="remote_change_off">off</string>
+    <string name="remote_change_lead">light lead time %1$s min</string>
+    <string name="remote_change_name">name “%1$s” → “%2$s”</string>
+    <string name="remote_change_name_new">new name “%1$s”</string>
+    <string name="remote_change_name_removed">name “%1$s” removed</string>
     <string name="remote_waiting_alarm_delete">%1$s wants to delete “%2$s”</string>
     <string name="remote_waiting_run_stop">%1$s wants to stop “%2$s” before it rings</string>
     <string name="remote_allow">Allow</string>

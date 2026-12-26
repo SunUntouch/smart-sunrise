@@ -762,6 +762,9 @@ away. More than 2 hours earlier counts too: moved from 6:30 am to 10:05 pm of th
 once at 10:05 pm and stay silent in the morning. If the next run of this alarm lies within the guard window, Smart Sunrise does not run such a command at once.
 Instead a notification **Allow on the phone?** shows, for example "Claude wants to switch off “Work 6:30 AM”".
 
+For a change, it names the old and the new value, for example "Claude wants to change “Work”: 6:30 AM → 11:45 AM,
+Mon–Fri → only Mon", and for skipping the day. Take a moment to check that it is right.
+
 - Tap **Allow**, and the command runs.
 - Tap **Reject**, and everything stays as it is. The log then says **Rejected on the phone**.
 - If you tap nothing for 10 minutes, the command expires. The log then says **No answer on the phone**.

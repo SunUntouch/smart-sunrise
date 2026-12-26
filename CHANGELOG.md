@@ -46,6 +46,8 @@ version scheme existed.
   last 50 reads
 - Remote control: Undo no longer overwrites what was changed after the command, on the phone or by another command. It then
   undoes nothing and says so. A change from before this update can no longer be undone
+- Remote control: the notifications about a change, and the question before one, name the old and the new values, such as
+  "6:30 → 11:45". The question used to show only the old time. Before skipping, it names the day
 - Remote control: if its saved state is damaged, the log no longer holds the names and times of alarms from it
 - The stopwatch stands in the middle of an upright screen again, with its buttons at the bottom. The first lap moves the
   time to the top to make room for the laps

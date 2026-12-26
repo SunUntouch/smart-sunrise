@@ -69,12 +69,15 @@ fun orderedWeekDays(): List<DayOfWeek> {
 fun repeatSummary(days: Set<DayOfWeek>): String = when (days.size) {
     0 -> stringResource(R.string.alarm_repeat_once)
     DayOfWeek.entries.size -> stringResource(R.string.alarm_repeat_daily)
-    else -> dayRuns(days, orderedWeekDays()).joinToString(", ") { run ->
-        if (run.size >= MIN_RANGE_DAYS) {
-            "${dayName(run.first())}\u2013${dayName(run.last())}"
-        } else {
-            run.joinToString(", ", transform = ::dayName)
-        }
+    else -> dayList(days)
+}
+
+/** The short names of [days], such as "Mo–Fr" or "Mo, We, Fr", also outside of a screen. */
+fun dayList(days: Set<DayOfWeek>): String = dayRuns(days, orderedWeekDays()).joinToString(", ") { run ->
+    if (run.size >= MIN_RANGE_DAYS) {
+        "${dayName(run.first())}\u2013${dayName(run.last())}"
+    } else {
+        run.joinToString(", ", transform = ::dayName)
     }
 }
 

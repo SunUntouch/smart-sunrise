@@ -793,6 +793,9 @@ um 22:05 klingeln und am Morgen still bleiben. Liegt der nächste Lauf dieses We
 nicht sofort aus. Stattdessen erscheint eine Benachrichtigung **Am Handy erlauben?**, zum Beispiel „Claude möchte
 „Arbeit 06:30“ ausschalten“.
 
+Bei einer Änderung stehen der alte und der neue Wert dabei, zum Beispiel „Claude möchte „Arbeit“ ändern: 06:30 → 11:45,
+Mo–Fr → nur noch Mo“, beim Aussetzen der Tag. Schau kurz, ob das stimmt.
+
 - Tippe auf **Erlauben**, dann wird der Befehl ausgeführt.
 - Tippe auf **Ablehnen**, dann bleibt alles, wie es ist. Im Protokoll steht dann **Am Handy abgelehnt**.
 - Tippst du 10 Minuten lang auf nichts, verfällt der Befehl. Im Protokoll steht dann **Keine Antwort am Handy**.
