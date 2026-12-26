@@ -812,6 +812,9 @@ Läuft der Wecker gerade, gilt:
   schlummert er, stoppt der Befehl ihn sofort.
 - Schlummern geht erst, wenn der Wecker klingelt. Während des Lichts wird es abgelehnt.
 
+Aussetzen geht nur bei einem eingeschalteten Wecker mit Wochentagen. Einen einmaligen Wecker schaltet der Assistent
+stattdessen aus.
+
 Aussetzen gilt immer für den Lauf, der beim Absenden des Befehls der nächste war. Ist er vorbei, bevor du auf
 **Erlauben** tippst, passiert nichts, und der Wecker klingelt am nächsten Tag wie gewohnt. Im Protokoll steht dann
 **Abgelehnt: Dieser Lauf ist schon vorbei**.

@@ -997,6 +997,8 @@
     <string name="remote_reason_unknown_alarm">Refused: no such alarm</string>
     <string name="remote_reason_not_running">Refused: the alarm is not running</string>
     <string name="remote_reason_run_passed">Refused: that run is already over</string>
+    <string name="remote_reason_alarm_off">Refused: the alarm is switched off</string>
+    <string name="remote_reason_one_time">Refused: a one-time alarm can only be switched off, not skipped</string>
     <string name="remote_reason_clock_skew">Refused: the clock of the sender is ahead</string>
     <string name="remote_reason_cannot_snooze">Refused: the alarm cannot snooze</string>
     <string name="remote_reason_rejected">Rejected on the phone</string>

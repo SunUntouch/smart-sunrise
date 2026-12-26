@@ -58,6 +58,8 @@ object RemoteTexts {
         RefusalReason.UNKNOWN_ALARM -> R.string.remote_reason_unknown_alarm
         RefusalReason.NOT_RUNNING -> R.string.remote_reason_not_running
         RefusalReason.RUN_PASSED -> R.string.remote_reason_run_passed
+        RefusalReason.ALARM_OFF -> R.string.remote_reason_alarm_off
+        RefusalReason.ONE_TIME -> R.string.remote_reason_one_time
         RefusalReason.CLOCK_SKEW -> R.string.remote_reason_clock_skew
         RefusalReason.CANNOT_SNOOZE -> R.string.remote_reason_cannot_snooze
         RefusalReason.REJECTED -> R.string.remote_reason_rejected

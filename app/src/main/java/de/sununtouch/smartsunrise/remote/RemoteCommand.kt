@@ -162,6 +162,12 @@ enum class RefusalReason(val wire: String) {
     /** `alarm.skip_next`: the run that was the next one when the command was sent is over. */
     RUN_PASSED("run_passed"),
 
+    /** `alarm.skip_next` of an alarm that is switched off, so there is no run to skip. */
+    ALARM_OFF("alarm_off"),
+
+    /** `alarm.skip_next` of a one-time alarm, which has no run after the next one: `alarm.disable` calls it off. */
+    ONE_TIME("one_time"),
+
     /** `issuedAt` lies too far ahead of the clock of the phone, see [RemoteCommandExecutor.MAX_CLOCK_SKEW]. */
     CLOCK_SKEW("clock_skew"),
 

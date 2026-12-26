@@ -36,6 +36,8 @@ version scheme existed.
   moved to the evening before, ring there and stay silent in the morning
 - Remote control: skipping the next run never skips the day after instead, if the run is over before the command arrives
   or is allowed. Skipping during a snooze ends only the snooze
+- Remote control: skipping a one-time alarm is refused. It used to ring at the same time on the next day instead. Skipping
+  an alarm that is off is refused too, as it has no run to skip
 - Remote control: stopping an alarm during its light waits for a tap inside the guard window, and snoozing it then is
   refused, as the alarm has not rung yet
 - Remote control: if its saved state is damaged, the log no longer holds the names and times of alarms from it

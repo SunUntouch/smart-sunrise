@@ -993,6 +993,8 @@
     <string name="remote_reason_unknown_alarm">Abgelehnt: Wecker gibt es nicht</string>
     <string name="remote_reason_not_running">Abgelehnt: Wecker läuft nicht</string>
     <string name="remote_reason_run_passed">Abgelehnt: Dieser Lauf ist schon vorbei</string>
+    <string name="remote_reason_alarm_off">Abgelehnt: Wecker ist ausgeschaltet</string>
+    <string name="remote_reason_one_time">Abgelehnt: Ein einmaliger Wecker lässt sich nur ausschalten, nicht aussetzen</string>
     <string name="remote_reason_clock_skew">Abgelehnt: Uhr des Absenders geht vor</string>
     <string name="remote_reason_cannot_snooze">Abgelehnt: Wecker kann nicht schlummern</string>
     <string name="remote_reason_rejected">Am Handy abgelehnt</string>

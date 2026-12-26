@@ -32,8 +32,8 @@ import java.util.Locale
  * 4. its group is switched on in [AppSettings] ([RefusalReason.GROUP_DISABLED]);
  * 5. at most [MAX_CHANGES_PER_HOUR] changing commands in the sliding hour ([RefusalReason.RATE_LIMITED]);
  * 6. the alarm exists ([RefusalReason.UNKNOWN_ALARM]);
- * 7. the alarm is not locked ([RefusalReason.LOCKED]), and the run it means is not over ([RefusalReason.NOT_RUNNING],
- *    [RefusalReason.RUN_PASSED]);
+ * 7. the alarm is not locked ([RefusalReason.LOCKED]), there is a run to skip ([RefusalReason.ALARM_OFF],
+ *    [RefusalReason.ONE_TIME]), and the run it means is not over ([RefusalReason.NOT_RUNNING], [RefusalReason.RUN_PASSED]);
  * 8. it weakens no run that is close or in progress, see [needsTap], or it waits for a tap on the phone
  *    ([RemoteStatus.WAITING_FOR_PHONE]);
  * 9. it runs through the [AlarmController], or the [RemoteRunPort] for the run in progress.
@@ -120,11 +120,16 @@ class RemoteCommandExecutor(
         return run(command, before)
     }
 
-    /** Steps 6 and 7, and whether the run named by a command of group 4 is in progress. */
+    /** Steps 6 and 7 apart from [RefusalReason.RUN_PASSED], for a command that arrives and again once it is allowed. */
     private fun checkAlarm(command: RemoteCommand, before: Alarm?): RemoteResult? {
         if (command.alarmId == null) return null
         if (before == null) return refused(command.id, RefusalReason.UNKNOWN_ALARM)
         if (before.lock != AlarmLock.NONE) return refused(command.id, RefusalReason.LOCKED)
+        if (command.op == RemoteOp.ALARM_SKIP_NEXT) {
+            if (!before.enabled) return refused(command.id, RefusalReason.ALARM_OFF)
+            // A skipped day would only move it to the next one, where nobody expects it (smart-sunrise#157).
+            if (before.repeatDays.isEmpty()) return refused(command.id, RefusalReason.ONE_TIME)
+        }
         if (command.op.group == 4 && runPort.currentRun()?.alarmId != command.alarmId) {
             // Like RunQueue.isStopFor: a command for another alarm must never reach the run that follows.
             return refused(command.id, RefusalReason.NOT_RUNNING)

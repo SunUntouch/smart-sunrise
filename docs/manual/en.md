@@ -781,6 +781,9 @@ While the alarm is running:
   stops it right away.
 - Snoozing only works once the alarm rings. During the light it is refused.
 
+Skipping only works for an alarm that is on and repeats on weekdays. The assistant switches a one-time alarm off
+instead.
+
 Skipping always means the run that was the next one when the command was sent. If that run is over before you tap
 **Allow**, nothing happens, and the alarm rings on the next day as usual. The log then says **Refused: that run is
 already over**.

@@ -216,6 +216,58 @@ class RemoteRunGuardTest {
         assertEquals(at(6, 30, day = 2), nextRun(id))
     }
 
+    // ---- Alarms without a run to skip (#157) ----
+
+    private suspend fun once(): Long = controller.create(Alarm(name = "Once", time = LocalTime.of(6, 30), enabled = true))
+
+    @Test
+    fun skippingAOneTimeAlarmIsRefusedInEveryPhase() = runTest {
+        val id = once()
+        val before = h.fingerprint()
+        assertEquals(RefusalReason.ONE_TIME, run("alarm.skip_next", id, "ahead").reason)
+        listOf(CurrentRun.LIGHT, CurrentRun.RINGING, CurrentRun.SNOOZED).forEach { phase ->
+            h.runPort.running = CurrentRun(id, phase)
+            assertEquals(phase, RefusalReason.ONE_TIME, run("alarm.skip_next", id, phase).reason)
+        }
+        // Also when its run is over: the reason that names the way out comes first.
+        h.now = at(6, 29).plusSeconds(30)
+        val late = h.command("alarm.skip_next", mapOf("alarmId" to id), "late")
+        h.runPort.running = null
+        h.now = at(6, 30).plusSeconds(40)
+        assertEquals(RefusalReason.ONE_TIME, executor.execute(late).reason)
+
+        assertEquals(before, h.fingerprint())
+        assertTrue(stopped.isEmpty())
+    }
+
+    @Test
+    fun skippingAnAlarmThatIsOffIsRefused() = runTest {
+        val daily = daily()
+        val once = once()
+        listOf(daily, once).forEach { controller.setEnabled(it, false) }
+        val before = h.fingerprint()
+
+        assertEquals(RefusalReason.ALARM_OFF, run("alarm.skip_next", daily, "daily").reason)
+        assertEquals(RefusalReason.ALARM_OFF, run("alarm.skip_next", once, "once").reason)
+
+        assertEquals(before, h.fingerprint())
+    }
+
+    @Test
+    fun aWaitingSkipChecksAgainWhetherThereIsARunToSkip() = runTest {
+        val off = daily()
+        val once = daily()
+        assertEquals(RemoteStatus.WAITING_FOR_PHONE, run("alarm.skip_next", off, "off").status)
+        assertEquals(RemoteStatus.WAITING_FOR_PHONE, run("alarm.skip_next", once, "once").status)
+        controller.setEnabled(off, false)
+        controller.update(once) { it.copy(repeatDays = emptySet()) }
+
+        assertEquals(RefusalReason.ALARM_OFF, executor.approve("off")!!.reason)
+        assertEquals(RefusalReason.ONE_TIME, executor.approve("once")!!.reason)
+        assertNull(h.repository.get(once)!!.skippedDate)
+        assertEquals(at(6, 30), nextRun(once))
+    }
+
     // ---- Stop and snooze by phase (#160) ----
 
     @Test
