@@ -3,6 +3,7 @@ package de.sununtouch.smartsunrise.remote
 import android.app.Application
 import de.sununtouch.smartsunrise.domain.Alarm
 import kotlinx.coroutines.test.runTest
+import org.json.JSONObject
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -38,6 +39,23 @@ class RemoteStateStoreTest {
         return ShadowLog.getLogs().joinToString("\n") { item ->
             item.msg + generateSequence(item.throwable) { it.cause }.joinToString { " $it" }
         }
+    }
+
+    @Test
+    fun aDayThatNoCalendarKnowsStartsOverInsteadOfFailing() = runTest {
+        val id = addAlarm("Secret name")
+        harness.executor.execute(harness.command("alarm.skip_next", mapOf("alarmId" to id)))
+        val state = JSONObject(stateFile.readText())
+        state.getJSONArray("undo").getJSONObject(0).getJSONObject("previous").put("undoSkippedDay", Long.MAX_VALUE)
+        stateFile.writeText(state.toString())
+
+        val log = logged {
+            val store = RemoteStateStore(harness.directory)
+            assertTrue(store.undo.isEmpty() && store.seen.isEmpty() && store.changes.isEmpty())
+        }
+
+        assertTrue(log, "DateTimeException" in log)
+        assertFalse(log, Long.MAX_VALUE.toString() in log)
     }
 
     // ---- Changes and reads apart (smart-sunrise#162) ----

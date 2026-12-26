@@ -239,14 +239,15 @@ class RemoteCommandExecutor(
                 val entry = controller.withoutOtherChanges {
                     undoEntry(command, controller.create(created(command.fields)), previous = null)
                 }
-                keep(command, entry)
+                keep(command, entry, runDate = null)
             }
             RemoteOp.RUN_SNOOZE -> if (runPort.snooze(alarmId)) RemoteStatus.DONE else RemoteStatus.FAILED
             RemoteOp.RUN_END_LIGHT -> if (runPort.endLight(alarmId)) RemoteStatus.DONE else RemoteStatus.FAILED
             RemoteOp.RUN_STOP -> when {
-                !runPort.stop(alarmId) -> RemoteStatus.FAILED
-                before?.dismissTask?.isEnabled == true -> RemoteStatus.TASK_ON_PHONE
-                else -> RemoteStatus.DONE
+                // Read before the stop, which may end the run at once.
+                needsTask(before) -> if (runPort.stop(alarmId)) RemoteStatus.TASK_ON_PHONE else RemoteStatus.FAILED
+                runPort.stop(alarmId) -> RemoteStatus.DONE
+                else -> RemoteStatus.FAILED
             }
         } ?: return refused(command.id, RefusalReason.UNKNOWN_ALARM)
         AppLog.i(TAG, "Command ${command.id} ${command.op.wire}: ${status.wire}")
@@ -262,24 +263,58 @@ class RemoteCommandExecutor(
     /**
      * Runs [action] on the alarm [alarmId] and keeps what an undo needs, only if the action went through. The alarm is read
      * right before and right after it, with no other change in between: one from the phone since the checks belongs to
-     * the previous state, and one after it must show as a change to an undo (smart-sunrise#158).
+     * the previous state, and one after it must show as a change to an undo (smart-sunrise#158). What the service writes at
+     * the end of a run that the command stops comes after it as well, see [UndoEntry.stoppedRunAt].
      *
      * @return The status, or null when the alarm is gone by now.
      */
     private suspend fun change(command: RemoteCommand, alarmId: Long, action: suspend () -> Unit): RemoteStatus? {
+        var runDate: LocalDate? = null
         val entry = controller.withoutOtherChanges {
             repository.get(alarmId)?.let { previous ->
+                val stoppedRunAt = previous.plannedWakeAt.takeIf { stopsRun(command.op, previous) }
+                runDate = skippedRunDate(command, previous)
                 action()
-                undoEntry(command, alarmId, previous)
+                undoEntry(command, alarmId, previous, stoppedRunAt)
             }
         }
-        return entry?.let { keep(command, it) }
+        return entry?.let { keep(command, it, runDate) }
     }
 
-    /** What an undo of [command] needs, with the alarm as it is now. If that cannot be read, the change stays for good. */
-    private suspend fun undoEntry(command: RemoteCommand, alarmId: Long, previous: Alarm?): UndoEntry = try {
-        val after = repository.get(alarmId)
-        UndoEntry(command.id, alarmId, previous, undoLimit(previous ?: after), after)
+    /** Whether [op] stops a run of [alarm] in progress right away. With a task, the run goes on until someone solves it. */
+    private fun stopsRun(op: RemoteOp, alarm: Alarm): Boolean =
+        op in CALLING_OFF && runPort.currentRun()?.alarmId == alarm.id && !needsTask(alarm)
+
+    /**
+     * Whether stopping the run of [alarm] in progress needs a task. The service goes by the task that the run began with,
+     * which may have been switched on or off since (smart-sunrise#161).
+     */
+    private fun needsTask(alarm: Alarm?): Boolean =
+        runPort.currentRun()?.takeIf { it.alarmId == alarm?.id }?.needsTask ?: (alarm?.dismissTask?.isEnabled == true)
+
+    /** The day of the run of [alarm] that [command] skips, also for the run in progress; null for other commands. */
+    private fun skippedRunDate(command: RemoteCommand, alarm: Alarm): LocalDate? {
+        if (command.op != RemoteOp.ALARM_SKIP_NEXT) return null
+        val today = now().toLocalDate()
+        val running = alarm.plannedWakeAt?.atZone(now().zone)?.toLocalDate()
+        return meantRunDate(command, alarm) ?: running?.takeIf { it.isAfter(today) } ?: today
+    }
+
+    /**
+     * What an undo of [command] needs, with the alarm as the command leaves it. If that cannot be read, the change stays for
+     * good.
+     */
+    private suspend fun undoEntry(
+        command: RemoteCommand,
+        alarmId: Long,
+        previous: Alarm?,
+        stoppedRunAt: Instant? = null,
+    ): UndoEntry = try {
+        val stored = repository.get(alarmId)
+        // Skipping only stopped the run, whose snooze the service has yet to take out.
+        val endsSnooze = stoppedRunAt != null && stored?.snoozedUntil?.isAfter(now().toInstant()) == true
+        val after = if (endsSnooze) stored.copy(snoozedUntil = null, unansweredRuns = 0, snoozeCount = 0) else stored
+        UndoEntry(command.id, alarmId, previous, undoLimit(previous ?: after), after, stoppedRunAt = stoppedRunAt)
     } catch (e: CancellationException) {
         throw e
     } catch (e: Exception) {
@@ -288,10 +323,10 @@ class RemoteCommandExecutor(
     }
 
     /** Keeps [entry] for an undo and hands the change to [onChanged]. Never throws, apart from cancellation. */
-    private suspend fun keep(command: RemoteCommand, entry: UndoEntry): RemoteStatus {
+    private suspend fun keep(command: RemoteCommand, entry: UndoEntry, runDate: LocalDate?): RemoteStatus {
         store.undo += entry
         try {
-            onChanged(RemoteChange(command.id, command.client, command.op, entry.previous, entry.after, entry.validUntil))
+            onChanged(RemoteChange(command.id, command.client, command.op, entry.previous, entry.after, entry.validUntil, runDate))
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
@@ -396,7 +431,9 @@ class RemoteCommandExecutor(
         if (!entry.isAfterKnown) return UndoResult.FAILED
         val stored = repository.get(entry.alarmId)
         val today = now().toLocalDate()
-        if (stored?.withoutRuns(today) != entry.after?.withoutRuns(today)) return UndoResult.CHANGED_SINCE
+        // A one-time alarm may go away with its run, which the command stopped.
+        val isGoneWithItsRun = stored == null && entry.stoppedRunAt != null && entry.after?.isGoneAfterItsRun == true
+        if (stored?.withoutRuns(today) != entry.after?.withoutRuns(today) && !isGoneWithItsRun) return UndoResult.CHANGED_SINCE
         val previous = entry.previous
         when {
             previous == null -> controller.delete(entry.alarmId)
@@ -404,6 +441,7 @@ class RemoteCommandExecutor(
             // The app works the planned run out again, by the previous one if a run has ended during its light.
             else -> controller.restore(
                 previous.withChangesOf(base = entry.after, edited = stored).copy(plannedWakeAt = previous.plannedWakeAt),
+                afresh = entry.stoppedRunAt?.isAfter(now().toInstant()) == true,
             )
         }
         return UndoResult.UNDONE
@@ -442,7 +480,7 @@ class RemoteCommandExecutor(
                 phase = alarm?.let(::phaseOf) ?: running.phase,
                 snoozeCount = alarm?.snoozeCount ?: 0,
                 snoozeUntil = alarm?.snoozedUntil?.toEpochMilli(),
-                taskRequired = alarm?.dismissTask?.isEnabled ?: false,
+                taskRequired = running.needsTask ?: (alarm?.dismissTask?.isEnabled == true),
             )
         }
         return RemoteSnapshot(alarms, run, current.toInstant().toEpochMilli())
@@ -544,6 +582,9 @@ class RemoteCommandExecutor(
             skippedDate = skippedDate?.takeIf { !it.isBefore(today) },
             snoozeCount = 0,
         )
+
+        /** Whether the end of its run deletes this alarm, see [AlarmController.onRunDismissed]. */
+        private val Alarm.isGoneAfterItsRun: Boolean get() = deleteAfterRinging && repeatDays.isEmpty() && canBeDeleted
 
         /** [before] with the given [fields] changed, and nothing else. */
         internal fun merged(before: Alarm, fields: AlarmFields): Alarm = before.copy(

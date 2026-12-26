@@ -2,6 +2,7 @@ package de.sununtouch.smartsunrise.remote
 
 import de.sununtouch.smartsunrise.domain.Alarm
 import java.time.DayOfWeek
+import java.time.LocalDate
 import java.time.LocalTime
 
 /**
@@ -304,6 +305,8 @@ enum class UndoResult {
  * @property before The alarm before the change; null for a created alarm.
  * @property after The alarm after the change; null for a deleted one.
  * @property undoUntil Until when, in milliseconds since 1970, the change can be undone.
+ * @property runDate For [RemoteOp.ALARM_SKIP_NEXT]: the day of the run that no longer rings. [after] alone cannot tell it, as
+ *   stopping a run or a snooze leaves an earlier or later skipped day as it is.
  */
 data class RemoteChange(
     val commandId: String,
@@ -312,4 +315,5 @@ data class RemoteChange(
     val before: Alarm?,
     val after: Alarm?,
     val undoUntil: Long,
+    val runDate: LocalDate? = null,
 )

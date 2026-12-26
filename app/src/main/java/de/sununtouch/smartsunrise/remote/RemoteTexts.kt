@@ -135,7 +135,7 @@ object RemoteTexts {
         val alarm = alarm(context, change.before ?: after)
         return RemoteText(
             if (change.op == RemoteOp.ALARM_SKIP_NEXT) {
-                context.getString(textRes, client, alarm, day(context, after?.skippedDate ?: today, today))
+                context.getString(textRes, client, alarm, day(context, change.runDate ?: today, today))
             } else {
                 context.getString(textRes, client, alarm)
             },

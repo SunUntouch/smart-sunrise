@@ -23,6 +23,7 @@ import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
 import java.time.DayOfWeek
 import java.time.Duration
+import java.time.LocalDate
 import java.time.LocalTime
 
 /**
@@ -32,7 +33,7 @@ import java.time.LocalTime
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [36], application = Application::class)
 class RemoteNotificationsTest {
-    private val harness = RemoteHarness()
+    private val harness = RemoteHarness(reachesRun = true)
     private val context = ApplicationProvider.getApplicationContext<Application>()
     private val manager = context.getSystemService(NotificationManager::class.java)
     private val notifications = RemoteNotifications(context) { harness.now }
@@ -85,6 +86,48 @@ class RemoteNotificationsTest {
         assertEquals(listOf("Undo"), notification.actionTitles())
         // Valid until the run of 7:00, which comes before the 24 hours.
         assertEquals(Duration.ofHours(1).toMillis(), notification.timeoutAfter)
+    }
+
+    /** The end of the text about skipping the next run of the alarm [id]. */
+    private suspend fun skippedDay(id: Long): String {
+        executor.execute(harness.command("alarm.skip_next", mapOf("alarmId" to id), id = "skip-$id"))
+        return shown(NotificationIds.REMOTE_CHANGE, "skip-$id")!!.text().substringAfterLast(" for ")
+    }
+
+    @Test
+    fun aSkipNamesTheDayOfTheRunAndNotOneSkippedBefore() = runTest {
+        val lastWeek = LocalDate.of(2026, 5, 25)
+        val friday = LocalDate.of(2026, 6, 5)
+        for (skippedBefore in listOf(null, lastWeek, friday)) {
+            suspend fun addSkipping() = addAlarm().also { harness.repository.update(harness.repository.get(it)!!.copy(skippedDate = skippedBefore)) }
+
+            harness.now = harness.now.withHour(6)
+            assertEquals("the next run", "today", skippedDay(addSkipping()))
+
+            val inLight = addSkipping()
+            harness.runPort.running = CurrentRun(inLight, CurrentRun.LIGHT)
+            assertEquals("a run in progress, skipped before: $skippedBefore", "today", skippedDay(inLight))
+            harness.runPort.running = null
+
+            val snoozing = addSkipping()
+            harness.now = harness.now.withHour(7)
+            harness.controller.onRunSnoozed(snoozing)
+            assertEquals("a snooze, skipped before: $skippedBefore", "today", skippedDay(snoozing))
+        }
+
+        harness.now = harness.now.withHour(6)
+        val skippedAlready = addAlarm()
+        harness.controller.skipNextRun(skippedAlready)
+        assertEquals("skipped again", "today", skippedDay(skippedAlready))
+    }
+
+    @Test
+    fun aSkipInALightBeforeMidnightNamesTheDayOfTheRun() = runTest {
+        val id = harness.controller.create(Alarm(time = LocalTime.of(0, 10), repeatDays = DayOfWeek.entries.toSet(), enabled = true))
+        harness.now = harness.now.withHour(23).withMinute(50)
+        harness.runPort.running = CurrentRun(id, CurrentRun.LIGHT)
+
+        assertEquals("tomorrow", skippedDay(id))
     }
 
     @Test

@@ -48,6 +48,11 @@ version scheme existed.
   undoes nothing and says so. A change from before this update can no longer be undone
 - Remote control: the notifications about a change, and the question before one, name the old and the new values, such as
   "6:30 → 11:45". The question used to show only the old time. Before skipping, it names the day
+- Remote control: Undo after skipping an alarm whose light was on brings it back for the same day. It said nothing and the
+  alarm stayed silent
+- Remote control: the notification about a skipped run no longer names a day that was skipped earlier
+- Remote control: stopping an alarm is reported as done only if the alarm does not ask for a task. A task switched off while
+  the alarm was already running used to be overlooked
 - Remote control: if its saved state is damaged, the log no longer holds the names and times of alarms from it
 - The stopwatch stands in the middle of an upright screen again, with its buttons at the bottom. The first lap moves the
   time to the top to make room for the laps

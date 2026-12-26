@@ -5,6 +5,7 @@ import android.app.Application
 import androidx.room.Room
 import androidx.test.core.app.ApplicationProvider
 import de.sununtouch.smartsunrise.alarm.AlarmController
+import de.sununtouch.smartsunrise.alarm.RunControl
 import de.sununtouch.smartsunrise.alarm.SystemAlarmScheduler
 import de.sununtouch.smartsunrise.data.AlarmDatabase
 import de.sununtouch.smartsunrise.data.AlarmRepository
@@ -43,8 +44,10 @@ class FakeRunPort : RemoteRunPort {
 /**
  * The executor on a real in-memory database and the real [SystemAlarmScheduler] under Robolectric, so that every test can
  * check the stored alarms and the system alarms of [ShadowAlarmManager] together.
+ *
+ * @param reachesRun Whether the controller sees the run of [runPort] too and can stop it, like in the app.
  */
-class RemoteHarness {
+class RemoteHarness(reachesRun: Boolean = false) {
     private val berlin: ZoneId = ZoneId.of("Europe/Berlin")
 
     /** Monday 1 June 2026, 06:00. */
@@ -65,7 +68,19 @@ class RemoteHarness {
     val repository = AlarmRepository(database.alarmDao())
     private val alarmManager: AlarmManager = context.getSystemService(AlarmManager::class.java)
     val runPort = FakeRunPort()
-    val controller = AlarmController(repository, SystemAlarmScheduler(context), now = { now })
+
+    /** The alarms whose run the controller stopped, which a test has to settle like the service does a moment later. */
+    val stoppedRuns = mutableListOf<Long>()
+    private val runControl = object : RunControl {
+        // Like SunriseRunControl, which counts a snooze in the dark as none.
+        override fun isRunning(alarmId: Long) =
+            runPort.running?.let { it.alarmId == alarmId && (it.phase != CurrentRun.SNOOZED || it.canEndLight) } == true
+
+        override fun stop(alarmId: Long) {
+            stoppedRuns += alarmId
+        }
+    }
+    val controller = AlarmController(repository, SystemAlarmScheduler(context), if (reachesRun) runControl else RunControl.NONE) { now }
     val directory: File = Files.createTempDirectory("remote").toFile()
     var executor = newExecutor()
 

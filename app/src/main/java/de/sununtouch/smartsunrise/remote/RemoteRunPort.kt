@@ -17,12 +17,15 @@ import de.sununtouch.smartsunrise.domain.RunStatusKind
  *   before the alarm plays. False once that was ended, while the alarm rings, and for a snooze in the dark.
  * @property canSnooze Whether the ringing run takes a snooze. The stored alarm may say otherwise, as it may have changed
  *   since the run began.
+ * @property needsTask Whether stopping the run needs its dismiss task, for the same reason not by the stored alarm. Null
+ *   for a moment while the run is set up and nobody knows.
  */
 data class CurrentRun(
     val alarmId: Long,
     val phase: String,
     val canEndLight: Boolean = phase == LIGHT,
     val canSnooze: Boolean = true,
+    val needsTask: Boolean? = null,
 ) {
     companion object {
         /** Before the ringing, also when the light has been ended or there is only a sound. */
@@ -74,7 +77,14 @@ class SunriseRemoteRunPort(private val context: Context, private val runStore: A
             else -> CurrentRun.LIGHT
         }
         val canEndLight = phase != CurrentRun.RINGING && canEndLight(status?.kind, active)
-        return CurrentRun(alarmId, phase, canEndLight, canSnooze = active?.phase != RunPhase.RINGING || active.canSnooze)
+        return CurrentRun(
+            alarmId,
+            phase,
+            canEndLight,
+            canSnooze = active?.phase != RunPhase.RINGING || active.canSnooze,
+            // Both come from the service. In the dark, only the status is there.
+            needsTask = active?.dismissTask?.isEnabled ?: runStore.runningAlarm.value?.takeIf { it.alarmId == alarmId }?.needsTask,
+        )
     }
 
     /**

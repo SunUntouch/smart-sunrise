@@ -127,7 +127,7 @@ class RunInServiceTest {
     private val port by lazy { SunriseRemoteRunPort(app, store) }
 
     private fun assertRemoteSees(id: Long, phase: String, canEndLight: Boolean) = assertEquals(
-        CurrentRun(id, phase, canEndLight),
+        CurrentRun(id, phase, canEndLight, needsTask = false),
         port.currentRun(),
     )
 
@@ -193,7 +193,24 @@ class RunInServiceTest {
         runBlocking { app.container.alarmController.update(id) { it.copy(name = "Job") } }
 
         assertTrue(stored(id).canSnooze)
-        assertEquals(CurrentRun(id, CurrentRun.RINGING, canEndLight = false, canSnooze = false), port.currentRun())
+        assertEquals(CurrentRun(id, CurrentRun.RINGING, canEndLight = false, canSnooze = false, needsTask = false), port.currentRun())
+    }
+
+    @Test
+    fun `the remote control sees the task that the run began with although the stored alarm has changed`() {
+        val id = startLight(alarm(minutesAhead = 10).copy(dismissTask = DismissTask(DismissTaskKind.MATH)))
+        waitForStatus(RunStatusKind.LIGHT)
+        runBlocking { app.container.alarmController.update(id) { it.copy(dismissTask = DismissTask()) } }
+
+        assertEquals(true, port.currentRun()?.needsTask)
+        // Nothing but the status is left once the light has ended.
+        assertTrue(port.endLight(id))
+        waitForStatus(RunStatusKind.LIGHT_ENDED)
+        assertEquals(true, port.currentRun()?.needsTask)
+
+        assertTrue(port.stop(id))
+        waitUntil("the task") { store.activeRun.value?.dismissTask?.isEnabled == true }
+        assertEquals("the run goes on", id, store.runningAlarmId.value)
     }
 
     @Test

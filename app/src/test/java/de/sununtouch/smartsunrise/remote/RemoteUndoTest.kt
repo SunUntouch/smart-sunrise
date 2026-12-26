@@ -24,6 +24,7 @@ import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 import java.io.File
 import java.time.DayOfWeek
+import java.time.Instant
 import java.time.LocalDate
 import java.time.LocalTime
 
@@ -34,7 +35,7 @@ import java.time.LocalTime
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [36], application = Application::class)
 class RemoteUndoTest {
-    private val h = RemoteHarness()
+    private val h = RemoteHarness(reachesRun = true)
     private val repository get() = h.repository
 
     @After
@@ -231,6 +232,105 @@ class RemoteUndoTest {
         assertEquals(UndoResult.UNDONE, h.executor.undo("rename"))
 
         assertEquals("Work", repository.get(id)!!.name)
+    }
+
+    // ---- Commands that stop the run in progress, which the service settles only after the answer ----
+
+    /** Lets the service settle the run of [alarm] at [wakeAt] that the command before stopped, and undoes the command after a restart. */
+    private suspend fun undoAfterTheRunEnded(alarm: Long, wakeAt: Instant, command: String): UndoResult {
+        assertEquals("stopped", listOf(alarm), h.stoppedRuns)
+        h.runPort.running = null
+        h.controller.onRunDismissed(alarm, wakeAt)
+        h.now = h.now.plusMinutes(2)
+        h.executor = h.newExecutor()
+        return h.executor.undo(command)
+    }
+
+    /** An alarm of 07:00 that rang and snoozes with its light on. */
+    private suspend fun snoozingWithLight(task: Boolean = false): Long {
+        val id = daily { it.copy(snoozeMinutes = 30) }
+        h.now = h.now.withHour(7).plusSeconds(20)
+        h.controller.onRunSnoozed(id)
+        h.runPort.running = CurrentRun(id, CurrentRun.SNOOZED, canEndLight = true, needsTask = task)
+        return id
+    }
+
+    @Test
+    fun undoingASkipBringsBackTheSnoozeThatItStopped() = runTest {
+        val id = snoozingWithLight()
+        val snoozed = repository.get(id)!!
+        val planned = h.systemAlarms()
+        run("alarm.skip_next", mapOf("alarmId" to id), "skip")
+
+        assertEquals(UndoResult.UNDONE, undoAfterTheRunEnded(id, h.now.withSecond(0).toInstant(), "skip"))
+
+        assertEquals(snoozed, repository.get(id))
+        assertEquals("the snooze rings", planned, h.systemAlarms())
+    }
+
+    @Test
+    fun undoingASkipBringsBackTheRunThatItStoppedInItsLight() = runTest {
+        val id = daily()
+        h.now = h.now.withHour(6).withMinute(50)
+        h.runPort.running = CurrentRun(id, CurrentRun.LIGHT, needsTask = false)
+        run("alarm.skip_next", mapOf("alarmId" to id), "skip")
+        val wakeAt = h.now.withHour(7).withMinute(0).toInstant()
+
+        assertEquals(UndoResult.UNDONE, undoAfterTheRunEnded(id, wakeAt, "skip"))
+
+        assertEquals("rings today after all", wakeAt, repository.get(id)!!.plannedWakeAt)
+    }
+
+    @Test
+    fun undoingASkipDoesNotBringBackALaterRunThatWasStoppedOnThePhone() = runTest {
+        val id = daily()
+        h.now = h.now.withHour(7).plusSeconds(20)
+        h.runPort.running = CurrentRun(id, CurrentRun.RINGING, needsTask = false)
+        run("alarm.skip_next", mapOf("alarmId" to id), "skip")
+        h.controller.onRunDismissed(id, h.now.withSecond(0).toInstant())
+
+        // The next morning, stopped in its light.
+        h.now = h.now.plusDays(1).withHour(6).withMinute(50)
+        assertEquals(UndoResult.UNDONE, undoAfterTheRunEnded(id, h.now.withHour(7).withMinute(0).withSecond(0).toInstant(), "skip"))
+
+        assertEquals(h.now.plusDays(1).toLocalDate(), repository.get(id)!!.plannedWakeAt!!.atZone(h.now.zone).toLocalDate())
+    }
+
+    @Test
+    fun undoingAnotherCommandDoesNotBringBackARunThatWasStoppedOnThePhone() = runTest {
+        val id = daily()
+        h.now = h.now.withHour(6).withMinute(50)
+        h.runPort.running = CurrentRun(id, CurrentRun.LIGHT, needsTask = false)
+        rename(id)
+        h.stoppedRuns += id
+
+        assertEquals(UndoResult.UNDONE, undoAfterTheRunEnded(id, h.now.withHour(7).withMinute(0).toInstant(), "rename"))
+
+        assertEquals(h.now.plusDays(1).withHour(7).withMinute(0).toInstant(), repository.get(id)!!.plannedWakeAt)
+    }
+
+    @Test
+    fun aSnoozeThatEndedWithItsTaskStaysEnded() = runTest {
+        val id = snoozingWithLight(task = true)
+        run("alarm.skip_next", mapOf("alarmId" to id), "skip")
+
+        assertEquals(UndoResult.UNDONE, undoAfterTheRunEnded(id, h.now.withSecond(0).toInstant(), "skip"))
+
+        assertNull("solved on the phone", repository.get(id)!!.snoozedUntil)
+    }
+
+    @Test
+    fun undoingSwitchingOffBringsBackAOneTimeAlarmThatWentAwayWithItsRun() = runTest {
+        val id = daily { it.copy(repeatDays = emptySet(), deleteAfterRinging = true) }
+        val original = repository.get(id)
+        h.now = h.now.withHour(6).withMinute(50)
+        h.runPort.running = CurrentRun(id, CurrentRun.LIGHT, needsTask = false)
+        run("alarm.disable", mapOf("alarmId" to id), "off")
+        val wakeAt = h.now.withHour(7).withMinute(0).toInstant()
+
+        assertEquals(UndoResult.UNDONE, undoAfterTheRunEnded(id, wakeAt, "off"))
+
+        assertEquals(original, repository.get(id))
     }
 
     // ---- Kept by an earlier version ----

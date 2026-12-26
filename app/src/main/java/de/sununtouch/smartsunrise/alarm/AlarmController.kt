@@ -144,8 +144,10 @@ class AlarmController(
      * for 07:00, undone at 06:55. Or before the change, then only [alarm] may know it, when the change switched the
      * alarm off. The stored alarm counts only with the time and days of [alarm], as a run of another time is no run of
      * the alarm that comes back.
+     *
+     * @param afresh Whether a run that ended during its light comes back as well, because it was the change that ended it.
      */
-    suspend fun restore(alarm: Alarm): Unit = planning {
+    suspend fun restore(alarm: Alarm, afresh: Boolean = false): Unit = planning {
         AppLog.i(TAG, "Alarm ${alarm.id} restored")
         val stored = repository.get(alarm.id)
         val current = now()
@@ -153,7 +155,8 @@ class AlarmController(
             ?.takeIf { it.time == alarm.time && it.repeatDays == alarm.repeatDays }
             ?.let { NextAlarmCalculator.endedRun(it, current) }
             ?: NextAlarmCalculator.endedRun(alarm, current)
-        val wake = if (alarm.enabled) nextWake(alarm, endedRun?.atZone(current.zone) ?: current) else null
+        val from = endedRun?.takeIf { !afresh }?.atZone(current.zone) ?: current
+        val wake = if (alarm.enabled) nextWake(alarm, from) else null
         val restored = alarm.copy(plannedWakeAt = wake?.wakeAt)
         if (stored == null) repository.restore(restored) else repository.update(restored)
         if (wake != null) scheduler.schedule(ScheduledRun(alarm.id, wake)) else scheduler.cancel(alarm.id)

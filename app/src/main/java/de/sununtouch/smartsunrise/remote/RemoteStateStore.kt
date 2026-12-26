@@ -9,6 +9,7 @@ import org.json.JSONException
 import org.json.JSONObject
 import java.io.File
 import java.io.IOException
+import java.time.DateTimeException
 import java.time.Instant
 import java.time.LocalDate
 
@@ -20,6 +21,9 @@ import java.time.LocalDate
  * @property after The full alarm as the command left it, or null when the command deleted it.
  * @property isAfterKnown Whether [after] is known. An entry that version 1.2.0 stored has none, and such a change is not
  *   undone, as nobody can tell whether the alarm was changed since. It still counts for the guard window.
+ * @property stoppedRunAt When the run in progress would have rung that the command stopped, or null when it stopped none. The
+ *   service settles that run only a moment later, so [after] is the alarm without its snooze already, and an undo before
+ *   this time brings the run back.
  */
 data class UndoEntry(
     val commandId: String,
@@ -28,6 +32,7 @@ data class UndoEntry(
     val validUntil: Long,
     val after: Alarm?,
     val isAfterKnown: Boolean = true,
+    val stoppedRunAt: Instant? = null,
 )
 
 /**
@@ -104,6 +109,7 @@ class RemoteStateStore(private val directory: File) {
                         validUntil = entry.getLong("validUntil"),
                         after = entry.optJSONObject("after")?.let(::decodeAlarm),
                         isAfterKnown = entry.has("after"),
+                        stoppedRunAt = entry.longOrNull("stoppedRunAt")?.let(Instant::ofEpochMilli),
                     )
                 }
             }
@@ -119,6 +125,9 @@ class RemoteStateStore(private val directory: File) {
             clearMemory()
         } catch (e: IllegalArgumentException) {
             logDamage("The remote state held an invalid alarm and starts over", e)
+            clearMemory()
+        } catch (e: DateTimeException) {
+            logDamage("The remote state held a day that does not exist and starts over", e)
             clearMemory()
         }
     }
@@ -150,6 +159,7 @@ class RemoteStateStore(private val directory: File) {
                             .put("alarmId", it.alarmId)
                             .put("previous", it.previous?.let(::encodeAlarm) ?: JSONObject.NULL)
                             .put("validUntil", it.validUntil)
+                            .put("stoppedRunAt", it.stoppedRunAt?.toEpochMilli())
                             // Without the key, the state after the command counts as unknown.
                             .apply { if (it.isAfterKnown) put("after", it.after?.let(::encodeAlarm) ?: JSONObject.NULL) }
                     },

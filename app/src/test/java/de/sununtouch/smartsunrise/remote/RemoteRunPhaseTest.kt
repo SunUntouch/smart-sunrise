@@ -120,4 +120,20 @@ class RemoteRunPhaseTest {
         assertEquals(RemoteStatus.TASK_ON_PHONE, answer("run.stop", alarmIn(Phase.RINGING, task = true)).status)
         assertTrue(h.runPort.calls.isNotEmpty())
     }
+
+    /** The service asks for the task that the run began with, also when it was switched on or off on the phone since. */
+    @Test
+    fun theRunTellsWhetherStoppingNeedsATask() = runTest {
+        val off = alarmIn(Phase.RINGING, task = false)
+        h.runPort.running = CurrentRun(off, CurrentRun.RINGING, needsTask = true)
+        val asked = answer("run.stop", off)
+        assertEquals(RemoteStatus.TASK_ON_PHONE, asked.status)
+        assertEquals(true, asked.snapshot?.run?.taskRequired)
+
+        val on = alarmIn(Phase.RINGING, task = true)
+        h.runPort.running = CurrentRun(on, CurrentRun.RINGING, needsTask = false)
+        val stopped = answer("run.stop", on)
+        assertEquals(RemoteStatus.DONE, stopped.status)
+        assertEquals(false, stopped.snapshot?.run?.taskRequired)
+    }
 }
