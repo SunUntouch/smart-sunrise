@@ -221,6 +221,142 @@ class BridgeTest(ServerTestCase):
             self.assertNotIn(new, fh.read(), "only a hash is stored")
 
 
+    def _pair_in_another_process(self):
+        """What ``pair`` does: it only writes the token file, the running server gets no call. Returns the token."""
+        env = {"SUNRISE_MCP_DEVICE_TOKEN": self.device_path, "SUNRISE_MCP_PUBLIC_URL": "https://example.test"}
+        out = io.StringIO()
+        with mock.patch.dict(os.environ, env), contextlib.redirect_stdout(out), \
+                mock.patch.object(cli.logging, "basicConfig"):
+            self.assertEqual(cli.main(["pair"]), 0)
+        return out.getvalue().strip().split("&t=")[1]
+
+    def test_pairing_again_drops_the_cached_snapshot(self):
+        _request(self.base + "/bridge/snapshot", "POST", SNAPSHOT, self.device_token)
+        self.assertIn("Work", self.call_tool(ZHUN_TOKEN, "wecker_liste", {})["content"][0]["text"])
+        new = self._pair_in_another_process()
+        text = self.call_tool(ZHUN_TOKEN, "wecker_liste", {})["content"][0]["text"]
+        self.assertIn("Noch kein Stand", text, "also before the new phone calls")
+        older = {**SNAPSHOT, "takenAt": SNAPSHOT["takenAt"] - 1000}
+        self.assertEqual(_request(self.base + "/bridge/snapshot", "POST", older, new)[0], 204)
+        for _ in range(2):
+            self.assertIn("Work", self.call_tool(ZHUN_TOKEN, "wecker_liste", {})["content"][0]["text"])
+
+    def test_body_that_arrives_after_a_new_pairing_is_refused(self):
+        read_json = Handler._read_json
+
+        def pair_while_the_body_is_on_its_way(handler):
+            self._pair_in_another_process()
+            return read_json(handler)
+
+        with mock.patch.object(Handler, "_read_json", pair_while_the_body_is_on_its_way):
+            self.assertEqual(_request(self.base + "/bridge/snapshot", "POST", SNAPSHOT, self.device_token)[0], 401)
+        self.assertIsNone(self.service.queue.snapshot)
+
+
+class BrokenInputTest(ServerTestCase):
+    """Broken input with a valid token gets a clean answer, never a dropped connection (smart-sunrise#166)."""
+
+    def test_wrong_argument_types_are_refused_by_the_schema(self):
+        for tool, args, hint in [
+                ("befehl_status", {"id": ["x"]}, "id"), ("befehl_status", {"id": 5}, "id"),
+                ("wecker_liste", {"frisch": "nein"}, "frisch"), ("protokoll", {"stunden": "24"}, "stunden"),
+                ("protokoll", {"stunden": 169}, "stunden"), ("wecker_einschalten", {"id": True}, "id"),
+                ("wecker_einschalten", {"id": 65.0}, "id"), ("wecker_loeschen_vorschau", {"id": 0}, "id"),
+                ("wecker_loeschen_bestaetigen", {"code": 123456}, "code"),
+                ("wecker_anlegen", {"uhrzeit": "06:30\n"}, "uhrzeit"),
+                ("wecker_anlegen", {"uhrzeit": "06:30", "tage": [1, "2"]}, "tage"),
+                ("wecker_anlegen", {"uhrzeit": "06:30", "tage": [1, 1]}, "tage"),
+                ("wecker_anlegen", {"uhrzeit": "06:30", "name": "x" * 101}, "name"),
+                ("wecker_anlegen", {"uhrzeit": "06:30", "licht": 1}, "licht")]:
+            with self.subTest(tool=tool, args=args):
+                res = self.call_tool(CLAUDE_TOKEN, tool, args)
+                self.assertTrue(res["isError"])
+                self.assertIn(hint, res["content"][0]["text"])
+        self.assertEqual(self.service.queue.records_since(0), [])
+
+    def test_half_an_emoji_is_refused_before_it_is_queued(self):
+        for tool, args in [("wecker_anlegen", {"uhrzeit": "06:30", "name": "a\ud83d"}),
+                           ("wecker_aendern", {"id": 65, "name": "\ude00"}), ("befehl_status", {"id": "\ud83d"})]:
+            with self.subTest(tool=tool):
+                res = self.call_tool(CLAUDE_TOKEN, tool, args)
+                self.assertTrue(res["isError"])
+                self.assertIn("Emoji", res["content"][0]["text"])
+        self.assertEqual(_request(self.base + "/bridge/next", token=self.device_token)[0], 204)
+        res = self.call_tool(CLAUDE_TOKEN, "wecker_anlegen", {"uhrzeit": "06:30", "name": "a\U0001f600"})
+        self.assertFalse(res["isError"], "a whole emoji is fine")
+        _, cmd = _request(self.base + "/bridge/next", token=self.device_token)
+        self.assertEqual(cmd["args"]["name"], "a\U0001f600")
+
+    def test_half_an_emoji_in_the_echo_of_an_error_still_gets_an_answer(self):
+        self.assertTrue(self.call_tool(CLAUDE_TOKEN, "wecker_liste", {"\ud83d": 1})["isError"])
+        self.assertTrue(self.call_tool(CLAUDE_TOKEN, "\ud83d", {})["isError"])
+
+    def test_deeply_nested_json(self):
+        for deep in (b"[" * 100_000, b'{"a":' * 40_000):
+            status, body = _request(self.base + "/mcp", "POST", deep, CLAUDE_TOKEN)
+            self.assertEqual((status, body["error"]["code"]), (400, -32700))
+            for path in ("/bridge/result", "/bridge/snapshot"):
+                self.assertEqual(_request(self.base + path, "POST", deep, self.device_token)[0], 400)
+
+    def test_rpc_id_must_be_a_plain_value(self):
+        for rpc_id in ([1], {"a": 1}, True):
+            status, body = self.rpc(CLAUDE_TOKEN, "ping", rpc_id=rpc_id)
+            self.assertEqual((status, body["id"], body["error"]["code"]), (200, None, -32600))
+
+    def test_snapshot_the_tools_cannot_show_is_refused(self):
+        _request(self.base + "/bridge/snapshot", "POST", SNAPSHOT, self.device_token)
+        for bad in ({"days": [9]}, {"days": None}, {"time": 630}, {"time": "6:30"}, {"name": None}, {"enabled": 1},
+                    {"name": "\ud83d"}, {"nextRun": {"lightStart": None, "alarmTime": 10 ** 30}},
+                    {"nextRun": {"lightStart": "06:00", "alarmTime": 1781845200000}}, {"skippedDate": 5}):
+            with self.subTest(bad=bad):
+                snap = {**SNAPSHOT, "alarms": [{**SNAPSHOT["alarms"][0], **bad}]}
+                self.assertEqual(_request(self.base + "/bridge/snapshot", "POST", snap, self.device_token)[0], 400)
+        text = self.call_tool(ZHUN_TOKEN, "wecker_liste", {})["content"][0]["text"]
+        self.assertIn("Work", text, "the good snapshot is still there")
+
+    def test_status_of_the_wrong_type_in_a_result(self):
+        self.assertEqual(_request(self.base + "/bridge/result", "POST", result("x", status=["done"]),
+                                  self.device_token)[0], 400)
+
+    def test_unsendable_command_is_not_delivered_and_blocks_nobody(self):
+        broken = self.service.queue.enqueue("alarm.create", {"time": "06:30", "name": "a"}, "claude")
+        good = self.service.queue.enqueue("alarm.enable", {"alarmId": 65}, "claude")
+        broken.command["args"]["name"] = "a\ud83d"  # stands for a gap in the checks
+        with self.assertLogs("sunrise_mcp", logging.ERROR):
+            status, cmd = _request(self.base + "/bridge/next", token=self.device_token)
+        self.assertEqual((status, cmd["id"]), (200, good.id))
+        self.assertEqual((broken.status, broken.reason), ("refused", "invalid"))
+        self.assertNotIn("delivered", [status for _, status, _ in broken.history])
+
+    def test_unexpected_error_gets_an_answer_without_details(self):
+        value = "text of the request"
+        with mock.patch.object(self.service.queue, "records_since", side_effect=KeyError(value)), \
+                self.assertLogs("sunrise_mcp", logging.ERROR) as logs:
+            status, body = self.rpc(CLAUDE_TOKEN, "tools/call", {"name": "protokoll", "arguments": {}}, rpc_id=7)
+        self.assertEqual((status, body["id"], body["error"]["code"]), (200, 7, -32603))
+        self.assertIn("KeyError", "\n".join(logs.output))
+        self.assertNotIn(value, json.dumps(body) + "\n".join(logs.output))
+
+        for path, method, attr in (("/bridge/next", "GET", "next_for_bridge"),
+                                   ("/bridge/snapshot", "POST", "put_snapshot")):
+            with self.subTest(path=path), \
+                    mock.patch.object(self.service.queue, attr, side_effect=KeyError(value)), \
+                    self.assertLogs("sunrise_mcp", logging.ERROR) as logs:
+                status, body = _request(self.base + path, method, SNAPSHOT if method == "POST" else None,
+                                        self.device_token)
+                self.assertEqual((status, body), (500, {"error": "internal error"}))
+                self.assertNotIn(value, "\n".join(logs.output))
+
+    def test_one_failing_call_of_a_batch_does_not_take_the_others_along(self):
+        calls = [{"jsonrpc": "2.0", "id": i, "method": "tools/call", "params": {"name": name, "arguments": {}}}
+                 for i, name in enumerate(("protokoll", "naechster_wecker"))]
+        with mock.patch.object(self.service.queue, "records_since", side_effect=KeyError("x")), \
+                self.assertLogs("sunrise_mcp", logging.ERROR):
+            status, body = _request(self.base + "/mcp", "POST", calls, CLAUDE_TOKEN)
+        self.assertEqual(status, 200)
+        self.assertEqual(["error" in answer for answer in body], [True, False])
+
+
 class PokeTest(ServerTestCase):
     def test_failed_poke_returns_false_and_changes_nothing(self):
         self.ha.answer = 500

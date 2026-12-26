@@ -65,13 +65,18 @@ def pair_device(path):
     return token
 
 
+def stored_device_hash(path):
+    """Return the hash of the current device token, which changes with every pairing, or ``None`` without one."""
+    try:
+        with open(path, encoding="utf-8") as fh:
+            return fh.read().strip() or None
+    except OSError:
+        return None
+
+
 def device_token_valid(path, presented):
     """Return whether ``presented`` is the current device token (the file is read on every call)."""
     if not presented:
         return False
-    try:
-        with open(path, encoding="utf-8") as fh:
-            stored = fh.read().strip()
-    except OSError:
-        return False
-    return bool(stored) and hmac.compare_digest(stored, _hash(presented))
+    stored = stored_device_hash(path)
+    return stored is not None and hmac.compare_digest(stored, _hash(presented))
