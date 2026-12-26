@@ -1,8 +1,10 @@
 package de.sununtouch.smartsunrise.data
 
 import android.app.Application
+import android.app.backup.BackupAgent
 import android.content.pm.ApplicationInfo
 import android.content.pm.PackageInfo
+import android.os.ParcelFileDescriptor
 import androidx.datastore.core.DataStore
 import androidx.datastore.preferences.core.PreferenceDataStoreFactory
 import androidx.datastore.preferences.core.Preferences
@@ -330,6 +332,32 @@ class RemotePermissionsTest {
 
         Robolectric.buildBackupAgent(RestoreAgent::class.java).create().get().onRestoreFinished()
         assertFalse("an update after a restore", isUpdateOfThisPhone(context))
+    }
+
+    /** A write-ahead log of the old alarms would be applied to the restored ones. */
+    @Test
+    fun `a restore leaves nothing of the old databases, but what it brought itself`() {
+        val alarms = context.createDeviceProtectedStorageContext().getDatabasePath("alarms.db")
+        val templates = context.getDatabasePath("templates.db")
+        val old = listOf(alarms, templates).flatMap { listOf(it, File("$it-wal"), File("$it-shm")) }
+        old.forEach {
+            it.parentFile!!.mkdirs()
+            it.writeText("old")
+        }
+        val agent = Robolectric.buildBackupAgent(RestoreAgent::class.java).create().get()
+        fun restore(destination: File) {
+            val source = File.createTempFile("backup", null).apply { writeText("new") }
+            ParcelFileDescriptor.open(source, ParcelFileDescriptor.MODE_READ_ONLY).use {
+                agent.onRestoreFile(it, source.length(), destination, BackupAgent.TYPE_FILE, 0b110_000_000, 0)
+            }
+        }
+
+        // The order of the files is up to Android.
+        restore(File("$alarms-wal"))
+        restore(alarms)
+
+        assertEquals(listOf(alarms, File("$alarms-wal")), old.filter { it.exists() })
+        assertEquals(listOf("new", "new"), listOf(alarms, File("$alarms-wal")).map { it.readText() })
     }
 
     @Test

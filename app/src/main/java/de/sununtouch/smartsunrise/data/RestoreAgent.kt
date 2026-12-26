@@ -17,11 +17,27 @@ import java.io.IOException
  * nothing may be used here that needs its container.
  */
 class RestoreAgent : BackupAgent() {
+    private var hasClearedDatabases = false
+
     /** Only for the backup of single values, which the app does not use. */
     override fun onBackup(oldState: ParcelFileDescriptor?, data: BackupDataOutput?, newState: ParcelFileDescriptor?) = Unit
 
     /** See [onBackup]. */
     override fun onRestore(data: BackupDataInput?, appVersionCode: Int, newState: ParcelFileDescriptor?) = Unit
+
+    /**
+     * Android clears an app before it restores its files, but not one with an agent of its own. If the app was in use
+     * already, the write-ahead log of its old alarms would stay and be applied to the restored ones. So the databases go
+     * before the first file, as the order of the files is up to Android. It ends the process after the restore.
+     */
+    override fun onRestoreFile(data: ParcelFileDescriptor?, size: Long, destination: File?, type: Int, mode: Long, mtime: Long) {
+        if (!hasClearedDatabases) {
+            hasClearedDatabases = true
+            createDeviceProtectedStorageContext().deleteDatabase("alarms.db")
+            deleteDatabase("templates.db")
+        }
+        super.onRestoreFile(data, size, destination, type, mode, mtime)
+    }
 
     override fun onRestoreFinished() {
         try {
