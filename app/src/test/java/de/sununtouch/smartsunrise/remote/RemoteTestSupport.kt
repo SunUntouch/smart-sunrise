@@ -23,18 +23,20 @@ class FakeRunPort : RemoteRunPort {
     var running: CurrentRun? = null
     val calls = mutableListOf<String>()
 
+    /** Whether the service takes a call, which Android can refuse from the background. */
+    var isReachable = true
+
     override fun currentRun() = running
 
-    override fun snooze(alarmId: Long) {
-        calls += "snooze $alarmId"
-    }
+    override fun snooze(alarmId: Long) = call("snooze $alarmId")
 
-    override fun endLight(alarmId: Long) {
-        calls += "endLight $alarmId"
-    }
+    override fun endLight(alarmId: Long) = call("endLight $alarmId")
 
-    override fun stop(alarmId: Long) {
-        calls += "stop $alarmId"
+    override fun stop(alarmId: Long) = call("stop $alarmId")
+
+    private fun call(name: String): Boolean {
+        if (isReachable) calls += name
+        return isReachable
     }
 }
 

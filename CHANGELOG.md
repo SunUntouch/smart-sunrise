@@ -40,6 +40,8 @@ version scheme existed.
   an alarm that is off is refused too, as it has no run to skip
 - Remote control: stopping an alarm during its light waits for a tap inside the guard window, and snoozing it then is
   refused, as the alarm has not rung yet
+- Remote control: snoozing an alarm that already snoozes, ending a light that is not on, and a running alarm that cannot be
+  reached are no longer reported as done
 - Remote control: if its saved state is damaged, the log no longer holds the names and times of alarms from it
 - The stopwatch stands in the middle of an upright screen again, with its buttons at the bottom. The first lap moves the
   time to the top to make room for the laps

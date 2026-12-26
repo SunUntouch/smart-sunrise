@@ -810,7 +810,9 @@ Läuft der Wecker gerade, gilt:
   wenn **Laufenden Wecker steuern** aus ist.
 - **Stopp** während des Lichts fragt nach, denn dann würde der Wecker gar nicht klingeln. Klingelt er schon oder
   schlummert er, stoppt der Befehl ihn sofort.
-- Schlummern geht erst, wenn der Wecker klingelt. Während des Lichts wird es abgelehnt.
+- Schlummern geht erst, wenn der Wecker klingelt. Während des Lichts wird es abgelehnt, und auch, wenn er schon
+  schlummert.
+- **Licht aus** geht nur, solange ein Licht an ist. Klingelt der Wecker schon, wird es abgelehnt.
 
 Aussetzen geht nur bei einem eingeschalteten Wecker mit Wochentagen. Einen einmaligen Wecker schaltet der Assistent
 stattdessen aus.

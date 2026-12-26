@@ -62,6 +62,8 @@ object RemoteTexts {
         RefusalReason.ONE_TIME -> R.string.remote_reason_one_time
         RefusalReason.CLOCK_SKEW -> R.string.remote_reason_clock_skew
         RefusalReason.CANNOT_SNOOZE -> R.string.remote_reason_cannot_snooze
+        RefusalReason.ALREADY_SNOOZING -> R.string.remote_reason_already_snoozing
+        RefusalReason.NO_LIGHT -> R.string.remote_reason_no_light
         RefusalReason.REJECTED -> R.string.remote_reason_rejected
         RefusalReason.APPROVAL_TIMEOUT -> R.string.remote_reason_approval_timeout
         RefusalReason.UNKNOWN_COMMAND -> R.string.remote_reason_unknown_command

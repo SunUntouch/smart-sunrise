@@ -232,13 +232,13 @@ class RemoteCommandExecutorTest {
     @Test
     fun runCommandsReachTheRunningAlarm() = runTest {
         val id = addAlarm()
-        harness.runPort.running = CurrentRun(id, "RINGING")
-
-        assertEquals(RemoteStatus.DONE, run("run.snooze", mapOf("alarmId" to id)).status)
+        harness.runPort.running = CurrentRun(id, "LIGHT")
         assertEquals(RemoteStatus.DONE, run("run.end_light", mapOf("alarmId" to id)).status)
+        harness.runPort.running = CurrentRun(id, "RINGING")
+        assertEquals(RemoteStatus.DONE, run("run.snooze", mapOf("alarmId" to id)).status)
         assertEquals(RemoteStatus.DONE, run("run.stop", mapOf("alarmId" to id)).status)
 
-        assertEquals(listOf("snooze $id", "endLight $id", "stop $id"), harness.runPort.calls)
+        assertEquals(listOf("endLight $id", "snooze $id", "stop $id"), harness.runPort.calls)
     }
 
     @Test

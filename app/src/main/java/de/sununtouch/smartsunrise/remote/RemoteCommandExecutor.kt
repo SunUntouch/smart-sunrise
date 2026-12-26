@@ -33,7 +33,9 @@ import java.util.Locale
  * 5. at most [MAX_CHANGES_PER_HOUR] changing commands in the sliding hour ([RefusalReason.RATE_LIMITED]);
  * 6. the alarm exists ([RefusalReason.UNKNOWN_ALARM]);
  * 7. the alarm is not locked ([RefusalReason.LOCKED]), there is a run to skip ([RefusalReason.ALARM_OFF],
- *    [RefusalReason.ONE_TIME]), and the run it means is not over ([RefusalReason.NOT_RUNNING], [RefusalReason.RUN_PASSED]);
+ *    [RefusalReason.ONE_TIME]), and the run it means is not over ([RefusalReason.NOT_RUNNING], [RefusalReason.RUN_PASSED])
+ *    and in a phase that the command fits ([RefusalReason.ALREADY_SNOOZING], [RefusalReason.CANNOT_SNOOZE],
+ *    [RefusalReason.NO_LIGHT]);
  * 8. it weakens no run that is close or in progress, see [needsTap], or it waits for a tap on the phone
  *    ([RemoteStatus.WAITING_FOR_PHONE]);
  * 9. it runs through the [AlarmController], or the [RemoteRunPort] for the run in progress.
@@ -121,24 +123,40 @@ class RemoteCommandExecutor(
     }
 
     /** Steps 6 and 7 apart from [RefusalReason.RUN_PASSED], for a command that arrives and again once it is allowed. */
-    private fun checkAlarm(command: RemoteCommand, before: Alarm?): RemoteResult? {
-        if (command.alarmId == null) return null
-        if (before == null) return refused(command.id, RefusalReason.UNKNOWN_ALARM)
-        if (before.lock != AlarmLock.NONE) return refused(command.id, RefusalReason.LOCKED)
-        if (command.op == RemoteOp.ALARM_SKIP_NEXT) {
-            if (!before.enabled) return refused(command.id, RefusalReason.ALARM_OFF)
-            // A skipped day would only move it to the next one, where nobody expects it (smart-sunrise#157).
-            if (before.repeatDays.isEmpty()) return refused(command.id, RefusalReason.ONE_TIME)
+    private fun checkAlarm(command: RemoteCommand, before: Alarm?): RemoteResult? = when {
+        command.alarmId == null -> null
+        before == null -> RefusalReason.UNKNOWN_ALARM
+        before.lock != AlarmLock.NONE -> RefusalReason.LOCKED
+        command.op == RemoteOp.ALARM_SKIP_NEXT -> checkSkip(before)
+        command.op.group == 4 -> checkRun(command.op, before)
+        else -> null
+    }?.let { refused(command.id, it) }
+
+    /** Why the next run of [alarm] cannot be skipped, or null. */
+    private fun checkSkip(alarm: Alarm): RefusalReason? = when {
+        !alarm.enabled -> RefusalReason.ALARM_OFF
+        // A skipped day would only move it to the next one, where nobody expects it (smart-sunrise#157).
+        alarm.repeatDays.isEmpty() -> RefusalReason.ONE_TIME
+        else -> null
+    }
+
+    /** Why [op] cannot reach a run of [alarm], or null. */
+    private fun checkRun(op: RemoteOp, alarm: Alarm): RefusalReason? {
+        // Like RunQueue.isStopFor: a command for another alarm must never reach the run that follows.
+        val run = runPort.currentRun()?.takeIf { it.alarmId == alarm.id }
+        return if (run == null) RefusalReason.NOT_RUNNING else checkPhase(op, alarm, run)
+    }
+
+    /** Why [op] would do nothing in the phase of [run], as the service then ignores it (smart-sunrise#161), or null. */
+    private fun checkPhase(op: RemoteOp, alarm: Alarm, run: CurrentRun): RefusalReason? = when (op) {
+        RemoteOp.RUN_SNOOZE -> when (phaseOf(alarm, run)) {
+            CurrentRun.SNOOZED -> RefusalReason.ALREADY_SNOOZING
+            // Before the ringing, a snooze would end the run and could ring later than the alarm time (smart-sunrise#160).
+            CurrentRun.LIGHT -> RefusalReason.CANNOT_SNOOZE
+            else -> RefusalReason.CANNOT_SNOOZE.takeIf { !alarm.canSnooze || !run.canSnooze }
         }
-        if (command.op.group == 4 && runPort.currentRun()?.alarmId != command.alarmId) {
-            // Like RunQueue.isStopFor: a command for another alarm must never reach the run that follows.
-            return refused(command.id, RefusalReason.NOT_RUNNING)
-        }
-        // Before the ringing, a snooze would end the run and could ring later than the alarm time (smart-sunrise#160).
-        if (command.op == RemoteOp.RUN_SNOOZE && (!before.canSnooze || phaseOf(before) == CurrentRun.LIGHT)) {
-            return refused(command.id, RefusalReason.CANNOT_SNOOZE)
-        }
-        return null
+        RemoteOp.RUN_END_LIGHT -> RefusalReason.NO_LIGHT.takeIf { !run.canEndLight }
+        else -> null
     }
 
     /**
@@ -162,9 +180,9 @@ class RemoteCommandExecutor(
     }
 
     /** The phase of the run of [alarm] in progress, or null without one. A snooze that only waits as a system alarm counts. */
-    private fun phaseOf(alarm: Alarm): String? {
+    private fun phaseOf(alarm: Alarm, run: CurrentRun? = runPort.currentRun()): String? {
         val isSnoozing = alarm.snoozedUntil?.isAfter(now().toInstant()) == true
-        val phase = runPort.currentRun()?.takeIf { it.alarmId == alarm.id }?.phase
+        val phase = run?.takeIf { it.alarmId == alarm.id }?.phase
         return if (isSnoozing && phase != CurrentRun.RINGING) CurrentRun.SNOOZED else phase
     }
 
@@ -224,11 +242,12 @@ class RemoteCommandExecutor(
                 tell(command, entry, before = null)
                 RemoteStatus.DONE
             }
-            RemoteOp.RUN_SNOOZE -> RemoteStatus.DONE.also { runPort.snooze(alarmId) }
-            RemoteOp.RUN_END_LIGHT -> RemoteStatus.DONE.also { runPort.endLight(alarmId) }
-            RemoteOp.RUN_STOP -> {
-                runPort.stop(alarmId)
-                if (before?.dismissTask?.isEnabled == true) RemoteStatus.TASK_ON_PHONE else RemoteStatus.DONE
+            RemoteOp.RUN_SNOOZE -> if (runPort.snooze(alarmId)) RemoteStatus.DONE else RemoteStatus.FAILED
+            RemoteOp.RUN_END_LIGHT -> if (runPort.endLight(alarmId)) RemoteStatus.DONE else RemoteStatus.FAILED
+            RemoteOp.RUN_STOP -> when {
+                !runPort.stop(alarmId) -> RemoteStatus.FAILED
+                before?.dismissTask?.isEnabled == true -> RemoteStatus.TASK_ON_PHONE
+                else -> RemoteStatus.DONE
             }
         }
         AppLog.i(TAG, "Command ${command.id} ${command.op.wire}: ${status.wire}")

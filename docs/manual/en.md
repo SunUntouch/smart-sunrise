@@ -779,7 +779,9 @@ While the alarm is running:
   running alarm** is off.
 - **Stop** during the light asks, as the alarm would then not ring at all. If it already rings or snoozes, the command
   stops it right away.
-- Snoozing only works once the alarm rings. During the light it is refused.
+- Snoozing only works once the alarm rings. During the light it is refused, and so it is while the alarm snoozes
+  already.
+- **Light off** only works while a light is on. Once the alarm rings, it is refused.
 
 Skipping only works for an alarm that is on and repeats on weekdays. The assistant switches a one-time alarm off
 instead.

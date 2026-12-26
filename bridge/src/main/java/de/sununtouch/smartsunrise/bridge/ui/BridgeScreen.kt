@@ -407,6 +407,8 @@ internal fun outcomeLabel(status: String?, reason: String?): Int = when (reason)
     "one_time" -> R.string.reason_one_time
     "clock_skew" -> R.string.reason_clock_skew
     "cannot_snooze" -> R.string.reason_cannot_snooze
+    "already_snoozing" -> R.string.reason_already_snoozing
+    "no_light" -> R.string.reason_no_light
     "rejected" -> R.string.reason_rejected
     "approval_timeout" -> R.string.reason_approval_timeout
     "unknown_command" -> R.string.reason_unknown_command

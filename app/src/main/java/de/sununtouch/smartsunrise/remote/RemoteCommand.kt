@@ -174,6 +174,12 @@ enum class RefusalReason(val wire: String) {
     /** `run.snooze` of an alarm that cannot snooze (any more), or that has not rung yet. */
     CANNOT_SNOOZE("cannot_snooze"),
 
+    /** `run.snooze` of an alarm that snoozes already. The snooze is not moved on. */
+    ALREADY_SNOOZING("already_snoozing"),
+
+    /** `run.end_light` while the run has no light on, or none any more. */
+    NO_LIGHT("no_light"),
+
     /** A command that waited for a tap on the phone was rejected there. */
     REJECTED("rejected"),
 

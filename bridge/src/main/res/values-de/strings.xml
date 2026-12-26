@@ -108,6 +108,8 @@
     <string name="reason_one_time">Abgelehnt: Ein einmaliger Wecker lässt sich nur ausschalten, nicht aussetzen</string>
     <string name="reason_clock_skew">Abgelehnt: Uhr des Absenders geht vor</string>
     <string name="reason_cannot_snooze">Abgelehnt: Wecker kann nicht schlummern</string>
+    <string name="reason_already_snoozing">Abgelehnt: Wecker schlummert schon</string>
+    <string name="reason_no_light">Abgelehnt: Es ist kein Licht an</string>
     <string name="reason_rejected">Am Handy abgelehnt</string>
     <string name="reason_approval_timeout">Keine Antwort am Handy</string>
     <string name="reason_unknown_command">Abgelehnt: Befehl unbekannt</string>
