@@ -68,6 +68,8 @@ version scheme existed.
 - A backup written while another one is being restored no longer holds the old and the new alarms together
 - A one-time alarm that rings or snoozes while a backup is written comes back switched off. Restored on the same day, it
   used to ring once more on the next one
+- When another app or a voice assistant stops an alarm during its light, only the light ends and the alarm still rings, as
+  a short message tells. It used to silence the alarm. Snoozing does nothing before the alarm has rung
 
 ## [1.2.0] - 2026-12-23
 

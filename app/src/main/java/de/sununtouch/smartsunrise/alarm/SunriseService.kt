@@ -134,6 +134,7 @@ class SunriseService : Service() {
     private var snoozeWait: SnoozeWait? = null
         set(value) {
             field = value
+            container.alarmRunStore.snoozingAlarmId = value?.alarmId
             container.alarmRunStore.darkSnoozeAlarmId = value?.takeIf { !it.keepsLight }?.alarmId
         }
 
@@ -272,6 +273,7 @@ class SunriseService : Service() {
         container.alarmRunStore.publish(null)
         container.alarmRunStore.publishStatus(null)
         container.alarmRunStore.setRunningAlarm(null)
+        container.alarmRunStore.snoozingAlarmId = null
         container.alarmRunStore.darkSnoozeAlarmId = null
         wakeLock?.takeIf { it.isHeld }?.release()
         scope.cancel()
@@ -820,8 +822,9 @@ class SunriseService : Service() {
             return
         }
         if (!isRinging) {
-            // As before smart-sunrise#49: before the ringing, only a request of another app snoozes, which ends the run.
-            finishCurrentRun(RunEnd.SNOOZED)
+            // Nothing offers it before the ringing, and it would end a run that still has to ring (smart-sunrise#168).
+            AppLog.i(TAG, "Ignoring a snooze of alarm ${queue.current?.alarmId}, which does not ring")
+            shutDownIfIdle()
             return
         }
         if (alarm == null || ringing == null || !alarm.canSnooze) {

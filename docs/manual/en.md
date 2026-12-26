@@ -910,6 +910,8 @@ Voice assistants, calendars and other apps can ask a clock app for alarms and ti
 - **Alarms set from outside get the sunrise**
 - **Set alarms right away when the app asks for it**
 
+If you stop an alarm this way while only its light is on, just the light ends. The alarm still rings at its time.
+
 Whether this works depends on the assistant. Android has no setting for a default alarm app. Google Assistant and
 Gemini seem to ask the clock app of the system directly, so they may not reach Smart Sunrise.
 
