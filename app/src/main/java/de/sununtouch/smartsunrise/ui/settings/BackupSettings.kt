@@ -5,6 +5,7 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
@@ -17,6 +18,7 @@ import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.RadioButton
@@ -24,6 +26,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.ReadOnlyComposable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -167,41 +170,41 @@ internal fun BackupDialogs(actions: BackupActions) {
     when (val state = actions.state) {
         BackupState.Idle, is BackupState.Working -> Unit
         is BackupState.Choosing ->
-            ImportDialog(state.backup.preview, state.ownAlarmCount, onImport = actions.onImport, onDismiss = actions.onClose)
+            ImportDialog(state.backup.preview, state.ownAlarmCount, state.suggestedMode, onImport = actions.onImport, onDismiss = actions.onClose)
         is BackupState.Finished -> OutcomeDialog(state.outcome, onDismiss = actions.onClose)
     }
 }
 
-/** Shows what the file holds and asks how to take it over. Adding is chosen at first, as it deletes nothing. */
+/** Shows what the file holds and asks how to take it over, starting with [suggestedMode], which never deletes anything. */
 @Composable
 private fun ImportDialog(
     preview: BackupPreview,
     ownAlarmCount: Int,
+    suggestedMode: ImportMode,
     onImport: (ImportMode) -> Unit,
     onDismiss: () -> Unit,
 ) {
-    var mode by rememberSaveable { mutableStateOf(ImportMode.ADD) }
+    var mode by rememberSaveable { mutableStateOf(suggestedMode) }
+    val takesAlarms = mode != ImportMode.TEMPLATES
+    val options = ImportMode.entries.filter { it != ImportMode.TEMPLATES || preview.templateCount > 0 }
     val isReplacing = mode == ImportMode.REPLACE
     AlertDialog(
         onDismissRequest = onDismiss,
         title = { Text(stringResource(R.string.backup_import_question)) },
         text = {
-            Column(
-                verticalArrangement = Arrangement.spacedBy(12.dp),
-                modifier = Modifier.verticalScroll(rememberScrollState()),
-            ) {
+            ScrollingColumn {
                 Column {
                     Text(createdText(preview.createdAt))
                     Text(contentText(preview.alarmCount, preview.templateCount), style = AppTheme.type.titleMedium)
                 }
-                DamageAndPassedHints(preview)
+                DamageAndPassedHints(preview, takesAlarms)
                 Column(modifier = Modifier.selectableGroup()) {
-                    ImportMode.entries.forEach { option ->
+                    options.forEach { option ->
                         ImportModeChoice(option, isSelected = option == mode, onSelect = { mode = option })
                     }
                 }
                 if (isReplacing && preview.alarmCount == 0 && ownAlarmCount > 0) NoAlarmsWarning(ownAlarmCount)
-                if (preview.alarmsWithOwnSound > 0) {
+                if (takesAlarms && preview.alarmsWithOwnSound > 0) {
                     DialogHint(
                         pluralStringResource(
                             R.plurals.backup_own_sounds,
@@ -223,7 +226,15 @@ private fun ImportDialog(
                     ButtonDefaults.textButtonColors()
                 },
             ) {
-                Text(stringResource(if (isReplacing) R.string.backup_replace_confirm else R.string.backup_add))
+                Text(
+                    stringResource(
+                        when (mode) {
+                            ImportMode.ADD -> R.string.backup_add
+                            ImportMode.TEMPLATES -> R.string.backup_templates_only
+                            ImportMode.REPLACE -> R.string.backup_replace_confirm
+                        },
+                    ),
+                )
             }
         },
         dismissButton = {
@@ -232,21 +243,38 @@ private fun ImportDialog(
     )
 }
 
-/** What does not come in as it was, before the choice, as it holds for both ways. */
+/** The content of a dialog that may not fit. While something is left below, a line at the end tells so. */
 @Composable
-private fun DamageAndPassedHints(preview: BackupPreview) {
+private fun ScrollingColumn(content: @Composable ColumnScope.() -> Unit) {
+    val scroll = rememberScrollState()
+    Column {
+        Column(
+            verticalArrangement = Arrangement.spacedBy(12.dp),
+            modifier = Modifier
+                .weight(1f, fill = false)
+                .verticalScroll(scroll),
+            content = content,
+        )
+        if (scroll.canScrollForward) HorizontalDivider()
+    }
+}
+
+/** What does not come in as it was, before the choice, as it holds for adding and replacing. */
+@Composable
+private fun DamageAndPassedHints(preview: BackupPreview, takesAlarms: Boolean) {
     val unreadable = preview.unreadableAlarms
-    if (unreadable > 0) WarningLine(pluralStringResource(R.plurals.backup_unreadable_alarms, unreadable, unreadable))
+    if (takesAlarms && unreadable > 0) WarningLine(pluralStringResource(R.plurals.backup_unreadable_alarms, unreadable, unreadable))
     val lost = preview.lostEntries
     if (lost > 0) WarningLine(pluralStringResource(R.plurals.backup_lost_entries, lost, lost))
     val passed = preview.passedAlarms
-    if (passed > 0) DialogHint(pluralStringResource(R.plurals.backup_passed_alarms, passed, passed))
+    if (takesAlarms && passed > 0) DialogHint(pluralStringResource(R.plurals.backup_passed_alarms, passed, passed))
 }
 
 @Composable
 private fun ImportModeChoice(mode: ImportMode, isSelected: Boolean, onSelect: () -> Unit) {
     val (title, text) = when (mode) {
         ImportMode.ADD -> R.string.backup_add to R.string.backup_add_text
+        ImportMode.TEMPLATES -> R.string.backup_templates_only to R.string.backup_templates_only_text
         ImportMode.REPLACE -> R.string.backup_replace to R.string.backup_replace_text
     }
     Row(
@@ -309,6 +337,7 @@ private fun OutcomeDialog(outcome: BackupOutcome, onDismiss: () -> Unit) {
         BackupOutcome.Exported -> R.string.backup_exported
         BackupOutcome.ExportFailed -> R.string.backup_export_failed
         is BackupOutcome.Imported -> R.string.backup_imported
+        is BackupOutcome.TemplatesImported -> if (outcome.added > 0) R.string.backup_imported else R.string.backup_not_imported
         is BackupOutcome.NotReadable, BackupOutcome.RunActive -> R.string.backup_not_imported
         BackupOutcome.ImportFailed -> R.string.backup_import_failed
     }
@@ -316,6 +345,7 @@ private fun OutcomeDialog(outcome: BackupOutcome, onDismiss: () -> Unit) {
         BackupOutcome.Exported -> stringResource(R.string.backup_exported_text)
         BackupOutcome.ExportFailed -> stringResource(R.string.backup_export_failed_text)
         is BackupOutcome.Imported -> contentText(outcome.alarms, outcome.templates)
+        is BackupOutcome.TemplatesImported -> addedTemplatesText(outcome.added, outcome.known)
         is BackupOutcome.NotReadable -> stringResource(outcome.error.textRes)
         BackupOutcome.RunActive -> stringResource(R.string.backup_error_run_active)
         BackupOutcome.ImportFailed -> stringResource(R.string.backup_import_failed_text)
@@ -344,6 +374,15 @@ private val BackupReadError.textRes: Int
 private fun contentText(alarms: Int, templates: Int): String =
     pluralStringResource(R.plurals.backup_alarms, alarms, alarms) + ", " +
         pluralStringResource(R.plurals.backup_templates, templates, templates)
+
+/** Such as "2 templates added. You already have the others in this file." */
+@Composable
+@ReadOnlyComposable
+private fun addedTemplatesText(added: Int, known: Int): String {
+    if (added == 0) return stringResource(R.string.backup_templates_all_known)
+    val text = pluralStringResource(R.plurals.backup_templates_added, added, added)
+    return if (known == 0) text else text + " " + stringResource(R.string.backup_templates_rest_known)
+}
 
 @Composable
 private fun createdText(createdAt: Instant?): String {

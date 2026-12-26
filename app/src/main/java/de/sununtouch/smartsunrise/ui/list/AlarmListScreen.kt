@@ -99,8 +99,8 @@ data class EditorRequest(
  * @param editorPane The editor for [EditorRequest] in the pane; it hands its unsaved-changes check to the first
  *   function and calls the second one when it closes.
  * @param onOpenBackup Opens the backup page of the settings, for the card about reset settings.
- * @param dataCards The cards about alarms lost with a damaged database and about a backup restored only in part, which show
- *   nothing without such an event. Each of them gets the given modifier.
+ * @param dataCards The cards about alarms or templates lost with a damaged database and about a backup restored only in
+ *   part, which show nothing without such an event. Each of them gets the given modifier.
  */
 @Composable
 fun AlarmListScreen(

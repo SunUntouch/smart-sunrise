@@ -106,8 +106,10 @@ class BackupManagerTest {
     /** Fails to insert like a full storage does once [insertsLeft] is used up. */
     private class LimitedDao(private val real: AlarmDao) : AlarmDao by real {
         var insertsLeft = Int.MAX_VALUE
+        var beforeInsert: () -> Unit = {}
 
         override suspend fun insert(alarm: AlarmEntity): Long {
+            beforeInsert()
             if (insertsLeft-- <= 0) throw SQLiteFullException("database or disk is full")
             return real.insert(alarm)
         }
@@ -139,11 +141,16 @@ class BackupManagerTest {
         val controller = AlarmController(alarms, scheduler) { now }
         var isRunActive = false
         var settledLosses = 0
+        var settledTemplateLosses = 0
         var clock: Instant = Instant.parse("2026-06-01T03:30:00Z")
         val restoreFile = File(folder.root, "restore${nextFile++}.running").also { if (wasInterrupted) it.createNewFile() }
 
         val restoreMark = RestoreMark(restoreFile)
-        val backup = BackupManager(alarms, templates, settings, controller, restoreMark, "0.9.1.2", { isRunActive }, onAlarmsImported = { settledLosses++ }) { clock }
+        val backup = BackupManager(
+            alarms, templates, settings, controller, restoreMark, "0.9.1.2", { isRunActive },
+            onAlarmsImported = { settledLosses++ },
+            onTemplatesImported = { settledTemplateLosses++ },
+        ) { clock }
 
         suspend fun state() = Triple(alarms.alarms.first().map { it.settingsOnly() }, templates.templates.first().map { it.copy(id = 0) }, settings.settings.first())
 
@@ -393,7 +400,7 @@ class BackupManagerTest {
         }
 
         listOf(running, snoozing).forEach { device ->
-            ImportMode.entries.forEach { mode ->
+            ALARM_MODES.forEach { mode ->
                 val before = device.state()
                 val planned = device.scheduler.planned.toMap()
 
@@ -444,7 +451,7 @@ class BackupManagerTest {
             "the settings" to { settingsStore.isFull = true },
         )
 
-        ImportMode.entries.forEach { mode ->
+        ALARM_MODES.forEach { mode ->
             failures.filterKeys { mode == ImportMode.REPLACE || it != "the settings" }.forEach { (what, failure) ->
                 val target = oldDevice()
                 val before = target.everything()
@@ -460,7 +467,7 @@ class BackupManagerTest {
     fun `an alarm that begins to run during the import keeps everything as it was`() = runTest {
         val file = device().read(usedDevice().backup.export().bytes)
 
-        ImportMode.entries.forEach { mode ->
+        ALARM_MODES.forEach { mode ->
             val target = oldDevice()
             val before = target.everything()
             target.scheduler.beforeNextPlan = { target.isRunActive = true }
@@ -526,6 +533,96 @@ class BackupManagerTest {
         target.backup.import(file, ImportMode.REPLACE)
         assertEquals(false, target.restoreMark.isInterrupted.value)
         assertEquals(false, target.restoreFile.exists())
+    }
+
+    @Test
+    fun `importing only the templates adds the missing ones and touches nothing else`() = runTest {
+        val file = device().read(usedDevice().backup.export().bytes)
+        val target = oldDevice()
+        val before = target.everything()
+
+        assertEquals(ImportResult.TemplatesDone(added = 1, known = 0), target.backup.import(file, ImportMode.TEMPLATES))
+
+        val restored = target.templates.templates.first()
+        assertEquals(listOf("Old template", "Template"), restored.map { it.name })
+        assertEquals(file.templates.single(), restored.last().copy(id = 0))
+        assertEquals(before[2], restored.dropLast(1))
+        assertEquals("alarms, system alarms and settings", before.filterIndexed { index, _ -> index != 2 }, target.everything().filterIndexed { index, _ -> index != 2 })
+
+        assertEquals(ImportResult.TemplatesDone(added = 0, known = 1), target.backup.import(file, ImportMode.TEMPLATES))
+        assertEquals("no copies", restored, target.templates.templates.first())
+    }
+
+    @Test
+    fun `a template changed since is not the one of the file, and both stay`() = runTest {
+        val file = device().read(usedDevice().backup.export().bytes)
+        val target = device()
+        target.templates.add(file.templates.single().copy(snoozeMinutes = 9))
+
+        assertEquals(ImportResult.TemplatesDone(added = 1, known = 0), target.backup.import(file, ImportMode.TEMPLATES))
+
+        assertEquals(listOf(9, 4), target.templates.templates.first().map { it.snoozeMinutes })
+    }
+
+    @Test
+    fun `importing only the templates works during a run and a snooze and leaves them alone`() = runTest {
+        val file = device().read(usedDevice().backup.export().bytes)
+        val device = oldDevice().apply {
+            controller.onRunSnoozed(alarms.alarms.first().first().id)
+            isRunActive = true
+        }
+        val alarms = device.alarms.alarms.first()
+        val planned = device.scheduler.planned.toMap()
+
+        assertEquals(ImportResult.TemplatesDone(added = 1, known = 0), device.backup.import(file, ImportMode.TEMPLATES))
+
+        assertEquals(alarms, device.alarms.alarms.first())
+        assertEquals(planned, device.scheduler.planned)
+    }
+
+    @Test
+    fun `importing only the templates settles only a loss of them, not an interruption from before`() = runTest {
+        val file = device().read(usedDevice().backup.export().bytes)
+        val target = oldDevice(wasInterrupted = true)
+
+        target.backup.import(file, ImportMode.TEMPLATES)
+
+        assertEquals(0, target.settledLosses)
+        assertEquals(1, target.settledTemplateLosses)
+        assertEquals(true, target.restoreMark.isInterrupted.value)
+        assertEquals(true, target.restoreFile.exists())
+
+        val fresh = device()
+        fresh.backup.import(file, ImportMode.TEMPLATES)
+        assertEquals(false, fresh.restoreFile.exists())
+    }
+
+    @Test
+    fun `only an import that brings templates settles a loss of them`() = runTest {
+        val file = device().read(usedDevice().backup.export().bytes)
+        val target = device()
+
+        ALARM_MODES.forEach { mode -> target.backup.import(file.copy(templates = emptyList()), mode) }
+        assertEquals(0, target.settledTemplateLosses)
+        ALARM_MODES.forEach { mode -> target.backup.import(file, mode) }
+        assertEquals(2, target.settledTemplateLosses)
+    }
+
+    @Test
+    fun `importing only the templates stores all of them or none`() = runTest {
+        val file = device().read(usedDevice().backup.export().bytes).let { it.copy(templates = it.templates + nap.copy(name = "Second")) }
+        val target = oldDevice()
+        val before = target.everything()
+        var isReportedMeanwhile = false
+        target.templateDao.beforeInsert = { isReportedMeanwhile = RestoreMark(target.restoreFile).isInterrupted.value }
+        target.templateDao.insertsLeft = 1
+
+        assertNotNull(target.importError(file, ImportMode.TEMPLATES))
+
+        assertEquals(before, target.everything())
+        assertEquals("the end of the process would be told", true, isReportedMeanwhile)
+        assertEquals(false, target.restoreFile.exists())
+        assertEquals(0, target.settledTemplateLosses)
     }
 
     /** A one-time alarm at the time that a clock [minutes] from the clock of this device shows. */
@@ -612,5 +709,8 @@ class BackupManagerTest {
     private companion object {
         /** How long an export during an import gets to finish, plenty for a few reads. */
         const val EXPORT_CHANCE_MILLIS = 1000L
+
+        /** The ways of an import that change alarms. */
+        val ALARM_MODES = listOf(ImportMode.ADD, ImportMode.REPLACE)
     }
 }

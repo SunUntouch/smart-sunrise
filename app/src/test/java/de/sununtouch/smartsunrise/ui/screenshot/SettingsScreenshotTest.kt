@@ -20,6 +20,7 @@ import de.sununtouch.smartsunrise.backup.BackupFile
 import de.sununtouch.smartsunrise.backup.BackupOutcome
 import de.sununtouch.smartsunrise.backup.BackupReadError
 import de.sununtouch.smartsunrise.backup.BackupState
+import de.sununtouch.smartsunrise.backup.ImportMode
 import de.sununtouch.smartsunrise.domain.Alarm
 import de.sununtouch.smartsunrise.domain.AlarmSound
 import de.sununtouch.smartsunrise.domain.AppSettings
@@ -97,6 +98,23 @@ class SettingsScreenshotTest(private val variant: ScreenshotVariant) {
     fun backupReplace() = captureDialog("settings-backup-replace", BackupState.Choosing(backupFile(alarms = 3), ownAlarmCount = 4)) {
         rule.compose.onNodeWithText("Alles ersetzen").performScrollTo().performClick()
     }
+
+    /** After a loss of the templates, whose hints about alarms do not show. */
+    @Test
+    fun backupTemplates() = captureDialog(
+        "settings-backup-templates",
+        BackupState.Choosing(backupFile(alarms = 3).copy(passedAlarms = 1), ownAlarmCount = 4, suggestedMode = ImportMode.TEMPLATES),
+    )
+
+    /** The end of the longest choice, where every option must be in reach also with a large font. */
+    @Test
+    fun backupImportEnd() = captureDialog("settings-backup-import-end", BackupState.Choosing(backupFile(alarms = 3), ownAlarmCount = 4)) {
+        rule.compose.onNodeWithText("Alles ersetzen").performScrollTo()
+    }
+
+    @Test
+    fun backupTemplatesDone() =
+        captureDialog("settings-backup-templates-done", BackupState.Finished(BackupOutcome.TemplatesImported(added = 2, known = 1)))
 
     /** The file without alarms, which would leave the phone without any. */
     @Test

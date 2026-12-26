@@ -19,7 +19,7 @@ import java.util.concurrent.ConcurrentHashMap
  */
 data class RingingAlarm(val alarm: Alarm?, val isUnreadable: Boolean, val isReplaced: Boolean = false)
 
-/** @param isLossOpen Whether the alarms were lost and the user has not answered that yet, see [AlarmLoss]. */
+/** @param isLossOpen Whether the alarms were lost and the user has not answered that yet, see [DatabaseLoss]. */
 class AlarmRepository(private val dao: AlarmDao, private val isLossOpen: () -> Boolean = { false }) {
 
     /** The alarms deleted on purpose, which must not count as lost when their run ends after that. */

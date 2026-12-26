@@ -5,7 +5,7 @@ import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
-import de.sununtouch.smartsunrise.data.AlarmLoss
+import de.sununtouch.smartsunrise.data.DatabaseLoss
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Rule
@@ -27,7 +27,7 @@ class AlarmLossCardTest {
     @get:Rule
     val folder = TemporaryFolder()
 
-    private val loss by lazy { AlarmLoss(File(folder.root, "alarms.lost")) }
+    private val loss by lazy { DatabaseLoss(File(folder.root, "alarms.lost"), "alarms") }
     private val opened = mutableListOf<String?>()
 
     private fun show(lastBackup: String?) =

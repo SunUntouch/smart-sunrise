@@ -84,6 +84,7 @@ import de.sununtouch.smartsunrise.ui.list.rememberAddMenuState
 import de.sununtouch.smartsunrise.ui.list.label
 import de.sununtouch.smartsunrise.ui.readiness.AlarmLossCard
 import de.sununtouch.smartsunrise.ui.readiness.RestoreInterruptedCard
+import de.sununtouch.smartsunrise.ui.readiness.TemplateLossCard
 import de.sununtouch.smartsunrise.ui.settings.SettingsScreen
 import de.sununtouch.smartsunrise.ui.widget.ClockWidgetSettingsScreen
 
@@ -381,16 +382,13 @@ private fun AppNavHost(
                 onOpenSettings = { navController.navigate(ROUTE_SETTINGS) },
                 onOpenBackup = { navController.openBackupPage() },
                 dataCards = { cardModifier ->
-                    AlarmLossCard(
-                        alarmLoss = container.alarmLoss,
-                        findBackup = container.autoExporter::lastWithAlarms,
-                        onOpenBackup = { file ->
-                            // The backup page shows the dialog with what the file holds.
-                            if (file != null) container.backupTransfer.open(file.toUri())
-                            navController.openBackupPage()
-                        },
-                        modifier = cardModifier,
-                    )
+                    val onOpenLastBackup = { file: String? ->
+                        // The backup page shows the dialog with what the file holds.
+                        if (file != null) container.backupTransfer.open(file.toUri())
+                        navController.openBackupPage()
+                    }
+                    AlarmLossCard(container.alarmLoss, container.autoExporter::lastWithAlarms, onOpenLastBackup, cardModifier)
+                    TemplateLossCard(container.templateLoss, container.autoExporter::last, onOpenLastBackup, cardModifier)
                     RestoreInterruptedCard(container.restoreMark, onOpenBackup = { navController.openBackupPage() }, cardModifier)
                 },
             )
