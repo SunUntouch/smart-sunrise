@@ -558,6 +558,7 @@ Not in the backup:
 
 - Sound files of your own. An alarm whose sound file is missing rings with the alarm sound of the system.
 - A running timer and the stopwatch.
+- What the remote control may do and its guard window (chapter 11). On a new phone, you switch it on again yourself.
 
 ### Move to a new phone
 
@@ -567,8 +568,8 @@ Not in the backup:
 4. Restore the backup. On an empty new phone, **Replace everything** takes over everything, also your settings.
 5. Check your alarms. If an alarm used a sound file of your own, copy that file to the new phone and choose it again.
 
-If Android's own backup is switched on in the system, it also includes your alarms, templates and settings. The
-backup file is the way you control yourself.
+If Android's own backup is switched on in the system, it also includes your alarms, templates and settings, but not what
+the remote control may do. The backup file is the way you control yourself.
 
 ## 11. Remote control by an assistant
 
@@ -762,6 +763,9 @@ away. More than 2 hours earlier counts too: moved from 6:30 am to 10:05 pm of th
 once at 10:05 pm and stay silent in the morning. If the next run of this alarm lies within the guard window, Smart Sunrise does not run such a command at once.
 Instead a notification **Allow on the phone?** shows, for example "Claude wants to switch off “Work 6:30 AM”".
 
+For a change, it names the old and the new value, for example "Claude wants to change “Work”: 6:30 AM → 11:45 AM,
+Mon–Fri → only Mon", and for skipping the day. Take a moment to check that it is right.
+
 - Tap **Allow**, and the command runs.
 - Tap **Reject**, and everything stays as it is. The log then says **Rejected on the phone**.
 - If you tap nothing for 10 minutes, the command expires. The log then says **No answer on the phone**.
@@ -779,7 +783,12 @@ While the alarm is running:
   running alarm** is off.
 - **Stop** during the light asks, as the alarm would then not ring at all. If it already rings or snoozes, the command
   stops it right away.
-- Snoozing only works once the alarm rings. During the light it is refused.
+- Snoozing only works once the alarm rings. During the light it is refused, and so it is while the alarm snoozes
+  already.
+- **Light off** only works while a light is on. Once the alarm rings, it is refused.
+
+Skipping only works for an alarm that is on and repeats on weekdays. The assistant switches a one-time alarm off
+instead.
 
 Skipping always means the run that was the next one when the command was sent. If that run is over before you tap
 **Allow**, nothing happens, and the alarm rings on the next day as usual. The log then says **Refused: that run is
@@ -794,7 +803,11 @@ at 10 pm it is only 8 hours and 30 minutes away. Then the phone asks.
 Every change to an alarm from outside shows a notification **Changed from outside**, for example "Claude switched off
 “Work 6:30 AM”". With **Undo** you put the alarm back exactly as it was. That works for a deleted alarm too. An
 alarm created from outside is removed again by **Undo**. The notification stays until the next run of the alarm, for
-at most 24 hours. If you have locked the alarm since, it stays as it is.
+at most 24 hours.
+
+If you or another command have changed, locked or deleted the alarm since, **Undo** takes nothing back, and the
+notification says so. That way no later change gets lost. So undo several commands in the reverse order, the last one
+first.
 
 <picture>
   <source media="(prefers-color-scheme: light)" srcset="images/en/remote-undo-light.png">
@@ -805,7 +818,7 @@ Stop, snooze and **Light off** on a running alarm show no such notification and 
 
 All commands are in the log of the remote control: open **Settings**, then **Remote control**, and tap **View log**.
 Each entry shows the time, who sent the command, what it wanted and what came of it. The app keeps the last 200
-commands. The bridge shows the last ten under **Last commands**.
+changes and, apart from them, the last 50 reads. The bridge shows the last ten under **Last commands**.
 
 ### Security and privacy
 
@@ -909,6 +922,8 @@ Voice assistants, calendars and other apps can ask a clock app for alarms and ti
 - **Stop and snooze what rings**
 - **Alarms set from outside get the sunrise**
 - **Set alarms right away when the app asks for it**
+
+If you stop an alarm this way while only its light is on, just the light ends. The alarm still rings at its time.
 
 Whether this works depends on the assistant. Android has no setting for a default alarm app. Google Assistant and
 Gemini seem to ask the clock app of the system directly, so they may not reach Smart Sunrise.

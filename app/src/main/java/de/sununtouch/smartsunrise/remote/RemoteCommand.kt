@@ -2,6 +2,7 @@ package de.sununtouch.smartsunrise.remote
 
 import de.sununtouch.smartsunrise.domain.Alarm
 import java.time.DayOfWeek
+import java.time.LocalDate
 import java.time.LocalTime
 
 /**
@@ -162,11 +163,23 @@ enum class RefusalReason(val wire: String) {
     /** `alarm.skip_next`: the run that was the next one when the command was sent is over. */
     RUN_PASSED("run_passed"),
 
+    /** `alarm.skip_next` of an alarm that is switched off, so there is no run to skip. */
+    ALARM_OFF("alarm_off"),
+
+    /** `alarm.skip_next` of a one-time alarm, which has no run after the next one: `alarm.disable` calls it off. */
+    ONE_TIME("one_time"),
+
     /** `issuedAt` lies too far ahead of the clock of the phone, see [RemoteCommandExecutor.MAX_CLOCK_SKEW]. */
     CLOCK_SKEW("clock_skew"),
 
     /** `run.snooze` of an alarm that cannot snooze (any more), or that has not rung yet. */
     CANNOT_SNOOZE("cannot_snooze"),
+
+    /** `run.snooze` of an alarm that snoozes already. The snooze is not moved on. */
+    ALREADY_SNOOZING("already_snoozing"),
+
+    /** `run.end_light` while the run has no light on, or none any more. */
+    NO_LIGHT("no_light"),
 
     /** A command that waited for a tap on the phone was rejected there. */
     REJECTED("rejected"),
@@ -272,6 +285,18 @@ data class RemoteSnapshot(
     val takenAt: Long,
 )
 
+/** What came of [RemoteCommandExecutor.undo]. */
+enum class UndoResult {
+    /** The alarm is back as it was before the command. */
+    UNDONE,
+
+    /** The alarm was changed or deleted after the command, so nothing was undone, as that change would be lost. */
+    CHANGED_SINCE,
+
+    /** Nothing was undone: the command can no longer be undone, or an error came up. */
+    FAILED,
+}
+
 /**
  * A change by the remote control that went through and can be undone, for the notification that tells about it.
  *
@@ -280,6 +305,8 @@ data class RemoteSnapshot(
  * @property before The alarm before the change; null for a created alarm.
  * @property after The alarm after the change; null for a deleted one.
  * @property undoUntil Until when, in milliseconds since 1970, the change can be undone.
+ * @property runDate For [RemoteOp.ALARM_SKIP_NEXT]: the day of the run that no longer rings. [after] alone cannot tell it, as
+ *   stopping a run or a snooze leaves an earlier or later skipped day as it is.
  */
 data class RemoteChange(
     val commandId: String,
@@ -288,4 +315,5 @@ data class RemoteChange(
     val before: Alarm?,
     val after: Alarm?,
     val undoUntil: Long,
+    val runDate: LocalDate? = null,
 )

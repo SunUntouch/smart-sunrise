@@ -71,6 +71,21 @@ data class BackupFile(
             passedAlarms = passedAlarms + alarms.count { it.hasPassed() },
         )
     }
+
+    /**
+     * These alarms of the device as they go into a file written at [now]: a one-time alarm that has begun to ring is
+     * switched off. It is still on until its run ends, and restored on the same day it would ring once more on the next
+     * (smart-sunrise#189).
+     *
+     * One that only shows its light stays on, as nobody was woken yet: a file restored before its time must still ring it,
+     * and after that, [withPassedAlarmsOff] takes care of it. One that got a new time while it rang stays on as well, as
+     * that is still to come (smart-sunrise#145), also behind a snooze, see [Alarm.wakeAtAfterRun].
+     */
+    fun withBegunAlarmsOff(now: ZonedDateTime): BackupFile {
+        fun Alarm.hasBegun() = enabled && repeatDays.isEmpty() && !isSetBeyondRun(now.toInstant()) &&
+            (snoozedUntil != null || plannedWakeAt?.isAfter(now.toInstant()) == false)
+        return copy(alarms = alarms.map { if (it.hasBegun()) it.copy(enabled = false) else it })
+    }
 }
 
 /**

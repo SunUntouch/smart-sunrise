@@ -160,6 +160,7 @@ class AlarmControllerTest {
         val id = controller.create(alarm())
         val startedAs = repository.get(id)!!
         now = at(6, 45)
+        runControl.running = id
 
         controller.update(id) { it.copy(time = LocalTime.of(7, 30)) }
         controller.onRunDismissed(id, at(7).toInstant(), startedAs)
@@ -172,6 +173,7 @@ class AlarmControllerTest {
     fun `a repeating alarm moved during its light or while it rings also rings today at the new time`() = runTest {
         val id = controller.create(alarm(repeatDays = DayOfWeek.entries.toSet()))
         val startedAs = repository.get(id)!!
+        runControl.running = id
         for (moment in listOf(at(6, 45), at(7, 1))) {
             now = moment
             controller.update(id) { it.copy(time = LocalTime.of(7, 30)) }
@@ -209,6 +211,7 @@ class AlarmControllerTest {
         val id = controller.create(alarm(repeatDays = setOf(DayOfWeek.MONDAY)))
         val startedAs = repository.get(id)!!
         now = at(6, 45)
+        runControl.running = id
 
         controller.update(id) { it.copy(repeatDays = setOf(DayOfWeek.MONDAY, DayOfWeek.TUESDAY)) }
         controller.onRunDismissed(id, at(7).toInstant(), startedAs)
@@ -226,14 +229,339 @@ class AlarmControllerTest {
         now = at(7, 12)
         controller.onRunDismissed(id, at(7, 11).toInstant(), startedAs)
         assertPlanned(id, at(7, 30))
+    }
 
-        // The new time comes before the end of the next snooze.
+    @Test
+    fun `a new time that comes before the end of the snooze rings instead, also when nobody reacts`() = runTest {
+        val (id, startedAs) = ringing(alarm().copy(snoozeMinutes = 10))
+        controller.update(id) { it.copy(time = LocalTime.of(7, 30)) }
         now = at(7, 25)
+
         controller.onRunSnoozed(id, startedAs)
         assertPlanned(id, at(7, 30))
 
         assertTrue(controller.onRunUnanswered(id, at(7).toInstant(), startedAs))
         assertPlanned(id, at(7, 30))
+    }
+
+    /** The end of the run at [wakeAt] after Android ended the app, so that all the run knows is the alarm as stored now. */
+    private suspend fun dismissRestarted(id: Long, wakeAt: ZonedDateTime) =
+        controller.onRunDismissed(id, wakeAt.toInstant(), repository.get(id))
+
+    private suspend fun assertOver(id: Long) {
+        assertEquals(false, repository.get(id)?.enabled)
+        assertNull(scheduler.planned[id])
+    }
+
+    @Test
+    fun `a one-time alarm set again for the same time while it rings stays on for the next day`() = runTest {
+        for (isAfresh in listOf(true, false)) {
+            now = at(6)
+            val (id, startedAs) = ringing(alarm().copy(deleteAfterRinging = true))
+
+            controller.setEnabled(id, true, afresh = isAfresh)
+            assertPlanned(id, at(7, day = 2))
+            controller.onRunDismissed(id, at(7).toInstant(), startedAs)
+
+            assertPlanned(id, at(7, day = 2))
+            now = at(7, 1, day = 2)
+            dismissRestarted(id, at(7, day = 2))
+            assertNull("the next day it goes away as set", repository.get(id))
+        }
+    }
+
+    @Test
+    fun `a one-time alarm set again during its light is over once it has rung`() = runTest {
+        val id = controller.create(alarm())
+        val startedAs = repository.get(id)!!
+        now = at(6, 45)
+        runControl.running = id
+
+        controller.setEnabled(id, true, afresh = true)
+        assertPlanned(id, at(7))
+        controller.onRunDismissed(id, at(7).toInstant(), startedAs)
+
+        assertOver(id)
+    }
+
+    @Test
+    fun `a one-time alarm switched off and on while it rings stays on for the next day`() = runTest {
+        val (id, startedAs) = ringing(alarm())
+        runControl.running = id
+
+        controller.setEnabled(id, false)
+        controller.setEnabled(id, true)
+        controller.onRunDismissed(id, at(7).toInstant(), startedAs)
+
+        assertPlanned(id, at(7, day = 2))
+    }
+
+    @Test
+    fun `a one-time alarm switched off while it rings on for its task stays off`() = runTest {
+        val (id, startedAs) = ringing(alarm())
+        runControl.running = id
+        controller.update(id) { it.copy(time = LocalTime.of(9, 0)) }
+
+        controller.setEnabled(id, false)
+        controller.onRunDismissed(id, at(7).toInstant(), startedAs)
+
+        assertOver(id)
+    }
+
+    @Test
+    fun `a new time survives the end of the app during the snooze`() = runTest {
+        val (id, startedAs) = ringing(alarm().copy(snoozeMinutes = 10))
+        controller.update(id) { it.copy(time = LocalTime.of(8, 0)) }
+        controller.update(id) { it.copy(time = LocalTime.of(9, 0)) }
+        controller.onRunSnoozed(id, startedAs)
+
+        // Snoozed once more by the restarted run, and the app is opened meanwhile.
+        now = at(7, 12)
+        controller.onRunSnoozed(id, repository.get(id))
+        controller.rescheduleAll()
+        assertPlanned(id, at(7, 22))
+        now = at(7, 23)
+        dismissRestarted(id, at(7, 22))
+        assertPlanned(id, at(9))
+
+        // Its own run is an ordinary one, also through a snooze.
+        now = at(9, 1)
+        controller.onRunStarted(id, at(9).toInstant())
+        controller.onRunSnoozed(id, repository.get(id))
+        assertPlanned(id, at(9, 11))
+        now = at(9, 12)
+        dismissRestarted(id, at(9, 11))
+        assertOver(id)
+    }
+
+    @Test
+    fun `a restarted run rings at a new time that comes before the end of its snooze, and ends unanswered for one after it`() = runTest {
+        val (id, startedAs) = ringing(alarm().copy(snoozeMinutes = 10))
+        controller.update(id) { it.copy(time = LocalTime.of(7, 20)) }
+        controller.onRunSnoozed(id, startedAs)
+
+        now = at(7, 12)
+        controller.onRunSnoozed(id, repository.get(id))
+        assertPlanned(id, at(7, 20))
+
+        controller.onRunSnoozed(id, repository.get(id))
+        assertTrue(controller.onRunUnanswered(id, at(7, 11).toInstant(), repository.get(id)))
+        assertPlanned(id, at(7, 20))
+    }
+
+    @Test
+    fun `moving a ringing one-time alarm back to its old time keeps it on for the next day`() = runTest {
+        val (id, startedAs) = ringing(alarm())
+        controller.update(id) { it.copy(time = LocalTime.of(9, 0)) }
+        controller.update(id) { it.copy(time = LocalTime.of(7, 0)) }
+
+        controller.onRunDismissed(id, at(7).toInstant(), startedAs)
+
+        assertPlanned(id, at(7, day = 2))
+    }
+
+    @Test
+    fun `a time left behind by a run that never ended does not outlast its own run`() = runTest {
+        val (id, _) = ringing(alarm().copy(snoozeMinutes = 10))
+        controller.update(id) { it.copy(time = LocalTime.of(9, 0)) }
+        // Android ends the app here and never brings the run back, and the alarm rings at its new time.
+        now = at(9)
+        controller.onRunStarted(id, at(9).toInstant())
+        // The clock is set back while it rings, so that nine lies ahead once more.
+        now = at(8, 55)
+        controller.onRunSnoozed(id, repository.get(id), at(9).toInstant())
+        assertPlanned(id, at(9, 5))
+
+        dismissRestarted(id, at(9, 5))
+
+        assertOver(id)
+    }
+
+    @Test
+    fun `a new time is kept when the phone was off through the snooze`() = runTest {
+        val (id, startedAs) = ringing(alarm().copy(snoozeMinutes = 10))
+        controller.update(id) { it.copy(time = LocalTime.of(9, 0)) }
+        controller.onRunSnoozed(id, startedAs)
+
+        now = at(8)
+        controller.rescheduleAll()
+
+        assertPlanned(id, at(9))
+    }
+
+    @Test
+    fun `a new time follows the time zone during the snooze`() = runTest {
+        val (id, startedAs) = ringing(alarm().copy(snoozeMinutes = 10))
+        controller.update(id) { it.copy(time = LocalTime.of(7, 15)) }
+        controller.onRunSnoozed(id, startedAs)
+        assertPlanned(id, at(7, 11))
+
+        // An hour behind, 07:15 comes an hour later. The moment stored first has passed when the run ends.
+        now = at(7, 5).withZoneSameInstant(ZoneId.of("Europe/London"))
+        controller.rescheduleAll(keepPlannedRuns = false)
+        now = now.plusMinutes(12)
+        dismissRestarted(id, at(7, 11))
+
+        assertPlanned(id, at(8, 15))
+    }
+
+    @Test
+    fun `calling off the snooze of a moved one-time alarm keeps the new time`() = runTest {
+        val (id, startedAs) = ringing(alarm().copy(snoozeMinutes = 10, deleteAfterRinging = true))
+        controller.update(id) { it.copy(time = LocalTime.of(9, 0)) }
+        controller.onRunSnoozed(id, startedAs)
+        runControl.abandoned.clear()
+
+        controller.dropNextRun(id)
+
+        assertPlanned(id, at(9))
+        assertNull(repository.get(id)?.snoozedUntil)
+        assertEquals(listOf(id), runControl.abandoned)
+        controller.dropNextRun(id)
+        assertNull("the new time itself can be called off", repository.get(id))
+    }
+
+    @Test
+    fun `undoing a new time set while it rings leaves nothing on after a stop`() = runTest {
+        val (id, startedAs) = ringing(alarm())
+        val before = repository.get(id)!!
+        controller.update(id) { it.copy(time = LocalTime.of(9, 0)) }
+
+        controller.restore(before)
+        controller.onRunDismissed(id, at(7).toInstant(), startedAs)
+
+        assertOver(id)
+    }
+
+    @Test
+    fun `undoing a later change keeps the new time set while it rings`() = runTest {
+        val (id, startedAs) = ringing(alarm())
+        controller.update(id) { it.copy(time = LocalTime.of(9, 0)) }
+        val before = repository.get(id)!!
+        controller.update(id) { it.copy(time = LocalTime.of(10, 0)) }
+
+        controller.restore(before)
+        controller.onRunDismissed(id, at(7).toInstant(), startedAs)
+
+        assertPlanned(id, at(9))
+    }
+
+    /** Moves an alarm of [before] to [during], undoes that at [undoneAt] in the run of [during], and ends the run. */
+    private suspend fun undoneDuringTheRun(repeatDays: Set<DayOfWeek>, before: LocalTime, during: LocalTime, undoneAt: ZonedDateTime): Long {
+        now = at(6)
+        val id = controller.create(alarm(repeatDays).copy(time = before))
+        val previous = repository.get(id)!!
+        controller.update(id) { it.copy(time = during) }
+        val startedAs = repository.get(id)!!
+        now = undoneAt
+        runControl.running = id
+        controller.onRunStarted(id, startedAs.plannedWakeAt!!)
+
+        controller.restore(previous)
+        controller.onRunDismissed(id, startedAs.plannedWakeAt, startedAs)
+        return id
+    }
+
+    @Test
+    fun `undoing a new time during its light or while it rings keeps the old one that is still to come`() = runTest {
+        for (repeatDays in listOf(emptySet(), DayOfWeek.entries.toSet())) {
+            for (undoneAt in listOf(at(6, 45), at(7, 1))) {
+                val id = undoneDuringTheRun(repeatDays, before = LocalTime.of(8, 0), during = LocalTime.of(7, 0), undoneAt)
+                assertPlanned(id, at(8))
+            }
+            val earlier = undoneDuringTheRun(repeatDays, before = LocalTime.of(7, 50), during = LocalTime.of(8, 0), at(7, 45))
+            assertPlanned(earlier, at(7, 50))
+        }
+    }
+
+    @Test
+    fun `undoing a new time during the snooze of its run keeps the old one as well`() = runTest {
+        val id = controller.create(alarm().copy(time = LocalTime.of(8, 0), snoozeMinutes = 10))
+        val previous = repository.get(id)!!
+        controller.update(id) { it.copy(time = LocalTime.of(7, 0)) }
+        now = at(7, 1)
+        controller.onRunSnoozed(id, repository.get(id))
+
+        // An undo leaves the snooze as it is.
+        controller.restore(previous.copy(snoozedUntil = repository.get(id)?.snoozedUntil))
+        assertPlanned(id, at(7, 11))
+        now = at(7, 12)
+        dismissRestarted(id, at(7, 11))
+
+        assertPlanned(id, at(8))
+    }
+
+    @Test
+    fun `an alarm put back during its snooze is over after that`() = runTest {
+        val (id, startedAs) = ringing(alarm().copy(snoozeMinutes = 10))
+        controller.onRunSnoozed(id, startedAs)
+        val previous = repository.get(id)!!
+        controller.setEnabled(id, false)
+
+        controller.restore(previous)
+        assertPlanned(id, at(7, 11))
+        now = at(7, 12)
+        dismissRestarted(id, at(7, 11))
+
+        assertOver(id)
+    }
+
+    @Test
+    fun `a new time stays when the light of the old one begins in that very moment`() = runTest {
+        val id = controller.create(alarm())
+        now = at(6, 45)
+        // The service has not told of the run yet, and the light started before the wake-up time that is stored.
+        runControl.running = null
+
+        controller.update(id) { it.copy(time = LocalTime.of(7, 30)) }
+        controller.onRunDismissed(id, at(7).toInstant(), repository.get(id))
+
+        assertPlanned(id, at(7, 30))
+    }
+
+    /** A one-time alarm that rang at 07:00, was moved to 09:00 and snoozes. */
+    private suspend fun movedAndSnoozing(): Long {
+        now = at(6)
+        val (id, startedAs) = ringing(alarm().copy(snoozeMinutes = 10))
+        controller.update(id) { it.copy(time = LocalTime.of(9, 0)) }
+        controller.onRunSnoozed(id, startedAs)
+        assertPlanned(id, at(7, 11))
+        assertEquals(at(9).toInstant(), scheduler.followUps[id]?.wake?.wakeAt)
+        return id
+    }
+
+    @Test
+    fun `a new time of a one-time alarm is planned beside the snooze`() = runTest {
+        val id = movedAndSnoozing()
+
+        // The snooze rings, and Android ends the app and never brings it back.
+        now = at(7, 11)
+        controller.onRunStarted(id, at(7, 11).toInstant())
+        assertEquals(at(9).toInstant(), scheduler.followUps[id]?.wake?.wakeAt)
+
+        // The run of the new time has none of its own, and leaves nothing behind.
+        now = at(9)
+        controller.onRunStarted(id, at(9).toInstant())
+        dismissRestarted(id, at(9))
+        assertOver(id)
+        assertNull(scheduler.followUps[id])
+    }
+
+    @Test
+    fun `the new time planned beside a snooze goes with every change of the alarm`() = runTest {
+        val changes = mapOf<String, suspend (Long) -> Unit>(
+            "off" to { controller.setEnabled(it, false) },
+            "deleted" to { controller.delete(it) },
+            "moved again" to { id -> controller.update(id) { it.copy(time = LocalTime.of(10, 0)) } },
+            "stopped" to { controller.onRunDismissed(it, at(7, 11).toInstant()) },
+            "snooze called off" to { controller.dropNextRun(it) },
+            "replaced by a backup" to { assertTrue(controller.import(listOf(alarm()), replaces = true) { false }) },
+        )
+        changes.forEach { (what, change) ->
+            val id = movedAndSnoozing()
+            change(id)
+            assertNull(what, scheduler.followUps[id])
+        }
     }
 
     @Test

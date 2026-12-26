@@ -75,6 +75,15 @@ class CoalescerTest {
     }
 
     @Test
+    fun `a clock that went back does not hold the next fetch for longer than the gap`() {
+        make(leadMs = 0, minGapMs = 5_000)
+        now = 10 * 3_600_000L
+        assertEquals(listOf(10 * 3_600_000L), drain())
+        now = 7 * 3_600_000L
+        assertEquals(listOf(7 * 3_600_000L + 5_000L), drain())
+    }
+
+    @Test
     fun `changes within 5 s are reported once, 5 s after the first`() {
         make(leadMs = 5_000, minGapMs = 0)
         arrivals[1_000] = 1

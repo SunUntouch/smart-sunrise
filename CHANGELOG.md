@@ -26,6 +26,9 @@ version scheme existed.
 - If the phone damages the file with the alarms, they no longer vanish without a word: a notification and a card in the
   alarm list tell you, a copy of the damaged file is kept, and a run that was already planned still rings, with the system
   sound. The card opens the last daily backup that holds alarms
+- If the phone damages the file with your templates, a card in the alarm list tells you, and the daily backup pauses until
+  you have decided what to do. Restoring a backup now also offers "Only templates": it adds the templates that you do not
+  have and leaves alarms, settings and scores as they are, even while an alarm is running
 - Daily backup: backups without any alarm no longer push out the last one with alarms. After a loss of all alarms, the
   daily backup pauses until you have decided what to do
 - Daily backup: a file left unfinished because the phone ended the app is deleted with the next backup
@@ -36,12 +39,38 @@ version scheme existed.
   moved to the evening before, ring there and stay silent in the morning
 - Remote control: skipping the next run never skips the day after instead, if the run is over before the command arrives
   or is allowed. Skipping during a snooze ends only the snooze
+- Remote control: skipping a one-time alarm is refused. It used to ring at the same time on the next day instead. Skipping
+  an alarm that is off is refused too, as it has no run to skip
 - Remote control: stopping an alarm during its light waits for a tap inside the guard window, and snoozing it then is
   refused, as the alarm has not rung yet
+- Remote control: snoozing an alarm that already snoozes, ending a light that is not on, and a running alarm that cannot be
+  reached are no longer reported as done
+- Remote control: reading no longer pushes changes out of the log. It keeps the last 200 changes and, apart from them, the
+  last 50 reads
+- Remote control: Undo no longer overwrites what was changed after the command, on the phone or by another command. It then
+  undoes nothing and says so. A change from before this update can no longer be undone
+- Remote control: the notifications about a change, and the question before one, name the old and the new values, such as
+  "6:30 → 11:45". The question used to show only the old time. Before skipping, it names the day
+- Remote control: Undo after skipping an alarm whose light was on brings it back for the same day. It said nothing and the
+  alarm stayed silent
+- Remote control: the notification about a skipped run no longer names a day that was skipped earlier
+- Remote control: stopping an alarm is reported as done only if the alarm does not ask for a task. A task switched off while
+  the alarm was already running used to be overlooked
+- Remote control: what it may do and the guard window no longer move to another phone with Android's own backup, as the
+  backup file of the app has always left them out. On a new phone, the remote control starts switched off. An update keeps
+  your choice
+- Remote control: the answer names day and age of an old state, and a run that is over is never called the next alarm
+- Remote control: reading is limited to 60 commands per hour and client on the server and no longer holds up changes
+- Remote control: if the result of a command gets lost, the server asks the phone for it
+- Remote control: if its saved state is damaged, the log no longer holds the names and times of alarms from it
 - The stopwatch stands in the middle of an upright screen again, with its buttons at the bottom. The first lap moves the
   time to the top to make room for the laps
 - Android 12: without the permission "Alarms & reminders", the app no longer crashes at every start. A notification and the
   card in the alarm list tell that no alarm can ring, and giving the permission back plans all alarms again at once
+- Android 12 without the permission for alarms and reminders: a timer that runs out while the app is closed no longer
+  crashes it. It cannot ring then, so a notification with the alarm sound tells that the time is up
+- Remote control: after the clock of the phone was set back, the bridge no longer waits that long before it fetches
+  commands again
 - An alarm or timer that is due in the very moment another one ends is no longer lost
 - If the clock of the phone is set while the light is on, the alarm rings when the new clock shows its time. It used to ring
   too late or too early
@@ -55,6 +84,23 @@ version scheme existed.
   more on the next day
 - Restoring a backup: a changed or damaged file can no longer make the alarms unreadable with a huge name, start the light
   far too early or end the app
+- Restoring a backup: if something goes wrong, for example because the storage is full, your alarms stay exactly as they
+  were. Old and new alarms could end up side by side and all ring
+- Restoring a backup: if the phone ends the app meanwhile, a card in the alarm list tells you after the next start. The
+  daily backup pauses until you have confirmed it
+- Restoring a backup: an alarm that goes off at that very moment is no longer silenced. The app then leaves everything as
+  it was and asks you to stop the alarm first
+- A backup written while another one is being restored no longer holds the old and the new alarms together
+- A one-time alarm that rings or snoozes while a backup is written comes back switched off. Restored on the same day, it
+  used to ring once more on the next one
+- When another app or a voice assistant stops an alarm during its light, only the light ends and the alarm still rings, as
+  a short message tells. It used to silence the alarm. Snoozing does nothing before the alarm has rung
+- A one-time alarm that is set again for its own time while it rings, by another app or by switching it off and on, stays on
+  for the next day. Stopping used to switch it off
+- Remote control: undoing a new time while the alarm already rings or shows its light at that time brings the old time back.
+  A one-time alarm used to be switched off by the stop, and stayed silent at the old time
+- A new time set while a one-time alarm rings is also kept if you snooze after that and the phone ends the app or is off
+  meanwhile
 
 ## [1.2.0] - 2026-12-23
 

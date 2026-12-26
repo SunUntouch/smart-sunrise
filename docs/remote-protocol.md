@@ -81,7 +81,7 @@ All five keys are always present. `id` is the ID of the command, or `""` when it
 | `refused` | app | Refused, `reason` tells why. Nothing changed. |
 | `waiting_for_phone` | app | The command weakens a run that is close or in progress, see guard window. It waits up to 10 minutes for a tap on the phone. |
 | `task_on_phone` | app | `run.stop` of an alarm with a dismiss task: the task was requested on the phone (a heads-up notification asks for it while the screen is on), the alarm rings until it is solved. |
-| `failed` | app | An error inside the app, for example a database write. The alarm stays as it was. |
+| `failed` | app | An error inside the app, for example a database write, or the run could not be reached (group 4). The alarm stays as it was. |
 | `not_reached` | server only | The phone did not fetch the command. |
 | `expired` | server only | The command expired before the phone fetched it. |
 
@@ -94,12 +94,16 @@ All five keys are always present. `id` is the ID of the command, or `""` when it
 | `expired` | `expiresAt` lies before the time of the phone. |
 | `replay` | A command with this `id` was already seen in the last 24 hours. |
 | `group_disabled` | The group of the operation is switched off. |
-| `rate_limited` | More than 20 changing commands in the sliding hour. Reading does not count. |
+| `rate_limited` | More than 20 changing commands in the sliding hour. Reading does not count in the app; the server limits it for each client, see [Reading](#reading). |
 | `unknown_alarm` | No alarm has this `alarmId`. |
 | `locked` | The alarm is locked (`DELETE` or `FULL`): from outside, only reading is allowed then. |
 | `not_running` | Group 4: the named alarm does not run (any more). Never passed on to the next alarm. |
 | `run_passed` | `alarm.skip_next`: the run that was the next one when the command was issued is over. The run after it is never skipped instead. |
+| `alarm_off` | `alarm.skip_next` of an alarm that is switched off: there is no run to skip. |
+| `one_time` | `alarm.skip_next` of a one-time alarm: it has no run after the next one, so `alarm.disable` is what calls it off. |
 | `cannot_snooze` | `run.snooze` of an alarm that cannot snooze (any more), for example after its last allowed snooze, or that is still in its light and has not rung yet. |
+| `already_snoozing` | `run.snooze` of an alarm that snoozes already. The snooze is not moved on. |
+| `no_light` | `run.end_light` while no light of this run is on: the alarm rings, snoozes in the dark, or its light was ended before. |
 | `rejected` | Only in an `outcome`: the command waited for a tap, and the user rejected it on the phone. |
 | `approval_timeout` | Only in an `outcome`: the command waited for a tap, and nobody tapped within 10 minutes. |
 | `unknown_command` | `command.status` asks about an `id` the log of the app does not hold (never seen, or pushed out). |
@@ -123,7 +127,26 @@ outcome.
 
 `waiting_for_phone` is not the end of a command. The server asks with `command.status` until the outcome is no longer
 `waiting_for_phone`, at most 10 minutes plus one more question. Each question is a new command with its own `id`, so
-it is checked like any other (group 1 must be on) but does not count for the rate limit.
+it is checked like any other (group 1 must be on) but does not count for the rate limit of changing commands.
+
+### Lost results
+
+A result can get lost on its way back, for example when the Wi-Fi drops right after the app ran the command. The server
+then asks the same way with `command.status` about a command that the bridge fetched and never answered, once somebody
+wants to know its outcome, and takes over the answer, also `waiting_for_phone`. With `unknown_command` the outcome
+stays unknown: the command never reached the app, or it was pushed out of the log. The server never sends the command
+again.
+
+### Reading
+
+Reading (group 1) never pushes out a change:
+
+- The server queues at most 60 reading commands for each client in the sliding hour. Beyond that it queues none and
+  answers from what it knows, saying that this is not fresh.
+- A `state.snapshot` that no answer has come for yet is shared: asking again queues no second one.
+- The bridge gets changing commands first, see [Server endpoints](#server-endpoints-for-the-bridge).
+- The server never forgets a command that is still open (not fetched, no result yet, or waiting for a tap) to make room.
+- The log in the app keeps changing and reading commands apart, see [Undo and log](#undo-and-log-in-the-app).
 
 ## Snapshot
 
@@ -193,8 +216,10 @@ times out sends nothing; the bridge asks by itself after 10 minutes.
 4. Group switched off (`group_disabled`).
 5. Rate limit for changing commands (`rate_limited`). A command that passes counts, whatever follows.
 6. Alarm unknown (`unknown_alarm`).
-7. Alarm locked (`locked`); group 4 also: alarm not running (`not_running`), and for `run.snooze` an alarm that
-   cannot snooze or has not rung yet (`cannot_snooze`). `alarm.skip_next` also: the run it means is over (`run_passed`).
+7. Alarm locked (`locked`); group 4 also: alarm not running (`not_running`), for `run.snooze` an alarm that snoozes
+   already (`already_snoozing`), then one that cannot snooze or has not rung yet (`cannot_snooze`), and for
+   `run.end_light` no light to end (`no_light`). `alarm.skip_next` also: the alarm is off (`alarm_off`), a one-time
+   alarm (`one_time`), then the run it means is over (`run_passed`).
 8. Guard window (`waiting_for_phone`).
 9. Run it.
 
@@ -220,11 +245,12 @@ While the alarm runs:
 | `alarm.disable`, `alarm.skip_next`, `alarm.delete` | waits | waits | waits |
 | another change that would end the snooze | - | - | waits |
 | `run.stop` | waits with the guard window on, as the alarm would not ring at all | runs | runs |
-| `run.snooze` | refused (`cannot_snooze`) | runs | runs |
-| `run.end_light` | runs, the alarm still rings | runs | runs |
+| `run.snooze` | refused (`cannot_snooze`) | runs | refused (`already_snoozing`) |
+| `run.end_light` | runs, the alarm still rings; refused (`no_light`) once the light has been ended | refused (`no_light`) | runs while the snooze keeps its light on, else refused (`no_light`) |
 
 The first two rows hold while the guard window is on, and without it as long as group 4 is off: only group 4 may silence
-a run in progress without a tap. With the guard window off and group 4 on, they run at once.
+a run in progress without a tap. With the guard window off and group 4 on, they run at once. `alarm.skip_next` of a
+one-time alarm is refused (`one_time`) in every phase.
 
 ### Which run `alarm.skip_next` means
 
@@ -238,7 +264,9 @@ such a stop, at most 90 s later, skips the run after it.
 
 Before each change the app keeps the full previous alarm, also of one that is deleted. Undoing a command puts it back
 exactly, under the same ID; a created alarm goes away. This is possible until the next run of the alarm, at most 24
-hours. Every command goes into a log on the phone with time, client, op, status and reason, at most 200 entries.
+hours, and only while the alarm is still as the command left it: after a later change, on the phone or by another
+command, nothing is undone and the notification says so. Every command goes into a log on the phone with time, client,
+op, status and reason: the last 200 changing and, apart from them, the last 50 reading commands.
 
 ## Example files
 
@@ -288,9 +316,12 @@ front of it for TLS; the bridge itself only talks https.
 
 | Request | Body | Answers |
 |---|---|---|
-| `GET /bridge/next` | none | 200 with the oldest pending command (the command JSON above), 204 when none waits |
+| `GET /bridge/next` | none | 200 with the oldest pending changing command, else the oldest pending reading one (the command JSON above), 204 when none waits |
 | `POST /bridge/result` | a result (five keys) | 204 taken; 400 broken; 404 unknown `id`; 409 no result expected for this `id` |
-| `POST /bridge/snapshot` | a snapshot | 204 taken (one older than the cached snapshot is ignored); 400 broken |
+| `POST /bridge/snapshot` | a snapshot | 204 taken (one older than the cached snapshot, or taken more than 120 s ahead of the clock of the server, is ignored); 400 broken |
+
+A snapshot inside a result follows the same rule: one from the future is ignored, the rest of the result counts. A new
+pairing drops the cached snapshot.
 
 Every endpoint answers 401 without a valid device token, any other path 404. A body must come with `Content-Length`,
 at most 256 KiB; `Transfer-Encoding` (a chunked body) is refused with 400. An answer sent before the body of its request

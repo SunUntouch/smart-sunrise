@@ -83,4 +83,24 @@ class AlarmDatabaseMigrationTest {
             context.deleteDatabase(name)
         }
     }
+
+    /** Version 24 is on phones already: its alarms ring as planned, and none counts as set during a run. */
+    @Test
+    fun `a planned alarm of version 24 stays planned and has no time after a run`() {
+        val name = "migration-test-24.db"
+        ExportedSchema.load(AlarmDatabase::class.java, 24)
+            .createDatabase(context, name, mapOf(TypicalAlarmRows.TABLE to listOf(TypicalAlarmRows.work)))
+
+        val database = Room.databaseBuilder(context, AlarmDatabase::class.java, name).build()
+        try {
+            val alarm = runBlocking { AlarmRepository(database.alarmDao()).get(4) }!!
+
+            assertEquals(true, alarm.enabled)
+            assertEquals(1800000000000, alarm.plannedWakeAt?.toEpochMilli())
+            assertEquals(null, alarm.wakeAtAfterRun)
+        } finally {
+            database.close()
+            context.deleteDatabase(name)
+        }
+    }
 }

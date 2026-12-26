@@ -3,8 +3,8 @@
 import unittest
 
 from sunrise_mcp import protocol
-from sunrise_mcp.tools import ToolError
-from tests.helpers import EXAMPLES, load, make_service
+from sunrise_mcp.tools import REASON_TEXT, ToolError
+from tests.helpers import EXAMPLES, load, make_service, result
 
 _REVERSE_EDIT = {"time": "uhrzeit", "days": "tage", "name": "name", "light": "licht", "leadMinutes": "vorlauf_min"}
 _ALARM_TOOLS = {
@@ -53,7 +53,9 @@ class ContractTest(unittest.TestCase):
         self.assertEqual(ops, set(protocol.OP_GROUPS))
         for name in ("command.status.json", "command.status.rejected.json", "command.status.unknown.json",
                      "run.snooze.cannot_snooze.json", "alarm.disable.clock_skew.json",
-                     "run.stop.waiting.json", "alarm.skip_next.run_passed.json"):
+                     "run.stop.waiting.json", "alarm.skip_next.run_passed.json",
+                     "alarm.skip_next.one_time.json", "alarm.skip_next.alarm_off.json",
+                     "run.snooze.already_snoozing.json", "run.end_light.no_light.json"):
             self.assertTrue((EXAMPLES / name).is_file(), name)
         self.assertTrue(list((EXAMPLES / "invalid").glob("command-status-*.json")))
 
@@ -79,6 +81,32 @@ class ContractTest(unittest.TestCase):
                     target = service.queue.get(res["outcome"]["commandId"])
                     self.assertEqual((target.status, target.reason),
                                      (res["outcome"]["status"], res["outcome"]["reason"]))
+
+    def test_additional_fields_of_a_newer_app_pass(self):
+        snap = load(EXAMPLES / "run.snooze.json")["result"]["snapshot"]
+        snap["new"] = {"a": 1}
+        snap["run"].update(phase="PAUSED", new=1)
+        snap["alarms"][0].update(lock="SOME", new=[1])
+        protocol.validate_snapshot(snap)
+
+    def test_every_reason_has_a_german_text(self):
+        self.assertEqual(set(REASON_TEXT), protocol.REASONS)
+
+    def test_refusals_tell_the_agent_what_to_do_instead(self):
+        for op, tool, reason, hint in [
+                ("alarm.skip_next", "naechsten_lauf_aussetzen", "one_time", "wecker_ausschalten"),
+                ("alarm.skip_next", "naechsten_lauf_aussetzen", "alarm_off", "ausgeschaltet"),
+                ("run.snooze", "schlummern", "already_snoozing", "schlummert schon"),
+                ("run.end_light", "licht_aus", "no_light", "kein Licht")]:
+            with self.subTest(reason=reason):
+                service, _, _ = make_service()
+                record = service.queue.enqueue(op, {"alarmId": 65}, "claude")
+                service.queue.next_for_bridge()
+                service.queue.accept_result(result(record.id, "refused", reason))
+                self.assertIn(hint, service.status_line(record))
+                self.assertIn("nichts geändert", service.status_line(record))
+                listing = next(t for t in service.listing_for("claude") if t["name"] == tool)
+                self.assertIn(reason, listing["description"])
 
     def test_invalid_examples_are_refused(self):
         files = sorted((EXAMPLES / "invalid").glob("*.json"))

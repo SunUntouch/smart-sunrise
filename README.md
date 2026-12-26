@@ -98,7 +98,7 @@ What the app checks, on the phone:
   phone, and is dropped after 10 minutes without one. So does a stop during the light. Switching on, creating and a
   slightly earlier time never wait.
 - **Undo:** every change of an alarm from outside shows a notification with Undo, which puts the alarm back exactly,
-  until its next run and for at most 24 hours.
+  until its next run, for at most 24 hours, and only while nobody has changed the alarm since.
 - **Limits:** at most 20 changes per hour, commands expire after 90 seconds and count only once, a locked alarm can
   only be read, and a running alarm with a task to stop it still asks for the task.
 - **Pairing:** the server prints a pairing link with a new token, valid until you pair again, so open it only on the

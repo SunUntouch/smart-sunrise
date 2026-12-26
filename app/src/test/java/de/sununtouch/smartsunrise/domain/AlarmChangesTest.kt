@@ -41,6 +41,7 @@ class AlarmChangesTest {
         "snoozeCount" to { it.copy(snoozeCount = 1) },
         "lock" to { it.copy(lock = AlarmLock.FULL) },
         "autoLight" to { it.copy(autoLight = AutoLight(enabled = true)) },
+        "wakeAtAfterRun" to { it.copy(wakeAtAfterRun = Instant.EPOCH) },
         "dismissTask" to { it.copy(dismissTask = DismissTask(kind = DismissTaskKind.MATH)) },
     )
 

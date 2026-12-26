@@ -5,6 +5,7 @@ Request logs name method, path and status only; headers (and so tokens) are neve
 
 import json
 import logging
+import traceback
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
 from . import __version__, auth, protocol
@@ -14,6 +15,8 @@ from .tools import ToolError
 log = logging.getLogger(__name__)
 
 MAX_BODY = 256 * 1024
+#: Text of an unexpected error for an agent. The error may have come after a command was queued.
+INTERNAL_ERROR = "Interner Fehler im Server. Ob ein Befehl gestellt wurde, zeigt das Werkzeug protokoll."
 PROTOCOL_VERSIONS = ("2025-06-18", "2025-03-26", "2024-11-05")
 
 
@@ -35,11 +38,34 @@ def _rpc_error(rpc_id, code, message):
     return {"jsonrpc": "2.0", "id": rpc_id, "error": {"code": code, "message": message}}
 
 
+def _log_unexpected(what, exc):
+    """Log an unexpected error by its class and place only: its message could hold a value of the request."""
+    places = [f"{frame.name}:{frame.lineno}" for frame in traceback.extract_tb(exc.__traceback__)[-4:]]
+    log.error("%s failed: %s in %s", what, type(exc).__name__, " > ".join(places))
+
+
 def handle_rpc(service, client, msg):
-    """Answer one JSON-RPC message for ``client``; ``None`` for notifications."""
+    """Answer one JSON-RPC message for ``client``; ``None`` for notifications. An unexpected error becomes a JSON-RPC
+    internal error, so that the client gets an answer and the other messages of a batch run."""
+    try:
+        return _dispatch(service, client, msg)
+    except Exception as exc:  # the safety net
+        _log_unexpected("rpc message", exc)
+        return _rpc_error(_rpc_id(msg), -32603, INTERNAL_ERROR)
+
+
+def _rpc_id(msg):
+    """The ID to answer ``msg`` under: a string, a number or ``None`` (also for an ID JSON-RPC does not allow)."""
+    rpc_id = msg.get("id") if isinstance(msg, dict) else None
+    return rpc_id if isinstance(rpc_id, (str, int, float)) and not isinstance(rpc_id, bool) else None
+
+
+def _dispatch(service, client, msg):
     if not isinstance(msg, dict) or msg.get("jsonrpc") != "2.0" or not isinstance(msg.get("method"), str):
-        return _rpc_error(msg.get("id") if isinstance(msg, dict) else None, -32600, "Invalid Request")
-    rpc_id, method, params = msg.get("id"), msg["method"], msg.get("params") or {}
+        return _rpc_error(_rpc_id(msg), -32600, "Invalid Request")
+    rpc_id, method, params = _rpc_id(msg), msg["method"], msg.get("params") or {}
+    if rpc_id is None and msg.get("id") is not None:
+        return _rpc_error(None, -32600, "Invalid Request")
     if "id" not in msg:
         return None
     if method == "initialize":
@@ -91,8 +117,26 @@ class Handler(BaseHTTPRequestHandler):
             return True
         return length != 0 and getattr(self, "_body_read_for", None) is not self.headers
 
+    def _guarded(self, handle):
+        """Run ``handle`` and answer an unexpected error with 500 instead of dropping the connection."""
+        self._answer_started = False
+        try:
+            handle()
+        except OSError:
+            raise  # the connection itself failed or timed out, so nobody is left to answer
+        except Exception as exc:  # the safety net
+            _log_unexpected(f"{self.command} request", exc)
+            if self._answer_started:
+                self.close_connection = True
+            else:
+                self._send(500, _rpc_error(None, -32603, INTERNAL_ERROR) if self.path == "/mcp"
+                           else {"error": "internal error"})
+
     def _send(self, status, body=None):
-        data = b"" if body is None else json.dumps(body, ensure_ascii=False).encode()
+        # A text of a request that comes back in an answer may hold half an emoji, which UTF-8 cannot carry: it becomes
+        # a "?". Commands for the bridge are checked before (CommandQueue.next_for_bridge).
+        data = b"" if body is None else json.dumps(body, ensure_ascii=False).encode(errors="replace")
+        self._answer_started = True
         self.send_response(status)
         if body is not None:
             self.send_header("Content-Type", "application/json; charset=utf-8")
@@ -113,17 +157,27 @@ class Handler(BaseHTTPRequestHandler):
             raise ValueError("bad body length")
         data = self.rfile.read(length)
         self._body_read_for = self.headers
-        return json.loads(data)
+        try:
+            return json.loads(data)
+        except RecursionError as exc:
+            raise ValueError("nested too deeply") from exc
+
+    def _note_pairing(self):
+        self.server.service.queue.set_pairing(auth.stored_device_hash(self.server.config.device_token_path))
 
     def _device_ok(self):
         token = auth.bearer_token(self.headers.get("Authorization"))
         if auth.device_token_valid(self.server.config.device_token_path, token):
+            self._note_pairing()
             return True
         self._send(401, {"error": "unauthorized"})
         return False
 
     def do_GET(self):  # noqa: N802 - BaseHTTPRequestHandler API
         """``GET /bridge/next``; ``GET /mcp`` is not offered (no server-sent events)."""
+        self._guarded(self._get)
+
+    def _get(self):
         if self.path == "/bridge/next":
             if self._device_ok():
                 cmd = self.server.service.queue.next_for_bridge()
@@ -139,6 +193,9 @@ class Handler(BaseHTTPRequestHandler):
 
     def do_POST(self):  # noqa: N802 - BaseHTTPRequestHandler API
         """``POST /mcp``, ``/bridge/result`` and ``/bridge/snapshot``."""
+        self._guarded(self._post)
+
+    def _post(self):
         if self.path == "/mcp":
             self._post_mcp()
         elif self.path in ("/bridge/result", "/bridge/snapshot"):
@@ -151,6 +208,8 @@ class Handler(BaseHTTPRequestHandler):
         queue = self.server.service.queue
         try:
             body = self._read_json()
+            if not self._device_ok():  # paired anew while the body was on its way: it comes from the old phone
+                return
             if self.path == "/bridge/result":
                 record = queue.accept_result(body)
                 log.info("result for %s: %s %s", record.id, record.status, record.reason or "")
@@ -178,6 +237,7 @@ class Handler(BaseHTTPRequestHandler):
         if client is None:
             self._send(401, {"error": "unauthorized"})
             return
+        self._note_pairing()
         try:
             msg = self._read_json()
         except ValueError:

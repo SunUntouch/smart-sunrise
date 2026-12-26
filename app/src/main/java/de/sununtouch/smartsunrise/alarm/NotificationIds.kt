@@ -48,6 +48,9 @@ internal object NotificationIds {
     /** Exact alarms are not allowed, so that no alarm can ring. */
     const val EXACT_ALARMS_MISSING = 11
 
+    /** A timer that ran out without being allowed to ring; one per timer, with the timer ID as the tag. */
+    const val TIMER_RUN_OUT = 12
+
     /** All IDs that stand for exactly one notification. */
     val fixed = listOf(
         RUN_STATUS,
@@ -64,5 +67,6 @@ internal object NotificationIds {
         REMOTE_APPROVAL,
         ALARM_LOSS,
         EXACT_ALARMS_MISSING,
+        TIMER_RUN_OUT,
     )
 }

@@ -394,9 +394,6 @@ class TimerRingService : Service() {
         private const val VIBRATION_STRENGTH_PERCENT = 60
         private const val WAKE_LOCK_TIMEOUT_MILLIS = 60 * MILLIS_PER_MINUTE
 
-        /** The system may deliver a little early. */
-        private const val DUE_TOLERANCE_MILLIS = 1_000L
-
         fun ringIntent(context: Context, id: Long): Intent =
             Intent(context, TimerRingService::class.java).setAction(ACTION_RING).putExtra(EXTRA_TIMER_ID, id)
 
@@ -407,6 +404,9 @@ class TimerRingService : Service() {
             Intent(context, TimerRingService::class.java).setAction(ACTION_ADD_TIME)
     }
 }
+
+/** The system may deliver the alarm of a timer a little early. */
+internal const val DUE_TOLERANCE_MILLIS = 1_000L
 
 /**
  * Whether a timer that starts to ring shows as a heads-up with its buttons over the app in use. Not over the timer

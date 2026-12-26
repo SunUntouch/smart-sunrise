@@ -96,6 +96,7 @@ object TypicalAlarmRows {
             """"sunShimmerPercent":20,"sunGlowPercent":60,"sunLandscape":"SEA","sunLandscapeStyle":"SILHOUETTE",""" +
             """"sunLandscapeHeightPercent":35,"sunLandscapeHazePercent":20,"sunLandscapeMotionPercent":80,"fractalDepthPercent":65,"gradientCloudsPercent":70,""" +
             """"gradientCloudSpeedPercent":150}""",
+        "wakeAtAfterRunEpochMillis" to 1_800_000_600_000L,
     )
 
     /**

@@ -48,9 +48,12 @@
     <uses-permission android:name="android.permission.VIBRATE" />
     <uses-permission android:name="android.permission.REQUEST_IGNORE_BATTERY_OPTIMIZATIONS" />
 
+    <!-- The agent only remembers a restore. fullBackupOnly keeps the automatic backup of the files in the two lists. -->
     <application
         android:name=".SmartSunriseApplication"
         android:allowBackup="true"
+        android:backupAgent=".data.RestoreAgent"
+        android:fullBackupOnly="true"
         android:dataExtractionRules="@xml/data_extraction_rules"
         android:fullBackupContent="@xml/backup_rules"
         android:icon="@mipmap/ic_launcher"

@@ -23,8 +23,9 @@ import java.time.ZoneId
  *
  * @param scope Lives as long as the app and works in the background, as files are written in it.
  * @param showFailure Shows the notification about the failures, or takes it away with false.
- * @param isPaused Whether the alarms were lost and the user has not answered that yet. The folder then stays as it is, so
- * that no backup without the lost alarms takes the place of a good one (smart-sunrise#172).
+ * @param isPaused Whether the alarms or the templates were lost, or restoring a backup was cut off, and the user has not
+ * answered that yet. The folder then stays as it is, so that no backup without what was lost takes the place of a good one
+ * (smart-sunrise#172, smart-sunrise#187), and none holds a mix of two states (smart-sunrise#175).
  */
 class AutoExporter(
     private val manager: BackupManager,
@@ -93,17 +94,26 @@ class AutoExporter(
     }
 
     /** The newest backup in the chosen folder that holds alarms, to restore after a loss, or null if there is none. */
-    suspend fun lastWithAlarms(): String? {
-        val folder = currentFolder() ?: return null
-        val files = settingsRepository.autoExportFiles().filter { folders.isIn(folder, it) }
-        return AutoExport.lastWithAlarms(files, settingsRepository.autoExportFilesWithoutAlarms())
+    suspend fun lastWithAlarms(): String? =
+        AutoExport.lastWithAlarms(filesInFolder(), settingsRepository.autoExportFilesWithoutAlarms())
+
+    /**
+     * The newest backup in the chosen folder, or null if there is none. After a loss of the templates it is the one from
+     * right before, as none is written until the user has answered.
+     */
+    suspend fun last(): String? = filesInFolder().lastOrNull()
+
+    /** The backups in the chosen folder from the oldest to the newest, or none while the daily backup is off. */
+    private suspend fun filesInFolder(): List<String> {
+        val folder = currentFolder() ?: return emptyList()
+        return settingsRepository.autoExportFiles().filter { folders.isIn(folder, it) }
     }
 
     /** Deletes old files only after the new one is complete, so that a failure never costs a good backup. */
     private suspend fun export(folder: String) {
         deleteUnfinished()
         val backup = manager.export()
-        // Reading the alarms may be what finds the damaged database.
+        // Reading the alarms or the templates may be what finds the damaged database.
         if (isPaused()) return
         val savedAt = now()
         val file = write(folder, AutoExport.fileName(savedAt, zone()), backup.bytes)

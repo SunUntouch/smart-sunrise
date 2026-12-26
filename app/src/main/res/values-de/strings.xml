@@ -433,6 +433,7 @@
     <string name="settings_timer_ring_minutes">Zeit, bis ein Timer aufgibt</string>
     <string name="notification_channel_timer">Timer</string>
     <string name="notification_channel_timer_ringing">Timer klingelt</string>
+    <string name="notification_channel_timer_run_out">Timer abgelaufen, ohne zu klingeln</string>
     <string name="nav_timer">Timer</string>
     <string name="timer_paused">Pausiert</string>
     <string name="timer_ends_at">Endet um %1$s</string>
@@ -796,7 +797,11 @@
     <string name="alarm_loss_title">Wecker verloren</string>
     <string name="alarm_loss_text">Die Datei mit deinen Weckern war beschädigt, deshalb sind alle Wecker weg. Spiele eine Sicherung ein oder lege sie neu an. Bis du hier entscheidest, pausiert die tägliche Sicherung, und schon geplante Wecker können noch mit dem Systemton klingeln.</string>
     <string name="alarm_loss_open_last_backup">Letzte Sicherung ansehen</string>
+    <string name="template_loss_title">Vorlagen verloren</string>
+    <string name="template_loss_text">Die Datei mit deinen Vorlagen war beschädigt, deshalb sind deine gespeicherten Vorlagen weg. Auf deine Wecker hat das keinen Einfluss. Um die Vorlagen zurückzuholen, spiele eine Sicherung ein und wähle „Nur Vorlagen“. Bis du hier entscheidest, pausiert die tägliche Sicherung.</string>
     <string name="alarm_loss_notification_text">Die Datei mit deinen Weckern war beschädigt. Öffne die App, um eine Sicherung einzuspielen oder die Wecker neu anzulegen.</string>
+    <string name="restore_interrupted_title">Einspielen unterbrochen</string>
+    <string name="restore_interrupted_text">Die App wurde beendet, während sie eine Sicherung eingespielt hat. Vielleicht fehlt etwas davon. Prüfe deine Wecker, Vorlagen und Einstellungen und spiele die Sicherung noch einmal ein, falls etwas fehlt. Bis du das hier bestätigst, pausiert die tägliche Sicherung.</string>
     <string name="notification_channel_alarm_loss">Verlorene Wecker</string>
     <string name="exact_alarms_notification_title">Wecker können nicht klingeln</string>
     <string name="exact_alarms_notification_text">Das Recht „Wecker und Erinnerungen“ fehlt, deshalb bleiben deine Wecker stumm. Öffne die App, um es wieder zu erlauben.</string>
@@ -888,6 +893,8 @@
     </plurals>
     <string name="backup_add">Hinzufügen</string>
     <string name="backup_add_text">Wecker und Vorlagen kommen zu deinen dazu. Einen Wecker, den du schon hast, gibt es danach doppelt. Einstellungen und Spielstände bleiben, wie sie sind.</string>
+    <string name="backup_templates_only">Nur Vorlagen</string>
+    <string name="backup_templates_only_text">Fügt fehlende Vorlagen hinzu. Alles andere bleibt, wie es ist.</string>
     <string name="backup_replace">Alles ersetzen</string>
     <string name="backup_replace_text">Löscht deine Wecker, auch gesperrte, deine Vorlagen, Einstellungen und Spielstände und übernimmt die aus der Datei.</string>
     <string name="backup_replace_confirm">Ersetzen</string>
@@ -917,6 +924,12 @@
     <string name="backup_export_failed">Sicherung nicht gespeichert</string>
     <string name="backup_export_failed_text">Die Datei konnte nicht geschrieben werden und ist vielleicht unvollständig. Versuche es an einem anderen Ort.</string>
     <string name="backup_imported">Sicherung eingespielt</string>
+    <plurals name="backup_templates_added">
+        <item quantity="one">%d Vorlage hinzugefügt.</item>
+        <item quantity="other">%d Vorlagen hinzugefügt.</item>
+    </plurals>
+    <string name="backup_templates_rest_known">Die übrigen aus dieser Datei hast du schon.</string>
+    <string name="backup_templates_all_known">Du hast schon alle Vorlagen aus dieser Datei.</string>
     <string name="backup_not_imported">Es wurde nichts geändert</string>
     <string name="backup_error_unreadable">Die Datei konnte nicht gelesen werden. Kopiere sie am besten zuerst auf dieses Handy.</string>
     <string name="backup_error_too_large">Die Datei ist zu groß für eine Sicherung von Smart Sunrise.</string>
@@ -924,8 +937,8 @@
     <string name="backup_error_other_file">Diese Datei ist keine Sicherung von Smart Sunrise.</string>
     <string name="backup_error_newer">Diese Sicherung stammt von einer neueren Version von Smart Sunrise. Aktualisiere zuerst die App auf diesem Handy.</string>
     <string name="backup_error_run_active">Gerade läuft oder schlummert ein Wecker. Beende ihn und spiele die Sicherung danach ein.</string>
-    <string name="backup_import_failed">Einspielen abgebrochen</string>
-    <string name="backup_import_failed_text">Vielleicht sind Wecker doppelt da oder fehlen. Prüfe deine Wecker, bevor du dich auf sie verlässt.</string>
+    <string name="backup_import_failed">Sicherung nicht eingespielt</string>
+    <string name="backup_import_failed_text">Die Sicherung konnte nicht gespeichert werden. Deine Wecker sind wie vorher. Prüfe deine Vorlagen und Einstellungen, achte auf freien Speicherplatz und versuche es noch einmal.</string>
     <string name="auto_export_section">Automatische Sicherung</string>
     <string name="auto_export">Täglich sichern</string>
     <string name="auto_export_summary">In einen Ordner deiner Wahl, in dem die letzten sieben Dateien bleiben</string>
@@ -993,8 +1006,12 @@
     <string name="remote_reason_unknown_alarm">Abgelehnt: Wecker gibt es nicht</string>
     <string name="remote_reason_not_running">Abgelehnt: Wecker läuft nicht</string>
     <string name="remote_reason_run_passed">Abgelehnt: Dieser Lauf ist schon vorbei</string>
+    <string name="remote_reason_alarm_off">Abgelehnt: Wecker ist ausgeschaltet</string>
+    <string name="remote_reason_one_time">Abgelehnt: Ein einmaliger Wecker lässt sich nur ausschalten, nicht aussetzen</string>
     <string name="remote_reason_clock_skew">Abgelehnt: Uhr des Absenders geht vor</string>
     <string name="remote_reason_cannot_snooze">Abgelehnt: Wecker kann nicht schlummern</string>
+    <string name="remote_reason_already_snoozing">Abgelehnt: Wecker schlummert schon</string>
+    <string name="remote_reason_no_light">Abgelehnt: Es ist kein Licht an</string>
     <string name="remote_reason_rejected">Am Handy abgelehnt</string>
     <string name="remote_reason_approval_timeout">Keine Antwort am Handy</string>
     <string name="remote_reason_unknown_command">Abgelehnt: Befehl unbekannt</string>
@@ -1010,16 +1027,28 @@
     <string name="remote_changed_alarm_cancel_skip">%1$s hat das Aussetzen von „%2$s“ aufgehoben</string>
     <string name="remote_changed_alarm_create">%1$s hat „%2$s“ angelegt</string>
     <string name="remote_changed_alarm_update">%1$s hat „%2$s“ geändert</string>
+    <string name="remote_changed_alarm_update_to">%1$s hat „%2$s“ geändert: %3$s</string>
     <string name="remote_changed_alarm_delete">%1$s hat „%2$s“ gelöscht</string>
     <string name="remote_undo">Rückgängig</string>
     <string name="remote_undo_failed">Rückgängig ging nicht, der Wecker bleibt, wie er ist.</string>
+    <string name="remote_undo_changed_since">Nichts zurückgenommen: Der Wecker wurde seitdem geändert oder gelöscht.</string>
     <string name="remote_waiting_title">Am Handy erlauben?</string>
     <string name="remote_waiting_alarm_enable">%1$s möchte „%2$s“ einschalten</string>
     <string name="remote_waiting_alarm_disable">%1$s möchte „%2$s“ ausschalten</string>
-    <string name="remote_waiting_alarm_skip_next">%1$s möchte den nächsten Lauf von „%2$s“ aussetzen</string>
+    <string name="remote_waiting_alarm_skip_next">%1$s möchte „%2$s“ für %3$s aussetzen</string>
     <string name="remote_waiting_alarm_cancel_skip">%1$s möchte das Aussetzen von „%2$s“ aufheben</string>
     <string name="remote_waiting_alarm_create">%1$s möchte „%2$s“ anlegen</string>
     <string name="remote_waiting_alarm_update">%1$s möchte „%2$s“ ändern</string>
+    <string name="remote_waiting_alarm_update_to">%1$s möchte „%2$s“ ändern: %3$s</string>
+    <string name="remote_update_line">%1$s · „%2$s“ (%3$s)</string>
+    <string name="remote_change_only">nur noch %1$s</string>
+    <string name="remote_change_light">Licht %1$s</string>
+    <string name="remote_change_on">an</string>
+    <string name="remote_change_off">aus</string>
+    <string name="remote_change_lead">Lichtvorlauf %1$s Min.</string>
+    <string name="remote_change_name">Name „%1$s“ → „%2$s“</string>
+    <string name="remote_change_name_new">neuer Name „%1$s“</string>
+    <string name="remote_change_name_removed">Name „%1$s“ entfernt</string>
     <string name="remote_waiting_alarm_delete">%1$s möchte „%2$s“ löschen</string>
     <string name="remote_waiting_run_stop">%1$s möchte „%2$s“ stoppen, bevor er klingelt</string>
     <string name="remote_allow">Erlauben</string>

@@ -578,6 +578,8 @@ Nicht in der Sicherung:
 
 - Eigene Klangdateien. Ein Wecker, dessen Klangdatei fehlt, klingelt mit dem Weckton des Systems.
 - Ein laufender Timer und die Stoppuhr.
+- Was die Fernsteuerung darf und ihr Schutzfenster (Kapitel 11). Auf einem neuen Handy schaltest du sie selbst wieder
+  ein.
 
 ### Umzug auf ein neues Handy
 
@@ -591,7 +593,7 @@ Nicht in der Sicherung:
    sie noch einmal aus.
 
 Ist die eigene Sicherung von Android im System eingeschaltet, enthält sie ebenfalls deine Wecker, Vorlagen und
-Einstellungen. Die Sicherungsdatei ist der Weg, den du selbst in der Hand hast.
+Einstellungen, aber nicht, was die Fernsteuerung darf. Die Sicherungsdatei ist der Weg, den du selbst in der Hand hast.
 
 ## 11. Fernsteuerung durch einen Assistenten
 
@@ -793,6 +795,9 @@ um 22:05 klingeln und am Morgen still bleiben. Liegt der nächste Lauf dieses We
 nicht sofort aus. Stattdessen erscheint eine Benachrichtigung **Am Handy erlauben?**, zum Beispiel „Claude möchte
 „Arbeit 06:30“ ausschalten“.
 
+Bei einer Änderung stehen der alte und der neue Wert dabei, zum Beispiel „Claude möchte „Arbeit“ ändern: 06:30 → 11:45,
+Mo–Fr → nur noch Mo“, beim Aussetzen der Tag. Schau kurz, ob das stimmt.
+
 - Tippe auf **Erlauben**, dann wird der Befehl ausgeführt.
 - Tippe auf **Ablehnen**, dann bleibt alles, wie es ist. Im Protokoll steht dann **Am Handy abgelehnt**.
 - Tippst du 10 Minuten lang auf nichts, verfällt der Befehl. Im Protokoll steht dann **Keine Antwort am Handy**.
@@ -810,7 +815,12 @@ Läuft der Wecker gerade, gilt:
   wenn **Laufenden Wecker steuern** aus ist.
 - **Stopp** während des Lichts fragt nach, denn dann würde der Wecker gar nicht klingeln. Klingelt er schon oder
   schlummert er, stoppt der Befehl ihn sofort.
-- Schlummern geht erst, wenn der Wecker klingelt. Während des Lichts wird es abgelehnt.
+- Schlummern geht erst, wenn der Wecker klingelt. Während des Lichts wird es abgelehnt, und auch, wenn er schon
+  schlummert.
+- **Licht aus** geht nur, solange ein Licht an ist. Klingelt der Wecker schon, wird es abgelehnt.
+
+Aussetzen geht nur bei einem eingeschalteten Wecker mit Wochentagen. Einen einmaligen Wecker schaltet der Assistent
+stattdessen aus.
 
 Aussetzen gilt immer für den Lauf, der beim Absenden des Befehls der nächste war. Ist er vorbei, bevor du auf
 **Erlauben** tippst, passiert nichts, und der Wecker klingelt am nächsten Tag wie gewohnt. Im Protokoll steht dann
@@ -825,8 +835,11 @@ ausgeführt. Am Sonntag um 22 Uhr sind es nur noch 8 Stunden und 30 Minuten. Dan
 Jede Änderung an einem Wecker von außen zeigt eine Benachrichtigung **Von außen geändert**, zum Beispiel „Claude hat
 „Arbeit 06:30“ ausgeschaltet“. Mit **Rückgängig** stellst du den Wecker genau so wieder her, wie er vorher war. Das
 geht auch bei einem gelöschten Wecker. Einen von außen angelegten Wecker entfernt **Rückgängig** wieder. Die
-Benachrichtigung bleibt bis zum nächsten Lauf des Weckers, höchstens 24 Stunden. Hast du den Wecker inzwischen
-gesperrt, bleibt er, wie er ist.
+Benachrichtigung bleibt bis zum nächsten Lauf des Weckers, höchstens 24 Stunden.
+
+Hast du oder ein weiterer Befehl den Wecker inzwischen geändert, gesperrt oder gelöscht, nimmt **Rückgängig** nichts
+zurück, und die Benachrichtigung sagt das. So geht keine spätere Änderung verloren. Mehrere Befehle nacheinander machst
+du deshalb in umgekehrter Reihenfolge rückgängig, den letzten zuerst.
 
 <picture>
   <source media="(prefers-color-scheme: light)" srcset="images/de/remote-undo-light.png">
@@ -838,7 +851,7 @@ nicht rückgängig machen.
 
 Alle Befehle stehen im Protokoll der Fernsteuerung: Öffne die **Einstellungen**, dann **Fernsteuerung**, und tippe auf
 **Protokoll ansehen**. Jeder Eintrag zeigt die Zeit, wer den Befehl geschickt hat, was er wollte und was daraus wurde.
-Die App behält die letzten 200 Befehle. Die Brücke zeigt unter **Letzte Befehle** die letzten zehn.
+Die App behält die letzten 200 Änderungen und getrennt davon die letzten 50 Abfragen. Die Brücke zeigt unter **Letzte Befehle** die letzten zehn.
 
 ### Sicherheit und Datenschutz
 
@@ -942,6 +955,9 @@ unter **Einstellungen** und dann **Anfragen anderer Apps** ein:
 - **Klingelndes stoppen und schlummern**
 - **Von außen gestellte Wecker bekommen den Sonnenaufgang**
 - **Wecker sofort stellen, wenn die App das möchte**
+
+Stoppst du auf diesem Weg einen Wecker, bei dem erst das Licht an ist, geht nur das Licht aus. Der Wecker klingelt
+trotzdem zu seiner Zeit.
 
 Ob das klappt, hängt vom Assistenten ab. Android hat keine Einstellung für eine Standard-Wecker-App. Google Assistant
 und Gemini fragen anscheinend direkt die Uhr-App des Systems, sodass sie Smart Sunrise vielleicht nicht erreichen.

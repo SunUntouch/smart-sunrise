@@ -22,8 +22,13 @@ sealed interface BackupState {
      * A file was read, and the user chooses how to take it over.
      *
      * @property ownAlarmCount How many alarms this device has, which replacing would delete.
+     * @property suggestedMode The choice that is marked at first.
      */
-    data class Choosing(val backup: BackupFile, val ownAlarmCount: Int) : BackupState
+    data class Choosing(
+        val backup: BackupFile,
+        val ownAlarmCount: Int,
+        val suggestedMode: ImportMode = ImportMode.ADD,
+    ) : BackupState
 
     /** Done or failed, until the user has seen it. */
     data class Finished(val outcome: BackupOutcome) : BackupState
@@ -43,27 +48,32 @@ sealed interface BackupOutcome {
 
     data class Imported(val alarms: Int, val templates: Int) : BackupOutcome
 
-    /** An alarm rings, shows its light or snoozes. Nothing was changed. */
+    /** Only the templates were taken over, see [ImportResult.TemplatesDone]. */
+    data class TemplatesImported(val added: Int, val known: Int) : BackupOutcome
+
+    /** An alarm rings, shows its light or snoozes, maybe only since the import began. Nothing was changed. */
     data object RunActive : BackupOutcome
 
-    /** Storing failed on the way, so some of the alarms may be there twice. */
+    /** Storing failed. The alarms are as they were, and templates and settings as well unless putting them back failed too. */
     data object ImportFailed : BackupOutcome
 }
 
 /**
- * Runs exports and imports apart from the screen that started them. An import that ended with its screen would stop
- * halfway, with too many alarms and the old settings. The screen only shows [state], so it can also be left, turned and
+ * Runs exports and imports apart from the screen that started them, as an import must not end with its screen. The screen only shows [state], so it can also be left, turned and
  * opened again in the meantime.
  *
  * @param scope Lives as long as the app and works in the background, as files are read and written in it.
  * @param openInput Opens a file the user chose, or gives null if its provider has nothing to read.
  * @param openOutput Opens the file the user created for the export, emptied, or gives null like [openInput].
+ * @param suggestedMode The choice to mark at first for a file that was read. Without templates in the file, it is always
+ * [ImportMode.ADD] instead of [ImportMode.TEMPLATES].
  */
 class BackupTransfer(
     private val manager: BackupManager,
     private val scope: CoroutineScope,
     private val openInput: (Uri) -> InputStream?,
     private val openOutput: (Uri) -> OutputStream?,
+    private val suggestedMode: () -> ImportMode = { ImportMode.ADD },
 ) {
     private val mutableState = MutableStateFlow<BackupState>(BackupState.Idle)
     val state: StateFlow<BackupState> = mutableState.asStateFlow()
@@ -81,7 +91,10 @@ class BackupTransfer(
     fun open(source: Uri) = start(BackupWork.READING, onError = BackupOutcome.NotReadable(BackupReadError.UNREADABLE)) {
         val input = openInput(source) ?: throw IOException("The provider opened no file")
         when (val result = input.use(BackupJson::read)) {
-            is BackupReadResult.Success -> BackupState.Choosing(manager.prepare(result.backup), manager.alarmCount())
+            is BackupReadResult.Success -> {
+                val mode = suggestedMode().takeIf { it != ImportMode.TEMPLATES || result.backup.templates.isNotEmpty() }
+                BackupState.Choosing(manager.prepare(result.backup), manager.alarmCount(), mode ?: ImportMode.ADD)
+            }
             is BackupReadResult.Failure -> {
                 AppLog.i(TAG, "The file is no usable backup: ${result.error}")
                 BackupState.Finished(BackupOutcome.NotReadable(result.error))
@@ -96,6 +109,7 @@ class BackupTransfer(
             BackupState.Finished(
                 when (val result = manager.import(choosing.backup, mode)) {
                     is ImportResult.Done -> BackupOutcome.Imported(result.alarms, result.templates)
+                    is ImportResult.TemplatesDone -> BackupOutcome.TemplatesImported(result.added, result.known)
                     ImportResult.RunActive -> BackupOutcome.RunActive
                 },
             )

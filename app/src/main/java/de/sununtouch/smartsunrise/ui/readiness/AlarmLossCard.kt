@@ -8,8 +8,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import de.sununtouch.smartsunrise.R
-import de.sununtouch.smartsunrise.data.AlarmLoss
 import de.sununtouch.smartsunrise.data.AppLog
+import de.sununtouch.smartsunrise.data.DatabaseLoss
 import java.io.IOException
 
 /**
@@ -21,12 +21,25 @@ import java.io.IOException
  */
 @Composable
 fun AlarmLossCard(
-    alarmLoss: AlarmLoss,
+    alarmLoss: DatabaseLoss,
     findBackup: suspend () -> String?,
     onOpenBackup: (String?) -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    val isOpen by alarmLoss.isOpen.collectAsStateWithLifecycle()
+    WhileLossOpen(alarmLoss, findBackup) { backup ->
+        AlarmLossCardContent(
+            hasBackup = backup != null,
+            onOpenBackup = { onOpenBackup(backup) },
+            onConfirm = alarmLoss::close,
+            modifier = modifier,
+        )
+    }
+}
+
+/** Shows [card] while [loss] is open, with the address that [findBackup] gives, or null as long as there is none. */
+@Composable
+internal fun WhileLossOpen(loss: DatabaseLoss, findBackup: suspend () -> String?, card: @Composable (backup: String?) -> Unit) {
+    val isOpen by loss.isOpen.collectAsStateWithLifecycle()
     if (!isOpen) return
     val currentFindBackup by rememberUpdatedState(findBackup)
     val backup by produceState<String?>(null) {
@@ -34,16 +47,11 @@ fun AlarmLossCard(
             currentFindBackup()
         } catch (e: IOException) {
             // The backup page still offers to choose a file by hand.
-            AppLog.w("AlarmLossCard", "Could not look for the last backup", e)
+            AppLog.w("LossCard", "Could not look for the last backup", e)
             null
         }
     }
-    AlarmLossCardContent(
-        hasBackup = backup != null,
-        onOpenBackup = { onOpenBackup(backup) },
-        onConfirm = alarmLoss::close,
-        modifier = modifier,
-    )
+    card(backup)
 }
 
 /**

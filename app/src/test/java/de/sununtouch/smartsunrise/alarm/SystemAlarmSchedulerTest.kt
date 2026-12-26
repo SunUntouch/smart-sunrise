@@ -160,6 +160,33 @@ class SystemAlarmSchedulerTest {
         assertTrue(scheduledAlarms().isEmpty())
     }
 
+    /** The process can die between any two calls to the system, which was seen while restoring a backup (smart-sunrise#173). */
+    @Test
+    @Config(shadows = [WatchedAlarms::class])
+    fun planningAgainNeverLeavesTheAlarmWithoutASystemAlarm() {
+        val day = Duration.ofDays(1)
+        val next = ScheduledRun(1, ScheduledWake(wakeAt = wakeAt.plus(day), screenStartAt = lightStartAt.plus(day)))
+        scheduler.schedule(runWithLight(alarmId = 1))
+        WatchedAlarms.alarmsAfterEachCall.clear()
+
+        scheduler.schedule(next)
+        scheduler.scheduleFollowUp(next)
+        scheduler.schedule(next)
+
+        assertTrue(WatchedAlarms.alarmsAfterEachCall.isNotEmpty())
+        assertTrue(WatchedAlarms.alarmsAfterEachCall.toString(), WatchedAlarms.alarmsAfterEachCall.all { "wake" in it })
+    }
+
+    /** A run without light replaces one with light, whose earlier start must not stay behind. */
+    @Test
+    fun planningAgainWithoutLightTakesTheOldLightStartBack() {
+        scheduler.schedule(runWithLight(alarmId = 1))
+
+        scheduler.schedule(ScheduledRun(1, ScheduledWake(wakeAt = wakeAt, screenStartAt = null)))
+
+        assertEquals(listOf("wake"), scheduledAlarms().map { it.kind() })
+    }
+
     /** Android 12 without the permission for exact alarms (smart-sunrise#146). */
     @Test
     @Config(shadows = [NoExactAlarms::class])
@@ -176,6 +203,36 @@ class SystemAlarmSchedulerTest {
         @Implementation
         public override fun setAlarmClock(info: AlarmManager.AlarmClockInfo, operation: PendingIntent): Unit =
             throw SecurityException("needs to hold SCHEDULE_EXACT_ALARM")
+    }
+
+    /**
+     * Notes which kinds of system alarms exist after each call that changes them. Robolectric cancels before it sets, the
+     * system replaces a system alarm in one step, so that cancel does not count.
+     */
+    @Implements(AlarmManager::class)
+    class WatchedAlarms : ShadowAlarmManager() {
+        @Implementation
+        public override fun setAlarmClock(info: AlarmManager.AlarmClockInfo, operation: PendingIntent) {
+            replacing = true
+            super.setAlarmClock(info, operation)
+            replacing = false
+            note()
+        }
+
+        @Implementation
+        public override fun cancel(operation: PendingIntent) {
+            super.cancel(operation)
+            if (!replacing) note()
+        }
+
+        private fun note() {
+            alarmsAfterEachCall += scheduledAlarms.map { shadowOf(it.operation).savedIntent.data!!.lastPathSegment!! }
+        }
+
+        companion object {
+            private var replacing = false
+            val alarmsAfterEachCall = mutableListOf<List<String>>()
+        }
     }
 
     private fun runWithLight(alarmId: Long) =

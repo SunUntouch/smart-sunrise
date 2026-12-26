@@ -25,6 +25,7 @@ import de.sununtouch.smartsunrise.domain.AppSettings
 import de.sununtouch.smartsunrise.domain.CountdownTimer
 import de.sununtouch.smartsunrise.domain.TimerAddAmount
 import de.sununtouch.smartsunrise.ui.ROUTE_TIMER
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.first
@@ -307,7 +308,13 @@ class TimerReceiver : BroadcastReceiver() {
         val id = intent.getLongExtra(EXTRA_TIMER_ID, -1)
         // Right away instead of after reading the settings, as the system only allows this for a short while.
         if (intent.action == ACTION_FIRE) {
-            ContextCompat.startForegroundService(context, TimerRingService.ringIntent(context, id))
+            try {
+                ContextCompat.startForegroundService(context, TimerRingService.ringIntent(context, id))
+            } catch (e: IllegalStateException) {
+                // Android 12 refuses this after an inexact alarm, see TimerSync.plan (smart-sunrise#188).
+                AppLog.w(TAG, "May not start the ringing of timer $id", e)
+                tellRunOut(context, id)
+            }
             return
         }
 
@@ -330,6 +337,22 @@ class TimerReceiver : BroadcastReceiver() {
                 AppLog.e(TAG, "Could not handle a button of the timer", e)
             } catch (e: RuntimeException) {
                 AppLog.e(TAG, "Could not handle a button of the timer", e)
+            } finally {
+                pendingResult.finish()
+            }
+        }
+    }
+
+    private fun tellRunOut(context: Context, id: Long) {
+        val repository = (context.applicationContext as SmartSunriseApplication).container.settingsRepository
+        val pendingResult = goAsync()
+        CoroutineScope(Dispatchers.Default).launch {
+            try {
+                TimerRunOutNotification.tell(context.applicationContext, repository, id)
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: RuntimeException) {
+                AppLog.e(TAG, "Could not tell that timer $id ran out", e)
             } finally {
                 pendingResult.finish()
             }

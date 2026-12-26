@@ -37,12 +37,18 @@ FINAL_APP_STATUSES = frozenset({"done", "refused", "task_on_phone", "failed"})
 REASONS = frozenset({
     "invalid", "clock_skew", "expired", "replay", "group_disabled", "rate_limited", "unknown_alarm", "locked",
     "not_running", "run_passed", "cannot_snooze", "rejected", "approval_timeout", "unknown_command",
+    "one_time", "alarm_off", "already_snoozing", "no_light",
 })
 
 _ALARM_ID_ONLY = {"alarm.enable", "alarm.disable", "alarm.skip_next", "alarm.cancel_skip", "alarm.delete",
                   "run.snooze", "run.end_light", "run.stop"}
 _EDIT_FIELDS = ("time", "days", "name", "light", "leadMinutes")
-_TIME_RE = re.compile(r"^([01][0-9]|2[0-3]):[0-5][0-9]$")
+_TIME_RE = re.compile(r"([01][0-9]|2[0-3]):[0-5][0-9]")
+_DATE_RE = re.compile(r"[0-9]{4}-[0-9]{2}-[0-9]{2}")
+#: Half of a surrogate pair (a broken emoji). JSON can carry it as an escape, UTF-8 cannot, so it can never be sent.
+_LONE_SURROGATE_RE = re.compile("[\ud800-\udfff]")
+#: Latest time (year 2999) that every platform can turn into a local date.
+_MAX_EPOCH_MS = 32_500_000_000_000
 
 
 class ProtocolError(ValueError):
@@ -58,9 +64,25 @@ def _is_int(value):
     return isinstance(value, int) and not isinstance(value, bool)
 
 
+def is_sendable_text(value):
+    """Return whether the string ``value`` can be written as UTF-8, which half of an emoji cannot."""
+    return _LONE_SURROGATE_RE.search(value) is None
+
+
+def _check_text(value, what):
+    if not isinstance(value, str) or not is_sendable_text(value):
+        raise ProtocolError(f"{what} must be a string of whole characters")
+
+
+def _check_epoch_ms(value, what):
+    if not _is_int(value) or not 0 <= value <= _MAX_EPOCH_MS:
+        raise ProtocolError(f"{what} must be epoch milliseconds")
+
+
 def _check_id_string(value, what):
     if not isinstance(value, str) or not 1 <= len(value) <= 64:
         raise ProtocolError(f"{what} must be a string of 1 to 64 characters")
+    _check_text(value, what)
 
 
 def _check_field(key, value):
@@ -70,7 +92,7 @@ def _check_field(key, value):
     elif key == "commandId":
         _check_id_string(value, "commandId")
     elif key == "time":
-        if not isinstance(value, str) or not _TIME_RE.match(value):
+        if not isinstance(value, str) or not _TIME_RE.fullmatch(value):
             raise ProtocolError("time must be HH:MM")
     elif key == "days":
         if (not isinstance(value, list) or not all(_is_int(d) and 1 <= d <= 7 for d in value)
@@ -79,6 +101,7 @@ def _check_field(key, value):
     elif key == "name":
         if not isinstance(value, str) or len(value) > 100:
             raise ProtocolError("name must be a string of at most 100 characters")
+        _check_text(value, "name")
     elif key == "light":
         if not isinstance(value, bool):
             raise ProtocolError("light must be a boolean")
@@ -156,29 +179,66 @@ def make_command(command_id, op, args, issued_at, client):
     return cmd
 
 
+def _check_snapshot_alarm(alarm):
+    if not isinstance(alarm, dict):
+        raise ProtocolError("snapshot.alarms must be a list of objects")
+    for key in ("id", "leadMinutes"):
+        if not _is_int(alarm.get(key)):
+            raise ProtocolError(f"alarm {key} must be an integer")
+    for key in ("enabled", "light"):
+        if not isinstance(alarm.get(key), bool):
+            raise ProtocolError(f"alarm {key} must be a boolean")
+    _check_text(alarm.get("name"), "alarm name")
+    if not isinstance(alarm.get("time"), str) or not _TIME_RE.fullmatch(alarm["time"]):
+        raise ProtocolError("alarm time must be HH:MM")
+    days = alarm.get("days")
+    if not isinstance(days, list) or not all(_is_int(d) and 1 <= d <= 7 for d in days):
+        raise ProtocolError("alarm days must be integers 1 to 7")
+    skipped = alarm.get("skippedDate")
+    if skipped is not None and not (isinstance(skipped, str) and _DATE_RE.fullmatch(skipped)):
+        raise ProtocolError("alarm skippedDate must be null or YYYY-MM-DD")
+    if alarm.get("lock") is not None:
+        _check_text(alarm["lock"], "alarm lock")
+    next_run = alarm.get("nextRun")
+    if next_run is not None:
+        if not isinstance(next_run, dict):
+            raise ProtocolError("nextRun must be null or hold alarmTime")
+        _check_epoch_ms(next_run.get("alarmTime"), "nextRun.alarmTime")
+        if next_run.get("lightStart") is not None:
+            _check_epoch_ms(next_run["lightStart"], "nextRun.lightStart")
+
+
 def validate_snapshot(snap):
-    """Check the shape of a snapshot (alarms list, run, takenAt); raise :class:`ProtocolError` otherwise."""
+    """Check every field of a snapshot that a tool shows; raise :class:`ProtocolError` when one breaks the contract.
+
+    Unknown fields and unknown values of ``lock`` and ``phase`` pass, so that a newer app can add some.
+    """
     if not isinstance(snap, dict):
         raise ProtocolError("snapshot must be an object")
-    if not isinstance(snap.get("alarms"), list) or not all(isinstance(a, dict) for a in snap["alarms"]):
+    if not isinstance(snap.get("alarms"), list):
         raise ProtocolError("snapshot.alarms must be a list of objects")
     for alarm in snap["alarms"]:
-        if not _is_int(alarm.get("id")):
-            raise ProtocolError("alarm id must be an integer")
-        next_run = alarm.get("nextRun")
-        if next_run is not None and not (isinstance(next_run, dict) and _is_int(next_run.get("alarmTime"))):
-            raise ProtocolError("nextRun must be null or hold alarmTime")
-    if snap.get("run") is not None and not isinstance(snap["run"], dict):
-        raise ProtocolError("snapshot.run must be an object or null")
-    if not _is_int(snap.get("takenAt")):
-        raise ProtocolError("snapshot.takenAt must be an integer")
+        _check_snapshot_alarm(alarm)
+    run = snap.get("run")
+    if run is not None:
+        if not isinstance(run, dict):
+            raise ProtocolError("snapshot.run must be an object or null")
+        for key in ("alarmId", "snoozeCount"):
+            if not _is_int(run.get(key)):
+                raise ProtocolError(f"run.{key} must be an integer")
+        _check_text(run.get("phase"), "run.phase")
+        if run.get("snoozeUntil") is not None:
+            _check_epoch_ms(run["snoozeUntil"], "run.snoozeUntil")
+        if not isinstance(run.get("taskRequired"), bool):
+            raise ProtocolError("run.taskRequired must be a boolean")
+    _check_epoch_ms(snap.get("takenAt"), "snapshot.takenAt")
 
 
 def _check_status_reason(status, reason, statuses):
-    if status not in statuses:
+    if not isinstance(status, str) or status not in statuses:
         raise ProtocolError(f"unknown status {status!r}")
     if status == "refused":
-        if reason not in REASONS:
+        if not isinstance(reason, str) or reason not in REASONS:
             raise ProtocolError(f"unknown reason {reason!r}")
     elif reason is not None:
         raise ProtocolError("reason must be null unless refused")
@@ -204,5 +264,4 @@ def validate_result(res):
             raise ProtocolError("outcome must have commandId, status, reason, at")
         _check_id_string(outcome["commandId"], "outcome.commandId")
         _check_status_reason(outcome["status"], outcome["reason"], APP_STATUSES)
-        if not _is_int(outcome["at"]):
-            raise ProtocolError("outcome.at must be an integer")
+        _check_epoch_ms(outcome["at"], "outcome.at")

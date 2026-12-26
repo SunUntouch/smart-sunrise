@@ -9,16 +9,31 @@ import org.json.JSONException
 import org.json.JSONObject
 import java.io.File
 import java.io.IOException
+import java.time.DateTimeException
 import java.time.Instant
 import java.time.LocalDate
 
 /**
- * The previous state of an alarm before a remote change, for [RemoteCommandExecutor.undo].
+ * The state of an alarm before and right after a remote change, for [RemoteCommandExecutor.undo].
  *
  * @property previous The full alarm before the change, or null when the command created it.
  * @property validUntil Until when the change can be undone, in epoch milliseconds.
+ * @property after The full alarm as the command left it, or null when the command deleted it.
+ * @property isAfterKnown Whether [after] is known. An entry that version 1.2.0 stored has none, and such a change is not
+ *   undone, as nobody can tell whether the alarm was changed since. It still counts for the guard window.
+ * @property stoppedRunAt When the run in progress would have rung that the command stopped, or null when it stopped none. The
+ *   service settles that run only a moment later, so [after] is the alarm without its snooze already, and an undo before
+ *   this time brings the run back.
  */
-data class UndoEntry(val commandId: String, val alarmId: Long, val previous: Alarm?, val validUntil: Long)
+data class UndoEntry(
+    val commandId: String,
+    val alarmId: Long,
+    val previous: Alarm?,
+    val validUntil: Long,
+    val after: Alarm?,
+    val isAfterKnown: Boolean = true,
+    val stoppedRunAt: Instant? = null,
+)
 
 /**
  * A command that waits for a tap on the phone.
@@ -33,7 +48,7 @@ data class PendingApproval(val command: RemoteCommand, val validUntil: Long, val
  * One line of the remote protocol log.
  *
  * @property at When the command was handled, in epoch milliseconds.
- * @property op The operation as written in the JSON, or empty if the command could not be read.
+ * @property op The operation as written in the JSON, or empty if it could not be read or is unknown.
  */
 data class RemoteLogEntry(
     val at: Long,
@@ -42,12 +57,19 @@ data class RemoteLogEntry(
     val op: String,
     val status: RemoteStatus,
     val reason: RefusalReason?,
-)
+) {
+    /**
+     * Whether the entry counts among the changing commands, which goes by the operation also for a refused command. One
+     * without a known operation counts as reading: it changed nothing, and as nothing limits how many of them come in,
+     * they must not push out a change (smart-sunrise#162).
+     */
+    val isChanging: Boolean get() = RemoteOp.fromWire(op)?.isChanging == true
+}
 
 /**
  * Keeps the state of the remote control in two JSON files in [directory], as the Room schema must not change:
  * `remote-state.json` (seen IDs, rate limit, undo data, waiting commands) and `remote-log.json` (the last
- * [MAX_LOG_ENTRIES] commands). A damaged file starts over empty. Not thread-safe; [RemoteCommandExecutor] calls it
+ * [MAX_CHANGE_ENTRIES] changing and the last [MAX_READ_ENTRIES] reading commands). A damaged file starts over empty. Not thread-safe; [RemoteCommandExecutor] calls it
  * under its lock.
  */
 class RemoteStateStore(private val directory: File) {
@@ -85,6 +107,9 @@ class RemoteStateStore(private val directory: File) {
                         alarmId = entry.getLong("alarmId"),
                         previous = entry.optJSONObject("previous")?.let(::decodeAlarm),
                         validUntil = entry.getLong("validUntil"),
+                        after = entry.optJSONObject("after")?.let(::decodeAlarm),
+                        isAfterKnown = entry.has("after"),
+                        stoppedRunAt = entry.longOrNull("stoppedRunAt")?.let(Instant::ofEpochMilli),
                     )
                 }
             }
@@ -96,13 +121,22 @@ class RemoteStateStore(private val directory: File) {
                 }
             }
         } catch (e: JSONException) {
-            AppLog.w(TAG, "The remote state was damaged and starts over", e)
+            logDamage("The remote state was damaged and starts over", e)
             clearMemory()
         } catch (e: IllegalArgumentException) {
-            AppLog.w(TAG, "The remote state held an invalid alarm and starts over", e)
+            logDamage("The remote state held an invalid alarm and starts over", e)
+            clearMemory()
+        } catch (e: DateTimeException) {
+            logDamage("The remote state held a day that does not exist and starts over", e)
             clearMemory()
         }
     }
+
+    /**
+     * Logs only the class of [error]. The messages of `org.json` carry the text they read, which is the whole file with
+     * the names and times of the alarms, and the file log can be exported and passed on (smart-sunrise#169).
+     */
+    private fun logDamage(message: String, error: Exception) = AppLog.w(TAG, "$message: ${error.javaClass.simpleName}")
 
     private fun clearMemory() {
         seen.clear()
@@ -125,6 +159,9 @@ class RemoteStateStore(private val directory: File) {
                             .put("alarmId", it.alarmId)
                             .put("previous", it.previous?.let(::encodeAlarm) ?: JSONObject.NULL)
                             .put("validUntil", it.validUntil)
+                            .put("stoppedRunAt", it.stoppedRunAt?.toEpochMilli())
+                            // Without the key, the state after the command counts as unknown.
+                            .apply { if (it.isAfterKnown) put("after", it.after?.let(::encodeAlarm) ?: JSONObject.NULL) }
                     },
                 ),
             )
@@ -158,16 +195,24 @@ class RemoteStateStore(private val directory: File) {
                 )
             }
         } catch (e: JSONException) {
-            AppLog.w(TAG, "The remote log was damaged and starts over", e)
+            logDamage("The remote log was damaged and starts over", e)
             emptyList()
         }
     }
 
-    /** Adds [entry] to the log, dropping the oldest entries beyond [MAX_LOG_ENTRIES]. */
+    /**
+     * Adds [entry] to the log, which stays one list in the order of time. Changing and reading commands each drop only the
+     * oldest of their own, so that no number of reads pushes out the trace of a change, which `command.status` needs too
+     * (smart-sunrise#162).
+     */
     fun appendLog(entry: RemoteLogEntry) {
-        val entries = (log() + entry).takeLast(MAX_LOG_ENTRIES)
+        var changes = 0
+        var reads = 0
+        val newestFirst = (log() + entry).asReversed().filter {
+            if (it.isChanging) ++changes <= MAX_CHANGE_ENTRIES else ++reads <= MAX_READ_ENTRIES
+        }
         val array = JSONArray(
-            entries.map {
+            newestFirst.asReversed().map {
                 JSONObject()
                     .put("at", it.at)
                     .put("id", it.commandId)
@@ -208,6 +253,7 @@ class RemoteStateStore(private val directory: File) {
     private fun encodeAlarm(alarm: Alarm): JSONObject = AlarmJson.encode(alarm)
         .put(KEY_ID, alarm.id)
         .put(KEY_SNOOZED_UNTIL, alarm.snoozedUntil?.toEpochMilli() ?: JSONObject.NULL)
+        .put(KEY_WAKE_AFTER_RUN, alarm.wakeAtAfterRun?.toEpochMilli() ?: JSONObject.NULL)
         .put(KEY_UNANSWERED, alarm.unansweredRuns)
         .put(KEY_SNOOZE_COUNT, alarm.snoozeCount)
         .put(KEY_ROTATION_EFFECT, alarm.lastRotationEffect?.name ?: JSONObject.NULL)
@@ -217,6 +263,7 @@ class RemoteStateStore(private val directory: File) {
     private fun decodeAlarm(json: JSONObject): Alarm = AlarmJson.decode(json).copy(
         id = json.getLong(KEY_ID),
         snoozedUntil = json.longOrNull(KEY_SNOOZED_UNTIL)?.let(Instant::ofEpochMilli),
+        wakeAtAfterRun = json.longOrNull(KEY_WAKE_AFTER_RUN)?.let(Instant::ofEpochMilli),
         unansweredRuns = json.getInt(KEY_UNANSWERED),
         snoozeCount = json.getInt(KEY_SNOOZE_COUNT),
         lastRotationEffect = json.optString(KEY_ROTATION_EFFECT).takeIf { it.isNotEmpty() && !json.isNull(KEY_ROTATION_EFFECT) }
@@ -230,6 +277,7 @@ class RemoteStateStore(private val directory: File) {
     companion object {
         private const val KEY_ID = "undoId"
         private const val KEY_SNOOZED_UNTIL = "undoSnoozedUntil"
+        private const val KEY_WAKE_AFTER_RUN = "undoWakeAtAfterRun"
         private const val KEY_UNANSWERED = "undoUnansweredRuns"
         private const val KEY_SNOOZE_COUNT = "undoSnoozeCount"
         private const val KEY_ROTATION_EFFECT = "undoRotationEffect"
@@ -243,7 +291,10 @@ class RemoteStateStore(private val directory: File) {
         /** The file of the log, in the folder given. */
         const val LOG_FILE = "remote-log.json"
 
-        /** How many commands the log keeps. */
-        const val MAX_LOG_ENTRIES = 200
+        /** How many changing commands the log keeps. */
+        const val MAX_CHANGE_ENTRIES = 200
+
+        /** How many reading commands the log keeps, apart from the changing ones. */
+        const val MAX_READ_ENTRIES = 50
     }
 }
