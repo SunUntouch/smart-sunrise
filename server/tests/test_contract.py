@@ -82,6 +82,13 @@ class ContractTest(unittest.TestCase):
                     self.assertEqual((target.status, target.reason),
                                      (res["outcome"]["status"], res["outcome"]["reason"]))
 
+    def test_additional_fields_of_a_newer_app_pass(self):
+        snap = load(EXAMPLES / "run.snooze.json")["result"]["snapshot"]
+        snap["new"] = {"a": 1}
+        snap["run"].update(phase="PAUSED", new=1)
+        snap["alarms"][0].update(lock="SOME", new=[1])
+        protocol.validate_snapshot(snap)
+
     def test_every_reason_has_a_german_text(self):
         self.assertEqual(set(REASON_TEXT), protocol.REASONS)
 

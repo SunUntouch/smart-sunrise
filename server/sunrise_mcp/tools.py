@@ -5,6 +5,7 @@ its groups (:data:`auth.CLIENT_GROUPS`).
 """
 
 import logging
+import re
 import threading
 import time
 
@@ -83,6 +84,36 @@ _EDIT_MAP = {"uhrzeit": "time", "tage": "days", "name": "name", "licht": "light"
 
 def _schema(props=None, required=()):
     return {"type": "object", "properties": props or {}, "required": list(required), "additionalProperties": False}
+
+
+_TYPE_TEXT = {"integer": "eine ganze Zahl", "number": "eine Zahl", "string": "ein Text", "boolean": "true oder false",
+              "array": "eine Liste"}
+_PYTHON_TYPES = {"integer": int, "number": (int, float), "string": str, "boolean": bool, "array": list}
+
+
+def check_schema(name, value, schema):
+    """Check ``value`` against the parts of JSON Schema the tools use; raise :class:`ToolError` naming ``name``."""
+    kind = schema["type"]
+    if not isinstance(value, _PYTHON_TYPES[kind]) or (isinstance(value, bool) and kind != "boolean"):
+        raise ToolError(f"{name} muss {_TYPE_TEXT[kind]} sein.")
+    if kind in ("integer", "number"):
+        low, high = schema.get("minimum"), schema.get("maximum")
+        if low is not None and not value >= low:
+            raise ToolError(f"{name} muss mindestens {low} sein.")
+        if high is not None and not value <= high:
+            raise ToolError(f"{name} darf höchstens {high} sein.")
+    elif kind == "string":
+        if not protocol.is_sendable_text(value):
+            raise ToolError(f"{name} enthält ein halbes Zeichen (kaputtes Emoji).")
+        if len(value) > schema.get("maxLength", len(value)):
+            raise ToolError(f"{name} darf höchstens {schema['maxLength']} Zeichen lang sein.")
+        if "pattern" in schema and not re.fullmatch(schema["pattern"], value):
+            raise ToolError(f"{name} hat das falsche Format: {schema['description']}.")
+    elif kind == "array":
+        for item in value:
+            check_schema(f"Jeder Eintrag von {name}", item, schema["items"])
+        if schema.get("uniqueItems") and len(set(value)) != len(value):
+            raise ToolError(f"{name} darf keinen Eintrag doppelt haben.")
 
 
 def fmt_time(epoch_ms, with_day=False):
@@ -187,6 +218,8 @@ class SunriseService:
         missing = [k for k in tool.schema["required"] if k not in arguments]
         if missing:
             raise ToolError(f"Fehlende Argumente: {', '.join(missing)}")
+        for key, value in arguments.items():
+            check_schema(key, value, tool.schema["properties"][key])
         return tool.fn(self, client, arguments)
 
     # -- helpers -------------------------------------------------------------------------------------------------
@@ -307,8 +340,8 @@ def _befehl_status(service, client, args):
 
 def _protokoll(service, client, args):
     hours = args.get("stunden", 24)
-    if not isinstance(hours, (int, float)) or isinstance(hours, bool) or not 0 < hours <= 168:
-        raise ToolError("stunden muss zwischen 0 und 168 liegen.")
+    if not hours > 0:
+        raise ToolError("stunden muss größer als 0 sein.")
     records = service.queue.records_since(service.queue.clock() - int(hours * 3_600_000))
     if not records:
         return f"Keine Befehle in den letzten {hours} Stunden (seit dem letzten Serverstart)."
@@ -336,8 +369,6 @@ def _wecker_aendern(service, client, args):
 
 def _wecker_loeschen_vorschau(service, client, args):
     alarm_id = args["id"]
-    if not isinstance(alarm_id, int) or isinstance(alarm_id, bool) or alarm_id <= 0:
-        raise ToolError("id muss eine ganze Zahl > 0 sein.")
     snap = service.queue.snapshot
     alarm = next((a for a in snap["alarms"] if a["id"] == alarm_id), None) if snap else None
     what = fmt_alarm(alarm) + f" (Stand {fmt_time(snap['takenAt'])})" if alarm else f"Wecker #{alarm_id} (nicht im Stand)"

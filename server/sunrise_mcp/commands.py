@@ -10,11 +10,15 @@ Nothing is ever retried. A delivered command without a result and a waiting comm
 and are reported as "outcome unknown".
 """
 
+import json
+import logging
 import secrets
 import threading
 import time
 
 from . import protocol
+
+log = logging.getLogger(__name__)
 
 #: How long a command may wait for a tap on the phone (contract), plus a buffer for the follow-up question.
 WAITING_LIMIT_MS = 10 * 60_000 + 2 * 60_000
@@ -31,6 +35,15 @@ OPEN_STATUSES = frozenset({"pending", "delivered"})
 def system_clock_ms():
     """Return the wall clock in epoch milliseconds."""
     return int(time.time() * 1000)
+
+
+def _is_sendable(command):
+    """Return whether ``command`` can be written as the body of ``GET /bridge/next``."""
+    try:
+        json.dumps(command, ensure_ascii=False).encode()
+    except (TypeError, ValueError, RecursionError):
+        return False
+    return True
 
 
 class QueueError(Exception):
@@ -123,15 +136,23 @@ class CommandQueue:
                 record.set_status(record.command["expiresAt"], "expired" if seen else "not_reached")
 
     def next_for_bridge(self):
-        """Hand the oldest pending command to the bridge and mark it ``delivered``; ``None`` when there is none."""
+        """Hand the oldest pending command to the bridge and mark it ``delivered``; ``None`` when there is none.
+
+        A command that cannot be written as JSON never leaves the server, so it ends as ``refused`` / ``invalid``
+        instead of counting as delivered. The checks in ``enqueue`` should not let one in.
+        """
         with self._cond:
             now = self.clock()
             self._bridge_seen_at = now
             self._expire(now)
             for record in self._records.values():
                 if record.status == "pending":
-                    record.set_status(now, "delivered")
                     self._cond.notify_all()
+                    if not _is_sendable(record.command):
+                        log.error("command %s cannot be sent, refused", record.id)
+                        record.set_status(now, "refused", "invalid")
+                        continue
+                    record.set_status(now, "delivered")
                     return dict(record.command)
             return None
 
