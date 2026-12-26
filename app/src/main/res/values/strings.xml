@@ -800,7 +800,7 @@
     <string name="alarm_loss_open_last_backup">View last backup</string>
     <string name="alarm_loss_notification_text">The file with your alarms was damaged. Open the app to restore a backup or to create your alarms again.</string>
     <string name="restore_interrupted_title">Restoring was interrupted</string>
-    <string name="restore_interrupted_text">The app ended while it was restoring a backup, so parts of it may be missing. Check your alarms and restore the backup again. Until you confirm this here, the daily backup is paused.</string>
+    <string name="restore_interrupted_text">The app ended while it was restoring a backup, so parts of it may be missing. Check your alarms, templates and settings, and restore the backup again if something is missing. Until you confirm this here, the daily backup is paused.</string>
     <string name="notification_channel_alarm_loss">Lost alarms</string>
     <string name="exact_alarms_notification_title">Alarms cannot ring</string>
     <string name="exact_alarms_notification_text">The permission “Alarms &amp; reminders” is missing, so your alarms stay silent. Open the app to allow it again.</string>

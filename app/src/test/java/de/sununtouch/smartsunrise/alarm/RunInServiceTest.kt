@@ -26,6 +26,7 @@ import kotlinx.coroutines.runBlocking
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotEquals
+import org.junit.Assert.assertThrows
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -63,8 +64,8 @@ class RunInServiceTest {
         app.container.alarmLoss.close()
     }
 
-    private fun waitUntil(what: String, condition: () -> Boolean) {
-        val end = System.nanoTime() + TIMEOUT_NANOS
+    private fun waitUntil(what: String, timeoutNanos: Long = TIMEOUT_NANOS, condition: () -> Boolean) {
+        val end = System.nanoTime() + timeoutNanos
         while (System.nanoTime() < end) {
             deliverStartedIntents()
             shadowOf(Looper.getMainLooper()).idle()
@@ -339,6 +340,22 @@ class RunInServiceTest {
         assertEquals(null, store.activeRun.value)
     }
 
+    /** A system alarm without a stored alarm can be left over from a backup that was cut off while it was restored. */
+    @Test
+    fun `a run of an alarm that is gone or off does not end a ringing one`() {
+        val id = startRinging()
+        val off = runBlocking { app.container.alarmRepository.add(alarm(minutesAhead = 0).copy(enabled = false)) }
+
+        listOf(UNREAD_ID, off).forEach { other ->
+            run(other, ScheduledWake(Instant.now()))
+            pass(Duration.ofSeconds(1))
+            assertThrows(AssertionError::class.java) { waitUntil("another run", timeoutNanos = SHORT_NANOS) { store.runningAlarmId.value != id } }
+
+            assertEquals(RunPhase.RINGING, store.activeRun.value?.phase)
+            assertEquals(0, stored(id).unansweredRuns)
+        }
+    }
+
     @Test
     fun `deleting a ringing alarm while a loss is open plans no further run`() {
         val id = startRinging()
@@ -394,5 +411,6 @@ class RunInServiceTest {
         const val HALF_AN_HOUR = 30L
         const val STEP_MILLIS = 20L
         const val TIMEOUT_NANOS = 8_000_000_000L
+        const val SHORT_NANOS = 1_000_000_000L
     }
 }
