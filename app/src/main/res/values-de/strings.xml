@@ -433,6 +433,7 @@
     <string name="settings_timer_ring_minutes">Zeit, bis ein Timer aufgibt</string>
     <string name="notification_channel_timer">Timer</string>
     <string name="notification_channel_timer_ringing">Timer klingelt</string>
+    <string name="notification_channel_timer_run_out">Timer abgelaufen, ohne zu klingeln</string>
     <string name="nav_timer">Timer</string>
     <string name="timer_paused">Pausiert</string>
     <string name="timer_ends_at">Endet um %1$s</string>

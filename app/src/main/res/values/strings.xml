@@ -435,6 +435,7 @@
     <string name="settings_timer_ring_minutes">Time before a timer gives up</string>
     <string name="notification_channel_timer">Timer</string>
     <string name="notification_channel_timer_ringing">Timer rings</string>
+    <string name="notification_channel_timer_run_out">Timer run out without ringing</string>
     <string name="nav_timer">Timer</string>
     <string name="timer_running">Running</string>
     <string name="timer_paused">Paused</string>

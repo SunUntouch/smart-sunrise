@@ -31,7 +31,7 @@ Every way to stop, from the screen, the notifications, the volume keys, the watc
 Both only store moments in the settings, such as when a timer ends, so they survive anything that ends the app and need no service while they count. Every button only changes what is stored, and `SmartSunriseApplication` lets the system follow it from there.
 
 1. `TimerSync` keeps one exact system alarm for each running timer, and one notification, which the system counts down by itself. A timer that rings gets no system alarm again, as the system moves one in the past a few seconds ahead, which would ring it a second time.
-2. `TimerReceiver` receives the end and starts `TimerRingService`, which ignores an outdated system alarm.
+2. `TimerReceiver` receives the end and starts `TimerRingService`, which ignores an outdated system alarm. Where Android refuses that start, see "Reliability", a notification with a sound of its own tells instead.
 3. Stop removes the timer from the settings, and `TimerSync` follows.
 
 The technique allows several timers, while the screen shows one for now.
@@ -247,6 +247,7 @@ An alarm must not stay silent. These fallbacks exist on purpose, so please keep 
 | The process ends while the alarm volume is raised | `AlarmVolume` keeps the volume of the user in a file and puts it back with the next start of the process, unless the user has changed it since |
 | Nobody reacts | The run ends after its ring time and repeats after a pause, then a notification reports the missed alarm |
 | Another alarm is due while one still rings | The due alarm takes over, so that it rings on time, and an open alarm screen stays for it |
+| A timer ends without the permission for exact alarms (Android 12 and 12L) | Its inexact alarm may come late and does not let the app start `TimerRingService` from the background. `TimerRunOutNotification` then tells with the alarm sound of the system, once, and removes the timer |
 | A timer ends while an alarm can be heard | The alarm stops the timer sound before starting its own, and the timer rings on afterwards. Both share `AlarmVolume`, which puts the volume back only when nothing plays any more |
 | The system restarts while a timer runs | Every start of the process plans the system alarms of the timers again |
 | The widget fails to update | The failure is logged and the widget stays as it was |
