@@ -99,7 +99,8 @@ data class EditorRequest(
  * @param editorPane The editor for [EditorRequest] in the pane; it hands its unsaved-changes check to the first
  *   function and calls the second one when it closes.
  * @param onOpenBackup Opens the backup page of the settings, for the card about reset settings.
- * @param alarmLossCard The card about alarms lost with a damaged database, which shows nothing without such a loss.
+ * @param dataCards The cards about alarms lost with a damaged database and about a backup restored only in part, which show
+ *   nothing without such an event. Each of them gets the given modifier.
  */
 @Composable
 fun AlarmListScreen(
@@ -111,7 +112,7 @@ fun AlarmListScreen(
     editorPane: @Composable (EditorRequest, onUnsavedCheck: (() -> Boolean) -> Unit, onClose: () -> Unit) -> Unit,
     onOpenSettings: () -> Unit,
     onOpenBackup: () -> Unit,
-    alarmLossCard: @Composable (Modifier) -> Unit,
+    dataCards: @Composable (Modifier) -> Unit,
 ) {
     val alarms by viewModel.alarms.collectAsStateWithLifecycle()
     val runningAlarm by viewModel.runningAlarm.collectAsStateWithLifecycle()
@@ -315,7 +316,7 @@ fun AlarmListScreen(
                     modifier = Modifier.padding(bottom = AppDimens.cardSpacing),
                 )
             }
-            alarmLossCard(Modifier.padding(bottom = AppDimens.cardSpacing))
+            dataCards(Modifier.padding(bottom = AppDimens.cardSpacing))
             SettingsResetCard(settingsRepository, onOpenBackup, Modifier.padding(bottom = AppDimens.cardSpacing))
             SetupCard(settingsRepository, Modifier.padding(bottom = AppDimens.cardSpacing))
         },

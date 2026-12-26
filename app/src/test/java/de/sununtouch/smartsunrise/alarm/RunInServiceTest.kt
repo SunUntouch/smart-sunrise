@@ -21,6 +21,7 @@ import de.sununtouch.smartsunrise.domain.RunStatusKind
 import de.sununtouch.smartsunrise.domain.ScheduledRun
 import de.sununtouch.smartsunrise.domain.ScheduledWake
 import de.sununtouch.smartsunrise.domain.ScreenLight
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import org.junit.After
 import org.junit.Assert.assertEquals
@@ -36,12 +37,13 @@ import org.robolectric.annotation.Config
 import java.time.DayOfWeek
 import java.time.Duration
 import java.time.Instant
+import java.time.LocalTime
 import java.time.ZonedDateTime
 
 /**
  * What a run in the real service leaves planned, with the real database and system alarms (smart-sunrise#145,
  * smart-sunrise#150), that it rings when its alarm or the settings cannot be read (smart-sunrise#147, smart-sunrise#171), and
- * that it rings on time when the clock is set during its light (smart-sunrise#148).
+ * that it rings on time when the clock is set during its light (smart-sunrise#148) or a backup replaces it (smart-sunrise#174).
  */
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [36])
@@ -353,6 +355,38 @@ class RunInServiceTest {
         runBlocking { app.container.settingsRepository.replaceBackupValues(mapOf("game_records" to "SUN_HOPPER=1|1|5@99999999999999")) }
 
         startLight(alarm(minutesAhead = 10))
+    }
+
+    /** Exchanges all alarms for one of a backup, which is off. */
+    private fun replaceAlarms() = runBlocking {
+        val new = Alarm(name = "New", time = LocalTime.of(12, 0))
+        assertTrue(app.container.alarmController.import(listOf(new), replaces = true) { store.runningAlarmId.value != null })
+    }
+
+    @Test
+    fun `an alarm that goes off in the moment a backup replaces it still shows its light, rings and snoozes`() {
+        val id = runBlocking { app.container.alarmController.create(alarm(minutesAhead = 10).copy(name = "Old", repeatDays = DayOfWeek.entries.toSet())) }
+        val wake = NextAlarmCalculator.next(stored(id), ZonedDateTime.now())
+        replaceAlarms()
+
+        run(id, wake)
+        waitForPhase(RunPhase.LIGHT)
+        assertEquals("Old", store.activeRun.value?.name)
+        assertNotEquals(null, store.activeRun.value?.timeline)
+
+        clockJump = Duration.ofMinutes(11)
+        pass(Duration.ofSeconds(11))
+        waitForPhase(RunPhase.RINGING)
+        SunriseService.snooze(app, id)
+        waitUntil("the snooze") { store.runningAlarm.value?.status?.kind?.name.orEmpty().startsWith("SNOOZED") }
+        clockJump = Duration.ofMinutes(30)
+        pass(Duration.ofSeconds(11))
+        waitForPhase(RunPhase.RINGING)
+
+        SunriseService.stop(app, id)
+        waitUntil("the end of the run") { store.runningAlarmId.value == null }
+        waitUntil("the system alarms to go") { alarmManager.nextAlarmClock == null }
+        assertEquals(listOf("New"), runBlocking { app.container.alarmRepository.alarms.first() }.map { it.name })
     }
 
     private companion object {

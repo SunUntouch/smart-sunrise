@@ -8,6 +8,7 @@ import de.sununtouch.smartsunrise.domain.Alarm
 import de.sununtouch.smartsunrise.domain.AlarmLock
 import de.sununtouch.smartsunrise.domain.NextAlarmCalculator
 import de.sununtouch.smartsunrise.domain.ScheduledRun
+import de.sununtouch.smartsunrise.domain.ScheduledWake
 import de.sununtouch.smartsunrise.domain.standInAlarm
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.currentCoroutineContext
@@ -197,13 +198,65 @@ class AlarmController(
     }
 
     /**
-     * Deletes an alarm whatever its lock, for replacing all alarms with those of a backup, which the user confirmed as a
-     * whole. Its planned run is taken back like in [delete].
+     * Stores the alarms of a backup as new ones and plans them, and with [replaces] deletes all others, locked ones too, as
+     * the user confirmed that as a whole. All of it happens or nothing: if it fails, every alarm and its system alarm are as
+     * they were, and the error goes to the caller (smart-sunrise#173).
+     *
+     * At any moment, the system alarms cover the stored alarms, so that nothing stays silent if the process dies in between:
+     * 1. The transaction stores the new alarms and plans their wake-up times beside the old system alarms. If it ends
+     *    here, the old alarms are stored and planned. The service drops a run whose alarm was never stored.
+     * 2. The commit exchanges the stored alarms. From here on the new ones count, which ring by the plans of step 1.
+     * 3. The old system alarms are taken back, and the new ones planned in full, with the light. An old one left over finds
+     *    no alarm any more.
+     *
+     * Step 1 leaves out the light and any time before [PLAN_NOT_BEFORE] from now, as a system alarm that goes off before the
+     * commit would find no alarm. At a death between the steps, such an alarm rings late by that minute at most.
+     *
+     * A run that begins before the commit keeps everything as it was. The start of a run never waits for the lock, so one
+     * may still begin after the last look at [isRunActive]. It then rings as the alarm it was, see
+     * [de.sununtouch.smartsunrise.data.RingingAlarm.isReplaced] (smart-sunrise#174).
+     *
+     * @param isRunActive Whether a run or a snooze of one of the given alarms is in progress. Asked before the first change
+     *   and right before the commit, and not to use the database.
+     * @return Whether the alarms were taken over. If not, a run is active and nothing was changed.
      */
-    suspend fun deleteIgnoringLock(id: Long): Unit = planning {
-        AppLog.i(TAG, "Alarm $id deleted, lock ignored")
-        remove(id)
+    suspend fun import(alarms: List<Alarm>, replaces: Boolean, isRunActive: (stored: List<Alarm>) -> Boolean): Boolean = planning {
+        val stored = repository.alarms.first()
+        if (isRunActive(stored)) return@planning false
+        val old = if (replaces) stored else emptyList()
+        val wakes = alarms.map { if (it.enabled) nextWake(it, now()) else null }
+        val added = alarms.zip(wakes) { alarm, wake -> alarm.copy(plannedWakeAt = wake?.wakeAt) }
+
+        var runs = emptyList<ScheduledRun>()
+        var isStored = false
+        try {
+            repository.replace(old, added) { ids ->
+                runs = ids.zip(wakes).mapNotNull { (id, wake) -> wake?.let { ScheduledRun(id, it) } }
+                val notBefore = now().toInstant().plus(PLAN_NOT_BEFORE)
+                runs.forEach { scheduler.schedule(ScheduledRun(it.alarmId, ScheduledWake(maxOf(it.wake.wakeAt, notBefore)))) }
+                if (isRunActive(stored)) throw RunBeganException()
+            }
+            isStored = true
+        } catch (_: RunBeganException) {
+            AppLog.i(TAG, "An alarm began to run, the import is taken back")
+            return@planning false
+        } finally {
+            if (!isStored) runs.forEach { takeBackUnstored(it.alarmId) }
+        }
+        AppLog.i(TAG, "Imported ${added.size} alarms, ${runs.size} on, and deleted ${old.size}")
+        // The alarms are exchanged by now, so a failure from here on must not count as a failed import.
+        old.forEach { shielded(TAG, "Could not take back the replaced alarm ${it.id}") { scheduler.cancel(it.id) } }
+        runs.forEach { shielded(TAG, "Could not plan the imported alarm ${it.alarmId} in full") { scheduler.schedule(it) } }
+        true
     }
+
+    /** Takes back the system alarm of an import that failed, unless the alarm turns out to be stored all the same. */
+    private suspend fun takeBackUnstored(id: Long) {
+        shielded(TAG, "Could not take back the plan of alarm $id") { if (repository.get(id) == null) scheduler.cancel(id) }
+    }
+
+    /** Rolls the transaction of [import] back. */
+    private class RunBeganException : RuntimeException()
 
     private suspend fun remove(id: Long) {
         val alarm = repository.get(id)
@@ -239,7 +292,8 @@ class AlarmController(
      * If the alarm got a new time or new days since the run began, only the run ends: the new time stays planned, also
      * for a one-time alarm (smart-sunrise#145).
      *
-     * If the alarm cannot be read, its next run is planned by [startedAs] or else for the next day, see [planUnread].
+     * If the alarm cannot be read, its next run is planned by [startedAs] or else for the next day, see [planUnread]. One
+     * that a backup replaced meanwhile has no next run, see [import].
      *
      * @param startedAs The alarm as it was when the run began, or null if the run ends before that or could not read it.
      */
@@ -247,6 +301,12 @@ class AlarmController(
         val read = repository.readForRinging(id)
         if (read.isUnreadable) {
             planUnread(startedAs ?: standInFor(id, wakeAt), planFromAfter(wakeAt))
+            return@planning
+        }
+        if (read.isReplaced) {
+            AppLog.i(TAG, "Alarm $id was replaced by a backup when its run began, and is over with it")
+            scheduler.cancel(id)
+            repository.forgetReplaced(listOf(id))
             return@planning
         }
         val alarm = read.alarm ?: return@planning
@@ -478,7 +538,8 @@ class AlarmController(
      * The lock covers reading the alarm as well, as a change writes the whole alarm back and must not write an old
      * state over a newer one. A change called from within another one, such as [dropNextRun] calling [skipNextRun], runs
      * on in the lock it holds already, as [Mutex] does not count holders. Waiting suspends and never blocks a thread,
-     * and the lock is held only for a few database writes. The [SystemAlarmScheduler] takes its own lock within this
+     * and the lock is held only for a few database writes, at most those of an [import]. The start of a run takes no lock,
+     * so it never waits. The [SystemAlarmScheduler] takes its own lock within this
      * one and never the other way round, so the two cannot wait for each other.
      *
      * Once it holds the lock, a change runs to its end even if its caller is cancelled, such as a view model whose
@@ -510,6 +571,9 @@ class AlarmController(
 
         /** One for the whole process, as every instance plans the same alarms, see [planning]. */
         val PLANNING_LOCK = Mutex()
+
+        /** The earliest system alarm while an [import] is not stored yet, far beyond what storing takes. */
+        val PLAN_NOT_BEFORE: Duration = Duration.ofMinutes(1)
 
         /** How late a missed run may still ring. After that it would rather surprise than help. */
         val MISSED_RUN_GRACE: Duration = Duration.ofMinutes(30)

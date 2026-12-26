@@ -19,4 +19,20 @@ class TemplateRepository(private val dao: AlarmDao) {
     }
 
     suspend fun delete(id: Long) = dao.deleteById(id)
+
+    /** Deletes [old] and stores [added] as [add] does, all of it or nothing. Returns the IDs of [added]. */
+    suspend fun replace(old: List<Alarm>, added: List<Alarm>): List<Long> {
+        var ids = emptyList<Long>()
+        dao.inTransaction {
+            ids = added.map { add(it) }
+            old.forEach { delete(it.id) }
+        }
+        return ids
+    }
+
+    /** Takes a [replace] back: deletes [addedIds] and brings back [old] with their IDs. */
+    suspend fun takeBack(old: List<Alarm>, addedIds: List<Long>) = dao.inTransaction {
+        addedIds.forEach { delete(it) }
+        old.forEach { restore(it) }
+    }
 }

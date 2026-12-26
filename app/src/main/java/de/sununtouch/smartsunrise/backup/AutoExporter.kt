@@ -23,8 +23,9 @@ import java.time.ZoneId
  *
  * @param scope Lives as long as the app and works in the background, as files are written in it.
  * @param showFailure Shows the notification about the failures, or takes it away with false.
- * @param isPaused Whether the alarms were lost and the user has not answered that yet. The folder then stays as it is, so
- * that no backup without the lost alarms takes the place of a good one (smart-sunrise#172).
+ * @param isPaused Whether the alarms were lost, or restoring a backup was cut off, and the user has not answered that yet.
+ * The folder then stays as it is, so that no backup without the lost alarms takes the place of a good one
+ * (smart-sunrise#172), and none holds a mix of two states (smart-sunrise#175).
  */
 class AutoExporter(
     private val manager: BackupManager,

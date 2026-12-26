@@ -83,6 +83,7 @@ import de.sununtouch.smartsunrise.ui.list.EditorPaneStatus
 import de.sununtouch.smartsunrise.ui.list.rememberAddMenuState
 import de.sununtouch.smartsunrise.ui.list.label
 import de.sununtouch.smartsunrise.ui.readiness.AlarmLossCard
+import de.sununtouch.smartsunrise.ui.readiness.RestoreInterruptedCard
 import de.sununtouch.smartsunrise.ui.settings.SettingsScreen
 import de.sununtouch.smartsunrise.ui.widget.ClockWidgetSettingsScreen
 
@@ -379,7 +380,7 @@ private fun AppNavHost(
                 },
                 onOpenSettings = { navController.navigate(ROUTE_SETTINGS) },
                 onOpenBackup = { navController.openBackupPage() },
-                alarmLossCard = { cardModifier ->
+                dataCards = { cardModifier ->
                     AlarmLossCard(
                         alarmLoss = container.alarmLoss,
                         findBackup = container.autoExporter::lastWithAlarms,
@@ -390,6 +391,7 @@ private fun AppNavHost(
                         },
                         modifier = cardModifier,
                     )
+                    RestoreInterruptedCard(container.restoreMark, onOpenBackup = { navController.openBackupPage() }, cardModifier)
                 },
             )
         }

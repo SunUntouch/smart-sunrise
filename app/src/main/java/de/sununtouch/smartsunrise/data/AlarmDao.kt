@@ -3,6 +3,7 @@ package de.sununtouch.smartsunrise.data
 import androidx.room.Dao
 import androidx.room.Insert
 import androidx.room.Query
+import androidx.room.Transaction
 import androidx.room.Update
 import kotlinx.coroutines.flow.Flow
 
@@ -28,4 +29,8 @@ interface AlarmDao {
 
     @Query("DELETE FROM alarms WHERE id = :id")
     suspend fun deleteById(id: Long)
+
+    /** Runs [block], whose writes with this access are stored all together, or not at all if it throws. */
+    @Transaction
+    suspend fun inTransaction(block: suspend () -> Unit) = block()
 }

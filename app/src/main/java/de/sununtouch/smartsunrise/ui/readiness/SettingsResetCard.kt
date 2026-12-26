@@ -87,7 +87,7 @@ fun SettingsResetCardContent(
 }
 
 /**
- * A card about data that was lost with a damaged file.
+ * A card about data that was lost with a damaged file, or restored only in part.
  *
  * @param openLabel The button of [onOpen], which leads to the backup.
  * @param onConfirm Hides the card for good.

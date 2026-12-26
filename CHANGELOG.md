@@ -55,6 +55,13 @@ version scheme existed.
   more on the next day
 - Restoring a backup: a changed or damaged file can no longer make the alarms unreadable with a huge name, start the light
   far too early or end the app
+- Restoring a backup: if something goes wrong, for example because the storage is full, your alarms stay exactly as they
+  were. Old and new alarms could end up side by side and all ring
+- Restoring a backup: if the phone ends the app meanwhile, a card in the alarm list tells you after the next start. The
+  daily backup pauses until you have confirmed it
+- Restoring a backup: an alarm that goes off at that very moment is no longer silenced. The app then leaves everything as
+  it was and asks you to stop the alarm first
+- A backup written while another one is being restored no longer holds the old and the new alarms together
 
 ## [1.2.0] - 2026-12-23
 

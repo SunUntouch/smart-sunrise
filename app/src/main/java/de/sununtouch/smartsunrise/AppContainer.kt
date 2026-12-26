@@ -15,6 +15,7 @@ import de.sununtouch.smartsunrise.backup.AutoExporter
 import de.sununtouch.smartsunrise.backup.BackupManager
 import de.sununtouch.smartsunrise.backup.BackupTransfer
 import de.sununtouch.smartsunrise.backup.DocumentFolders
+import de.sununtouch.smartsunrise.backup.RestoreMark
 import de.sununtouch.smartsunrise.data.AlarmDatabase
 import de.sununtouch.smartsunrise.data.AlarmLoss
 import de.sununtouch.smartsunrise.data.AlarmRepository
@@ -48,6 +49,9 @@ class AppContainer(context: Context) {
 
     /** Whether the alarms were lost with a damaged database, until the user has answered the card about it. */
     val alarmLoss by lazy { AlarmLoss(File(deviceProtectedContext.filesDir, "alarms.lost")) }
+
+    /** Whether restoring a backup was cut off by the end of the process, until the user has answered the card about it. */
+    val restoreMark by lazy { RestoreMark(File(deviceProtectedContext.filesDir, "restore.running")) }
 
     private val database by lazy {
         Room.databaseBuilder(deviceProtectedContext, AlarmDatabase::class.java, "alarms.db")
@@ -98,6 +102,7 @@ class AppContainer(context: Context) {
             templateRepository = templateRepository,
             settingsRepository = settingsRepository,
             alarmController = alarmController,
+            restoreMark = restoreMark,
             appVersion = appContext.packageManager.getPackageInfo(appContext.packageName, 0).versionName,
             isRunActive = { alarmRunStore.runningAlarmId.value != null },
             appPackage = appContext.packageName,
@@ -127,7 +132,8 @@ class AppContainer(context: Context) {
             showFailure = { isShown ->
                 if (isShown) AutoExportNotification.show(appContext) else AutoExportNotification.hide(appContext)
             },
-            isPaused = { alarmLoss.isOpen.value },
+            // After an import that was cut off, a backup would hold a mix of the old and the restored state.
+            isPaused = { alarmLoss.isOpen.value || restoreMark.isInterrupted.value },
         )
     }
 
