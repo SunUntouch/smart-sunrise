@@ -27,6 +27,9 @@ import de.sununtouch.smartsunrise.domain.ScheduledWake
 import de.sununtouch.smartsunrise.domain.ScreenLight
 import de.sununtouch.smartsunrise.remote.CurrentRun
 import de.sununtouch.smartsunrise.remote.SunriseRemoteRunPort
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.async
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import org.junit.After
@@ -122,8 +125,17 @@ class RunInServiceTest {
         return id
     }
 
-    private fun moveBy(id: Long, minutes: Long) =
-        runBlocking { app.container.alarmController.update(id) { it.copy(time = it.time.plusMinutes(minutes)) } }
+    /**
+     * Changes alarms on the main thread like the app does. `runBlocking` would hold that thread, and hang for good if the
+     * service is planning at that moment and needs the thread to go on.
+     */
+    private fun change(block: suspend AlarmController.() -> Unit) {
+        val change = CoroutineScope(Dispatchers.Main).async { app.container.alarmController.block() }
+        waitUntil("the change") { change.isCompleted }
+        runBlocking { change.await() }
+    }
+
+    private fun moveBy(id: Long, minutes: Long) = change { update(id) { it.copy(time = it.time.plusMinutes(minutes)) } }
 
     private fun assertRingsAt(id: Long, wakeAt: Instant) {
         assertEquals(true, stored(id).enabled)
@@ -199,7 +211,7 @@ class RunInServiceTest {
         run(id, ScheduledWake(Instant.now()))
         waitForStatus(RunStatusKind.RINGING)
 
-        runBlocking { app.container.alarmController.update(id) { it.copy(name = "Job") } }
+        change { update(id) { it.copy(name = "Job") } }
 
         assertTrue(stored(id).canSnooze)
         assertEquals(CurrentRun(id, CurrentRun.RINGING, canEndLight = false, canSnooze = false, needsTask = false), port.currentRun())
@@ -209,7 +221,7 @@ class RunInServiceTest {
     fun `the remote control sees the task that the run began with although the stored alarm has changed`() {
         val id = startLight(alarm(minutesAhead = 10).copy(dismissTask = DismissTask(DismissTaskKind.MATH)))
         waitForStatus(RunStatusKind.LIGHT)
-        runBlocking { app.container.alarmController.update(id) { it.copy(dismissTask = DismissTask()) } }
+        change { update(id) { it.copy(dismissTask = DismissTask()) } }
 
         assertEquals(true, port.currentRun()?.needsTask)
         // Nothing but the status is left once the light has ended.
@@ -505,7 +517,7 @@ class RunInServiceTest {
         val id = startRinging()
         app.container.alarmLoss.report()
 
-        runBlocking { app.container.alarmController.delete(id) }
+        change { delete(id) }
 
         waitUntil("the end of the run") { store.runningAlarmId.value == null }
         waitUntil("the system alarms to go") { alarmManager.nextAlarmClock == null }
