@@ -47,18 +47,9 @@ class RemoteNotifications(
 
     /** Tells about [change] with the action "Undo", which stays until [RemoteChange.undoUntil]. */
     fun showChange(change: RemoteChange) {
-        val textRes = RemoteTexts.changed(change.op) ?: return
+        val text = RemoteTexts.changedText(context, change, now().toLocalDate()) ?: return
         val remaining = change.undoUntil - nowMillis()
         if (remaining <= 0) return
-        val alarm = change.before ?: change.after
-        val client = RemoteTexts.client(context, change.client)
-        val text = if (change.op == RemoteOp.ALARM_SKIP_NEXT) {
-            val today = now().toLocalDate()
-            val skipped = change.after?.skippedDate ?: today
-            context.getString(textRes, client, RemoteTexts.alarm(context, alarm), RemoteTexts.day(context, skipped, today))
-        } else {
-            context.getString(textRes, client, RemoteTexts.alarm(context, alarm))
-        }
         val notification = builder(R.string.remote_changed_title, text)
             .setTimeoutAfter(remaining)
             .addAction(0, context.getString(R.string.remote_undo), actionIntent(ACTION_UNDO, change.commandId))
@@ -94,18 +85,12 @@ class RemoteNotifications(
     /** Asks for a tap for [approval] on [alarm], with "Allow" and "Reject", until the command expires. */
     fun showApproval(approval: PendingApproval, alarm: Alarm?) {
         val command = approval.command
-        val textRes = RemoteTexts.waiting(command.op) ?: return
+        val text = RemoteTexts.waitingText(context, approval, alarm, now().toLocalDate()) ?: return
         val remaining = approval.validUntil - nowMillis()
         if (remaining <= 0) {
             manager.cancel(command.id, NotificationIds.REMOTE_APPROVAL)
             return
         }
-        val shown = alarm ?: if (command.op == RemoteOp.ALARM_CREATE) {
-            runCatching { RemoteCommandExecutor.created(command.fields) }.getOrNull()
-        } else {
-            null
-        }
-        val text = context.getString(textRes, RemoteTexts.client(context, command.client), RemoteTexts.alarm(context, shown))
         val notification = builder(R.string.remote_waiting_title, text)
             // The app only notices the end at the next command, so the system takes it away on time.
             .setTimeoutAfter(remaining)
@@ -131,22 +116,24 @@ class RemoteNotifications(
                 manager.cancel(commandId, NotificationIds.REMOTE_APPROVAL)
                 executor.reject(commandId)
             }
-            ACTION_UNDO -> if (executor.undo(commandId)) {
-                manager.cancel(commandId, NotificationIds.REMOTE_CHANGE)
-            } else {
-                val failed = builder(R.string.remote_changed_title, context.getString(R.string.remote_undo_failed)).build()
-                post(NotificationIds.REMOTE_CHANGE, commandId, failed)
+            ACTION_UNDO -> when (executor.undo(commandId)) {
+                UndoResult.UNDONE -> manager.cancel(commandId, NotificationIds.REMOTE_CHANGE)
+                UndoResult.CHANGED_SINCE -> showNotUndone(commandId, R.string.remote_undo_changed_since)
+                UndoResult.FAILED -> showNotUndone(commandId, R.string.remote_undo_failed)
             }
         }
     }
 
+    private fun showNotUndone(commandId: String, textRes: Int) =
+        post(NotificationIds.REMOTE_CHANGE, commandId, builder(R.string.remote_changed_title, RemoteText(context.getString(textRes))).build())
+
     private fun nowMillis(): Long = now().toInstant().toEpochMilli()
 
-    private fun builder(titleRes: Int, text: String) = NotificationCompat.Builder(context, CHANNEL)
+    private fun builder(titleRes: Int, text: RemoteText) = NotificationCompat.Builder(context, CHANNEL)
         .setSmallIcon(R.drawable.ic_shield)
         .setContentTitle(context.getString(titleRes))
-        .setContentText(text)
-        .setStyle(NotificationCompat.BigTextStyle().bigText(text))
+        .setContentText(text.line)
+        .setStyle(NotificationCompat.BigTextStyle().bigText(text.full))
         .setCategory(NotificationCompat.CATEGORY_STATUS)
         .setContentIntent(appIntent())
         .setAutoCancel(true)

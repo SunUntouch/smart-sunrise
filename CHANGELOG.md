@@ -39,8 +39,30 @@ version scheme existed.
   moved to the evening before, ring there and stay silent in the morning
 - Remote control: skipping the next run never skips the day after instead, if the run is over before the command arrives
   or is allowed. Skipping during a snooze ends only the snooze
+- Remote control: skipping a one-time alarm is refused. It used to ring at the same time on the next day instead. Skipping
+  an alarm that is off is refused too, as it has no run to skip
 - Remote control: stopping an alarm during its light waits for a tap inside the guard window, and snoozing it then is
   refused, as the alarm has not rung yet
+- Remote control: snoozing an alarm that already snoozes, ending a light that is not on, and a running alarm that cannot be
+  reached are no longer reported as done
+- Remote control: reading no longer pushes changes out of the log. It keeps the last 200 changes and, apart from them, the
+  last 50 reads
+- Remote control: Undo no longer overwrites what was changed after the command, on the phone or by another command. It then
+  undoes nothing and says so. A change from before this update can no longer be undone
+- Remote control: the notifications about a change, and the question before one, name the old and the new values, such as
+  "6:30 → 11:45". The question used to show only the old time. Before skipping, it names the day
+- Remote control: Undo after skipping an alarm whose light was on brings it back for the same day. It said nothing and the
+  alarm stayed silent
+- Remote control: the notification about a skipped run no longer names a day that was skipped earlier
+- Remote control: stopping an alarm is reported as done only if the alarm does not ask for a task. A task switched off while
+  the alarm was already running used to be overlooked
+- Remote control: what it may do and the guard window no longer move to another phone with Android's own backup, as the
+  backup file of the app has always left them out. On a new phone, the remote control starts switched off. An update keeps
+  your choice
+- Remote control: the answer names day and age of an old state, and a run that is over is never called the next alarm
+- Remote control: reading is limited to 60 commands per hour and client on the server and no longer holds up changes
+- Remote control: if the result of a command gets lost, the server asks the phone for it
+- Remote control: if its saved state is damaged, the log no longer holds the names and times of alarms from it
 - The stopwatch stands in the middle of an upright screen again, with its buttons at the bottom. The first lap moves the
   time to the top to make room for the laps
 - Android 12: without the permission "Alarms & reminders", the app no longer crashes at every start. A notification and the

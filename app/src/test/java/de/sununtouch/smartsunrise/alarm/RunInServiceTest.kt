@@ -19,11 +19,14 @@ import de.sununtouch.smartsunrise.data.AlarmRepository
 import de.sununtouch.smartsunrise.domain.Alarm
 import de.sununtouch.smartsunrise.domain.DismissTask
 import de.sununtouch.smartsunrise.domain.DismissTaskKind
+import de.sununtouch.smartsunrise.domain.LeadSound
 import de.sununtouch.smartsunrise.domain.NextAlarmCalculator
 import de.sununtouch.smartsunrise.domain.RunStatusKind
 import de.sununtouch.smartsunrise.domain.ScheduledRun
 import de.sununtouch.smartsunrise.domain.ScheduledWake
 import de.sununtouch.smartsunrise.domain.ScreenLight
+import de.sununtouch.smartsunrise.remote.CurrentRun
+import de.sununtouch.smartsunrise.remote.SunriseRemoteRunPort
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import org.junit.After
@@ -51,7 +54,7 @@ import java.util.Date
  * What a run in the real service leaves planned, with the real database and system alarms (smart-sunrise#145,
  * smart-sunrise#150), that it rings when its alarm or the settings cannot be read (smart-sunrise#147, smart-sunrise#171), and
  * that it rings on time when the clock is set during its light (smart-sunrise#148) or a backup replaces it (smart-sunrise#174).
- * And what the requests of other apps do to it (smart-sunrise#168).
+ * Also what the requests of other apps do to it (smart-sunrise#168), and what the remote control sees of it (smart-sunrise#161).
  */
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [36])
@@ -126,6 +129,97 @@ class RunInServiceTest {
         assertEquals(true, stored(id).enabled)
         assertEquals(wakeAt, stored(id).plannedWakeAt)
         assertEquals(wakeAt.toEpochMilli(), alarmManager.nextAlarmClock?.triggerTime)
+    }
+
+    // ---- What the remote control sees of a run, and what its commands then do (smart-sunrise#161) ----
+
+    private val port by lazy { SunriseRemoteRunPort(app, store) }
+
+    private fun assertRemoteSees(id: Long, phase: String, canEndLight: Boolean) = assertEquals(
+        CurrentRun(id, phase, canEndLight, needsTask = false),
+        port.currentRun(),
+    )
+
+    private fun waitForStatus(kind: RunStatusKind) = waitUntil("$kind") { store.runningAlarm.value?.status?.kind == kind }
+
+    /** Snoozes past the minutes that the clock of the service, but not the one of the controller, goes forward below. */
+    private fun startLightWithLongSnooze() = startLight(alarm(minutesAhead = 10).copy(snoozeMinutes = 60))
+
+    @Test
+    fun `the remote control can end the light once and not while ringing`() {
+        val id = startLightWithLongSnooze()
+        waitForStatus(RunStatusKind.LIGHT)
+        assertRemoteSees(id, CurrentRun.LIGHT, canEndLight = true)
+
+        assertTrue(port.endLight(id))
+        waitForStatus(RunStatusKind.LIGHT_ENDED)
+        assertRemoteSees(id, CurrentRun.LIGHT, canEndLight = false)
+
+        pass(Duration.ofMinutes(11))
+        waitForStatus(RunStatusKind.RINGING)
+        assertRemoteSees(id, CurrentRun.RINGING, canEndLight = false)
+
+        // The light was ended, so the snooze has none to keep.
+        assertTrue(port.snooze(id))
+        waitForStatus(RunStatusKind.SNOOZED)
+        assertRemoteSees(id, CurrentRun.SNOOZED, canEndLight = false)
+    }
+
+    @Test
+    fun `the remote control can end the light that a snooze keeps on`() {
+        val id = startLightWithLongSnooze()
+        pass(Duration.ofMinutes(11))
+        waitForStatus(RunStatusKind.RINGING)
+
+        assertTrue(port.snooze(id))
+        waitForStatus(RunStatusKind.SNOOZED_WITH_LIGHT)
+        assertRemoteSees(id, CurrentRun.SNOOZED, canEndLight = true)
+
+        assertTrue(port.endLight(id))
+        waitForStatus(RunStatusKind.SNOOZED)
+        assertEquals(null, store.activeRun.value)
+        assertRemoteSees(id, CurrentRun.SNOOZED, canEndLight = false)
+    }
+
+    @Test
+    fun `the remote control can end the sound before the alarm like a light`() {
+        val quiet = alarm(minutesAhead = 10).copy(screenLight = ScreenLight(enabled = false), leadSound = LeadSound(enabled = true, leadMinutes = 30))
+        val id = startLight(quiet)
+        waitForStatus(RunStatusKind.WAITING)
+        assertRemoteSees(id, CurrentRun.LIGHT, canEndLight = true)
+
+        assertTrue(port.endLight(id))
+        waitForStatus(RunStatusKind.LIGHT_ENDED)
+        assertRemoteSees(id, CurrentRun.LIGHT, canEndLight = false)
+    }
+
+    @Test
+    fun `the remote control sees that the last snooze is used up although the stored alarm has changed`() {
+        val id = runBlocking { app.container.alarmRepository.add(alarm(minutesAhead = 0).copy(snoozeLimit = 1, snoozeCount = 1)) }
+        run(id, ScheduledWake(Instant.now()))
+        waitForStatus(RunStatusKind.RINGING)
+
+        runBlocking { app.container.alarmController.update(id) { it.copy(name = "Job") } }
+
+        assertTrue(stored(id).canSnooze)
+        assertEquals(CurrentRun(id, CurrentRun.RINGING, canEndLight = false, canSnooze = false, needsTask = false), port.currentRun())
+    }
+
+    @Test
+    fun `the remote control sees the task that the run began with although the stored alarm has changed`() {
+        val id = startLight(alarm(minutesAhead = 10).copy(dismissTask = DismissTask(DismissTaskKind.MATH)))
+        waitForStatus(RunStatusKind.LIGHT)
+        runBlocking { app.container.alarmController.update(id) { it.copy(dismissTask = DismissTask()) } }
+
+        assertEquals(true, port.currentRun()?.needsTask)
+        // Nothing but the status is left once the light has ended.
+        assertTrue(port.endLight(id))
+        waitForStatus(RunStatusKind.LIGHT_ENDED)
+        assertEquals(true, port.currentRun()?.needsTask)
+
+        assertTrue(port.stop(id))
+        waitUntil("the task") { store.activeRun.value?.dismissTask?.isEnabled == true }
+        assertEquals("the run goes on", id, store.runningAlarmId.value)
     }
 
     @Test

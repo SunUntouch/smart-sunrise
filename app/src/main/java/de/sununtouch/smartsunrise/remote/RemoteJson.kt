@@ -13,8 +13,8 @@ sealed interface ParsedCommand {
     /** A well-formed command. */
     data class Valid(val command: RemoteCommand) : ParsedCommand
 
-    /** A command that has to be refused as `invalid`, with its ID if that could be read. */
-    data class Invalid(val id: String) : ParsedCommand
+    /** A command that has to be refused as `invalid`, with its ID and its operation if they could be read, else empty. */
+    data class Invalid(val id: String, val op: String = "") : ParsedCommand
 }
 
 /**
@@ -48,15 +48,18 @@ object RemoteJson {
             parseCommand(json)
         } catch (e: RuntimeException) {
             // Any surprise in a value counts as a broken command, never as a crash.
-            ParsedCommand.Invalid(json.opt("id") as? String ?: "")
+            ParsedCommand.Invalid(json.opt("id") as? String ?: "", opOf(json)?.wire.orEmpty())
         }
     }
 
+    private fun opOf(json: JSONObject): RemoteOp? = (json.opt("op") as? String)?.let(RemoteOp::fromWire)
+
     private fun parseCommand(json: JSONObject): ParsedCommand {
+        val op = opOf(json)
         val id = json.opt("id") as? String
-        if (id.isNullOrBlank() || id.length > MAX_ID_LENGTH) return ParsedCommand.Invalid("")
-        val invalid = ParsedCommand.Invalid(id)
-        val op = (json.opt("op") as? String)?.let(RemoteOp::fromWire) ?: return invalid
+        if (id.isNullOrBlank() || id.length > MAX_ID_LENGTH) return ParsedCommand.Invalid("", op?.wire.orEmpty())
+        val invalid = ParsedCommand.Invalid(id, op?.wire.orEmpty())
+        if (op == null) return invalid
         val issuedAt = json.integer("issuedAt") ?: return invalid
         val expiresAt = json.integer("expiresAt") ?: return invalid
         if (expiresAt <= issuedAt || expiresAt - issuedAt > MAX_TTL_MILLIS) return invalid

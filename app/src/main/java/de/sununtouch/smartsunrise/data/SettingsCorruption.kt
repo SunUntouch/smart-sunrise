@@ -18,7 +18,7 @@ internal const val EDITOR_MODE_CHOSEN_KEY = "editor_mode_chosen"
 /** The name of the key behind [de.sununtouch.smartsunrise.domain.AppSettings.tutorialDone]. */
 internal const val TUTORIAL_DONE_KEY = "tutorial_done"
 
-/** Where [settingsCorruptionHandler] keeps the damaged file: next to it, one copy only, a newer one replaces it. */
+/** Where [keepDamagedCopy] keeps the damaged file: next to it, one copy only, a newer one replaces it. */
 fun corruptSettingsCopy(settingsFile: File): File = File(settingsFile.parentFile, settingsFile.name + ".corrupt")
 
 /**
@@ -35,18 +35,23 @@ fun corruptSettingsCopy(settingsFile: File): File = File(settingsFile.parentFile
 fun settingsCorruptionHandler(settingsFile: File): ReplaceFileCorruptionHandler<Preferences> =
     ReplaceFileCorruptionHandler { error ->
         AppLog.e(TAG, "The settings file is damaged and is replaced by the defaults", error)
-        try {
-            Files.copy(settingsFile.toPath(), corruptSettingsCopy(settingsFile).toPath(), StandardCopyOption.REPLACE_EXISTING)
-        } catch (e: IOException) {
-            AppLog.w(TAG, "Could not keep a copy of the damaged settings file", e)
-        } catch (e: SecurityException) {
-            AppLog.w(TAG, "Could not keep a copy of the damaged settings file", e)
-        }
+        keepDamagedCopy(settingsFile)
         mutablePreferencesOf(
             booleanPreferencesKey(SETTINGS_RESET_KEY) to true,
             booleanPreferencesKey(EDITOR_MODE_CHOSEN_KEY) to true,
             booleanPreferencesKey(TUTORIAL_DONE_KEY) to true,
         )
     }
+
+/** Copies the damaged [file] aside for a look at it later. A failed copy is only logged. */
+internal fun keepDamagedCopy(file: File) {
+    try {
+        Files.copy(file.toPath(), corruptSettingsCopy(file).toPath(), StandardCopyOption.REPLACE_EXISTING)
+    } catch (e: IOException) {
+        AppLog.w(TAG, "Could not keep a copy of the damaged file ${file.name}", e)
+    } catch (e: SecurityException) {
+        AppLog.w(TAG, "Could not keep a copy of the damaged file ${file.name}", e)
+    }
+}
 
 private const val TAG = "SettingsCorruption"

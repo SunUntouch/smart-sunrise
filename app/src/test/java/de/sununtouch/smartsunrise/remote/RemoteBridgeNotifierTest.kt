@@ -1,6 +1,8 @@
 package de.sununtouch.smartsunrise.remote
 
 import android.app.Application
+import android.content.ComponentName
+import android.content.ContextWrapper
 import android.content.Intent
 import android.content.pm.ApplicationInfo
 import android.content.pm.PackageInfo
@@ -12,6 +14,7 @@ import de.sununtouch.smartsunrise.domain.AppSettings
 import kotlinx.coroutines.test.runTest
 import org.junit.After
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -132,7 +135,7 @@ class RemoteBridgeNotifierTest {
 
         // Ending the light publishes no run any more, while the service still waits for the wake-up time.
         runStore.setRunningAlarm(5)
-        assertEquals(CurrentRun(5, CurrentRun.LIGHT), port.currentRun())
+        assertEquals(CurrentRun(5, CurrentRun.LIGHT, canEndLight = false), port.currentRun())
 
         runStore.darkSnoozeAlarmId = 5
         assertEquals(CurrentRun(5, CurrentRun.SNOOZED), port.currentRun())
@@ -146,6 +149,19 @@ class RemoteBridgeNotifierTest {
         assertEquals(SunriseService.ACTION_END_LIGHT, intent.action)
         assertEquals(5L, intent.getLongExtra("alarm_id", -1))
         assertNull(shadowOf(context).nextStartedService)
+    }
+
+    @Test
+    fun aServiceThatAndroidDoesNotLetStartWasNotReached() {
+        val refusing = object : ContextWrapper(context) {
+            override fun startService(service: Intent?): ComponentName = error("Not allowed to start service")
+        }
+        val port = SunriseRemoteRunPort(refusing, AlarmRunStore())
+
+        assertFalse(port.snooze(5))
+        assertFalse(port.endLight(5))
+        assertFalse(port.stop(5))
+        assertTrue(SunriseRemoteRunPort(context, AlarmRunStore()).stop(5))
     }
 
     @Test

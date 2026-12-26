@@ -32,8 +32,10 @@ import java.util.Locale
  * 4. its group is switched on in [AppSettings] ([RefusalReason.GROUP_DISABLED]);
  * 5. at most [MAX_CHANGES_PER_HOUR] changing commands in the sliding hour ([RefusalReason.RATE_LIMITED]);
  * 6. the alarm exists ([RefusalReason.UNKNOWN_ALARM]);
- * 7. the alarm is not locked ([RefusalReason.LOCKED]), and the run it means is not over ([RefusalReason.NOT_RUNNING],
- *    [RefusalReason.RUN_PASSED]);
+ * 7. the alarm is not locked ([RefusalReason.LOCKED]), there is a run to skip ([RefusalReason.ALARM_OFF],
+ *    [RefusalReason.ONE_TIME]), and the run it means is not over ([RefusalReason.NOT_RUNNING], [RefusalReason.RUN_PASSED])
+ *    and in a phase that the command fits ([RefusalReason.ALREADY_SNOOZING], [RefusalReason.CANNOT_SNOOZE],
+ *    [RefusalReason.NO_LIGHT]);
  * 8. it weakens no run that is close or in progress, see [needsTap], or it waits for a tap on the phone
  *    ([RemoteStatus.WAITING_FOR_PHONE]);
  * 9. it runs through the [AlarmController], or the [RemoteRunPort] for the run in progress.
@@ -84,8 +86,10 @@ class RemoteCommandExecutor(
                 RemoteResult(parsed.command.id, RemoteStatus.FAILED)
             }
         }
-        val command = (parsed as? ParsedCommand.Valid)?.command
-        log(result, command?.client.orEmpty(), command?.op?.wire.orEmpty())
+        when (parsed) {
+            is ParsedCommand.Invalid -> log(result, client = "", parsed.op)
+            is ParsedCommand.Valid -> log(result, parsed.command.client, parsed.command.op.wire)
+        }
         store.save()
         result
     }
@@ -120,20 +124,41 @@ class RemoteCommandExecutor(
         return run(command, before)
     }
 
-    /** Steps 6 and 7, and whether the run named by a command of group 4 is in progress. */
-    private fun checkAlarm(command: RemoteCommand, before: Alarm?): RemoteResult? {
-        if (command.alarmId == null) return null
-        if (before == null) return refused(command.id, RefusalReason.UNKNOWN_ALARM)
-        if (before.lock != AlarmLock.NONE) return refused(command.id, RefusalReason.LOCKED)
-        if (command.op.group == 4 && runPort.currentRun()?.alarmId != command.alarmId) {
-            // Like RunQueue.isStopFor: a command for another alarm must never reach the run that follows.
-            return refused(command.id, RefusalReason.NOT_RUNNING)
+    /** Steps 6 and 7 apart from [RefusalReason.RUN_PASSED], for a command that arrives and again once it is allowed. */
+    private fun checkAlarm(command: RemoteCommand, before: Alarm?): RemoteResult? = when {
+        command.alarmId == null -> null
+        before == null -> RefusalReason.UNKNOWN_ALARM
+        before.lock != AlarmLock.NONE -> RefusalReason.LOCKED
+        command.op == RemoteOp.ALARM_SKIP_NEXT -> checkSkip(before)
+        command.op.group == 4 -> checkRun(command.op, before)
+        else -> null
+    }?.let { refused(command.id, it) }
+
+    /** Why the next run of [alarm] cannot be skipped, or null. */
+    private fun checkSkip(alarm: Alarm): RefusalReason? = when {
+        !alarm.enabled -> RefusalReason.ALARM_OFF
+        // A skipped day would only move it to the next one, where nobody expects it (smart-sunrise#157).
+        alarm.repeatDays.isEmpty() -> RefusalReason.ONE_TIME
+        else -> null
+    }
+
+    /** Why [op] cannot reach a run of [alarm], or null. */
+    private fun checkRun(op: RemoteOp, alarm: Alarm): RefusalReason? {
+        // Like RunQueue.isStopFor: a command for another alarm must never reach the run that follows.
+        val run = runPort.currentRun()?.takeIf { it.alarmId == alarm.id }
+        return if (run == null) RefusalReason.NOT_RUNNING else checkPhase(op, alarm, run)
+    }
+
+    /** Why [op] would do nothing in the phase of [run], as the service then ignores it (smart-sunrise#161), or null. */
+    private fun checkPhase(op: RemoteOp, alarm: Alarm, run: CurrentRun): RefusalReason? = when (op) {
+        RemoteOp.RUN_SNOOZE -> when (phaseOf(alarm, run)) {
+            CurrentRun.SNOOZED -> RefusalReason.ALREADY_SNOOZING
+            // Before the ringing, a snooze would end the run and could ring later than the alarm time (smart-sunrise#160).
+            CurrentRun.LIGHT -> RefusalReason.CANNOT_SNOOZE
+            else -> RefusalReason.CANNOT_SNOOZE.takeIf { !alarm.canSnooze || !run.canSnooze }
         }
-        // Before the ringing, a snooze would end the run and could ring later than the alarm time (smart-sunrise#160).
-        if (command.op == RemoteOp.RUN_SNOOZE && (!before.canSnooze || phaseOf(before) == CurrentRun.LIGHT)) {
-            return refused(command.id, RefusalReason.CANNOT_SNOOZE)
-        }
-        return null
+        RemoteOp.RUN_END_LIGHT -> RefusalReason.NO_LIGHT.takeIf { !run.canEndLight }
+        else -> null
     }
 
     /**
@@ -157,9 +182,9 @@ class RemoteCommandExecutor(
     }
 
     /** The phase of the run of [alarm] in progress, or null without one. A snooze that only waits as a system alarm counts. */
-    private fun phaseOf(alarm: Alarm): String? {
+    private fun phaseOf(alarm: Alarm, run: CurrentRun? = runPort.currentRun()): String? {
         val isSnoozing = alarm.snoozedUntil?.isAfter(now().toInstant()) == true
-        val phase = runPort.currentRun()?.takeIf { it.alarmId == alarm.id }?.phase
+        val phase = run?.takeIf { it.alarmId == alarm.id }?.phase
         return if (isSnoozing && phase != CurrentRun.RINGING) CurrentRun.SNOOZED else phase
     }
 
@@ -200,32 +225,31 @@ class RemoteCommandExecutor(
 
     /** Step 9: runs the command and keeps what is needed to undo it. */
     private suspend fun run(command: RemoteCommand, before: Alarm?): RemoteResult = try {
-        val nowMillis = now().toInstant().toEpochMilli()
         val alarmId = command.alarmId ?: 0L
         val status = when (command.op) {
             RemoteOp.STATE_SNAPSHOT, RemoteOp.COMMAND_STATUS -> RemoteStatus.DONE
-            RemoteOp.ALARM_ENABLE -> change(command, before) { controller.setEnabled(alarmId, true) }
-            RemoteOp.ALARM_DISABLE -> change(command, before) { controller.setEnabled(alarmId, false) }
-            RemoteOp.ALARM_SKIP_NEXT -> change(command, before) { controller.skipNextRun(alarmId, onlySnooze = true) }
-            RemoteOp.ALARM_CANCEL_SKIP -> change(command, before) { controller.cancelSkip(alarmId) }
+            RemoteOp.ALARM_ENABLE -> change(command, alarmId) { controller.setEnabled(alarmId, true) }
+            RemoteOp.ALARM_DISABLE -> change(command, alarmId) { controller.setEnabled(alarmId, false) }
+            RemoteOp.ALARM_SKIP_NEXT -> change(command, alarmId) { controller.skipNextRun(alarmId, onlySnooze = true) }
+            RemoteOp.ALARM_CANCEL_SKIP -> change(command, alarmId) { controller.cancelSkip(alarmId) }
             // Onto the alarm as stored when its turn comes, so that a skip or a switch in the meantime stays (smart-sunrise#110).
-            RemoteOp.ALARM_UPDATE -> change(command, before) { controller.update(alarmId) { merged(it, command.fields) } }
-            RemoteOp.ALARM_DELETE -> change(command, before) { controller.delete(alarmId) }
+            RemoteOp.ALARM_UPDATE -> change(command, alarmId) { controller.update(alarmId) { merged(it, command.fields) } }
+            RemoteOp.ALARM_DELETE -> change(command, alarmId) { controller.delete(alarmId) }
             RemoteOp.ALARM_CREATE -> {
-                val id = controller.create(created(command.fields))
-                val alarm = repository.get(id)
-                val entry = UndoEntry(command.id, id, null, undoLimit(alarm, nowMillis))
-                store.undo += entry
-                tell(command, entry, before = null)
-                RemoteStatus.DONE
+                val entry = controller.withoutOtherChanges {
+                    undoEntry(command, controller.create(created(command.fields)), previous = null)
+                }
+                keep(command, entry, runDate = null)
             }
-            RemoteOp.RUN_SNOOZE -> RemoteStatus.DONE.also { runPort.snooze(alarmId) }
-            RemoteOp.RUN_END_LIGHT -> RemoteStatus.DONE.also { runPort.endLight(alarmId) }
-            RemoteOp.RUN_STOP -> {
-                runPort.stop(alarmId)
-                if (before?.dismissTask?.isEnabled == true) RemoteStatus.TASK_ON_PHONE else RemoteStatus.DONE
+            RemoteOp.RUN_SNOOZE -> if (runPort.snooze(alarmId)) RemoteStatus.DONE else RemoteStatus.FAILED
+            RemoteOp.RUN_END_LIGHT -> if (runPort.endLight(alarmId)) RemoteStatus.DONE else RemoteStatus.FAILED
+            RemoteOp.RUN_STOP -> when {
+                // Read before the stop, which may end the run at once.
+                needsTask(before) -> if (runPort.stop(alarmId)) RemoteStatus.TASK_ON_PHONE else RemoteStatus.FAILED
+                runPort.stop(alarmId) -> RemoteStatus.DONE
+                else -> RemoteStatus.FAILED
             }
-        }
+        } ?: return refused(command.id, RefusalReason.UNKNOWN_ALARM)
         AppLog.i(TAG, "Command ${command.id} ${command.op.wire}: ${status.wire}")
         RemoteResult(command.id, status, snapshot = snapshotOrNull())
     } catch (e: CancellationException) {
@@ -236,30 +260,84 @@ class RemoteCommandExecutor(
         RemoteResult(command.id, RemoteStatus.FAILED, snapshot = snapshotOrNull())
     }
 
-    /** Keeps [before] for an undo, then runs [action]. The undo entry stays only if the action went through. */
-    private suspend fun change(command: RemoteCommand, before: Alarm?, action: suspend () -> Unit): RemoteStatus {
-        val previous = requireNotNull(before)
-        val entry = UndoEntry(command.id, previous.id, previous, undoLimit(previous, now().toInstant().toEpochMilli()))
-        action()
-        store.undo += entry
-        tell(command, entry, previous)
-        return RemoteStatus.DONE
+    /**
+     * Runs [action] on the alarm [alarmId] and keeps what an undo needs, only if the action went through. The alarm is read
+     * right before and right after it, with no other change in between: one from the phone since the checks belongs to
+     * the previous state, and one after it must show as a change to an undo (smart-sunrise#158). What the service writes at
+     * the end of a run that the command stops comes after it as well, see [UndoEntry.stoppedRunAt].
+     *
+     * @return The status, or null when the alarm is gone by now.
+     */
+    private suspend fun change(command: RemoteCommand, alarmId: Long, action: suspend () -> Unit): RemoteStatus? {
+        var runDate: LocalDate? = null
+        val entry = controller.withoutOtherChanges {
+            repository.get(alarmId)?.let { previous ->
+                val stoppedRunAt = previous.plannedWakeAt.takeIf { stopsRun(command.op, previous) }
+                runDate = skippedRunDate(command, previous)
+                action()
+                undoEntry(command, alarmId, previous, stoppedRunAt)
+            }
+        }
+        return entry?.let { keep(command, it, runDate) }
     }
 
-    /** Hands a change that went through to [onChanged], with the alarm as it is now. Never throws, apart from cancellation. */
-    private suspend fun tell(command: RemoteCommand, entry: UndoEntry, before: Alarm?) {
+    /** Whether [op] stops a run of [alarm] in progress right away. With a task, the run goes on until someone solves it. */
+    private fun stopsRun(op: RemoteOp, alarm: Alarm): Boolean =
+        op in CALLING_OFF && runPort.currentRun()?.alarmId == alarm.id && !needsTask(alarm)
+
+    /**
+     * Whether stopping the run of [alarm] in progress needs a task. The service goes by the task that the run began with,
+     * which may have been switched on or off since (smart-sunrise#161).
+     */
+    private fun needsTask(alarm: Alarm?): Boolean =
+        runPort.currentRun()?.takeIf { it.alarmId == alarm?.id }?.needsTask ?: (alarm?.dismissTask?.isEnabled == true)
+
+    /** The day of the run of [alarm] that [command] skips, also for the run in progress; null for other commands. */
+    private fun skippedRunDate(command: RemoteCommand, alarm: Alarm): LocalDate? {
+        if (command.op != RemoteOp.ALARM_SKIP_NEXT) return null
+        val today = now().toLocalDate()
+        val running = alarm.plannedWakeAt?.atZone(now().zone)?.toLocalDate()
+        return meantRunDate(command, alarm) ?: running?.takeIf { it.isAfter(today) } ?: today
+    }
+
+    /**
+     * What an undo of [command] needs, with the alarm as the command leaves it. If that cannot be read, the change stays for
+     * good.
+     */
+    private suspend fun undoEntry(
+        command: RemoteCommand,
+        alarmId: Long,
+        previous: Alarm?,
+        stoppedRunAt: Instant? = null,
+    ): UndoEntry = try {
+        val stored = repository.get(alarmId)
+        // Skipping only stopped the run, whose snooze the service has yet to take out.
+        val endsSnooze = stoppedRunAt != null && stored?.snoozedUntil?.isAfter(now().toInstant()) == true
+        val after = if (endsSnooze) stored.copy(snoozedUntil = null, unansweredRuns = 0, snoozeCount = 0) else stored
+        UndoEntry(command.id, alarmId, previous, undoLimit(previous ?: after), after, stoppedRunAt = stoppedRunAt)
+    } catch (e: CancellationException) {
+        throw e
+    } catch (e: Exception) {
+        AppLog.w(TAG, "Could not read alarm $alarmId after command ${command.id}, which cannot be undone", e)
+        UndoEntry(command.id, alarmId, previous, undoLimit(previous), after = null, isAfterKnown = false)
+    }
+
+    /** Keeps [entry] for an undo and hands the change to [onChanged]. Never throws, apart from cancellation. */
+    private suspend fun keep(command: RemoteCommand, entry: UndoEntry, runDate: LocalDate?): RemoteStatus {
+        store.undo += entry
         try {
-            onChanged(RemoteChange(command.id, command.client, command.op, before, repository.get(entry.alarmId), entry.validUntil))
+            onChanged(RemoteChange(command.id, command.client, command.op, entry.previous, entry.after, entry.validUntil, runDate))
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
             AppLog.w(TAG, "Could not tell about command ${command.id}", e)
         }
+        return RemoteStatus.DONE
     }
 
     /** Until the next run of [alarm], at most [UNDO_VALIDITY] from now. */
-    private fun undoLimit(alarm: Alarm?, nowMillis: Long): Long {
-        val latest = nowMillis + UNDO_VALIDITY.toMillis()
+    private fun undoLimit(alarm: Alarm?): Long {
+        val latest = now().toInstant().toEpochMilli() + UNDO_VALIDITY.toMillis()
         val next = GuardWindow.nextRun(alarm, now())?.toEpochMilli() ?: return latest
         return minOf(next, latest)
     }
@@ -324,32 +402,49 @@ class RemoteCommandExecutor(
     /**
      * Puts the alarm that the command [commandId] changed back exactly as it was before: the previous state of an
      * alarm that was switched, skipped, changed or deleted, and a created alarm goes away. Possible until the next run
-     * of the alarm, at most 24 hours. An alarm that was locked in the meantime stays as it is, as the previous state
-     * would take the lock away again.
+     * of the alarm, at most 24 hours.
      *
-     * @return Whether the change was undone.
+     * Only while the alarm is as the command left it: a later change on the phone or by another command would be lost
+     * without a word, such as an earlier time or a lock (smart-sunrise#158). So several commands are undone in the reverse
+     * order. What the app writes by itself ([withoutRuns]) is no change and stays as it is now, above all a snooze that
+     * is still to ring.
      */
-    suspend fun undo(commandId: String): Boolean = lock.withLock {
+    suspend fun undo(commandId: String): UndoResult = lock.withLock {
         prune()
-        val entry = store.undo.firstOrNull { it.commandId == commandId } ?: return@withLock false
+        val entry = store.undo.firstOrNull { it.commandId == commandId } ?: return@withLock UndoResult.FAILED
         try {
-            if (repository.get(entry.alarmId)?.lock?.let { it != AlarmLock.NONE } == true) {
-                AppLog.i(TAG, "Alarm ${entry.alarmId} was locked since, command $commandId stays")
-                return@withLock false
-            }
-            val previous = entry.previous
-            if (previous == null) controller.delete(entry.alarmId) else controller.restore(previous)
-            store.undo.remove(entry)
-            AppLog.i(TAG, "Command $commandId undone")
-            true
+            val result = controller.withoutOtherChanges { undo(entry) }
+            if (result == UndoResult.UNDONE) store.undo.remove(entry)
+            AppLog.i(TAG, "Undo of command $commandId: $result")
+            result
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
             AppLog.e(TAG, "Could not undo command $commandId", e)
-            false
+            UndoResult.FAILED
         } finally {
             store.save()
         }
+    }
+
+    private suspend fun undo(entry: UndoEntry): UndoResult {
+        if (!entry.isAfterKnown) return UndoResult.FAILED
+        val stored = repository.get(entry.alarmId)
+        val today = now().toLocalDate()
+        // A one-time alarm may go away with its run, which the command stopped.
+        val isGoneWithItsRun = stored == null && entry.stoppedRunAt != null && entry.after?.isGoneAfterItsRun == true
+        if (stored?.withoutRuns(today) != entry.after?.withoutRuns(today) && !isGoneWithItsRun) return UndoResult.CHANGED_SINCE
+        val previous = entry.previous
+        when {
+            previous == null -> controller.delete(entry.alarmId)
+            stored == null || entry.after == null -> controller.restore(previous)
+            // The app works the planned run out again, by the previous one if a run has ended during its light.
+            else -> controller.restore(
+                previous.withChangesOf(base = entry.after, edited = stored).copy(plannedWakeAt = previous.plannedWakeAt),
+                afresh = entry.stoppedRunAt?.isAfter(now().toInstant()) == true,
+            )
+        }
+        return UndoResult.UNDONE
     }
 
     /** Whether the operations of [group], 1 to 4, are switched on in the settings now. */
@@ -385,7 +480,7 @@ class RemoteCommandExecutor(
                 phase = alarm?.let(::phaseOf) ?: running.phase,
                 snoozeCount = alarm?.snoozeCount ?: 0,
                 snoozeUntil = alarm?.snoozedUntil?.toEpochMilli(),
-                taskRequired = alarm?.dismissTask?.isEnabled ?: false,
+                taskRequired = running.needsTask ?: (alarm?.dismissTask?.isEnabled == true),
             )
         }
         return RemoteSnapshot(alarms, run, current.toInstant().toEpochMilli())
@@ -471,6 +566,26 @@ class RemoteCommandExecutor(
 
         /** How long a change can be undone at most. */
         val UNDO_VALIDITY: Duration = Duration.ofHours(24)
+
+        /**
+         * This alarm without what the app writes by itself while the alarm runs or is planned again: the planned run, the
+         * snooze or pause with its counts, and how far the rotation of the effects is. A skipped day before [today] counts
+         * as none, as it does for the planning. Everything else only changes when somebody changes it, with one exception
+         * that counts as a change as well, as the two look the same: the end of its run switches a one-time alarm off.
+         */
+        private fun Alarm.withoutRuns(today: LocalDate): Alarm = copy(
+            snoozedUntil = null,
+            plannedWakeAt = null,
+            wakeAtAfterRun = null,
+            unansweredRuns = 0,
+            lastRotationEffect = null,
+            lastRotationDay = null,
+            skippedDate = skippedDate?.takeIf { !it.isBefore(today) },
+            snoozeCount = 0,
+        )
+
+        /** Whether the end of its run deletes this alarm, see [AlarmController.onRunDismissed]. */
+        private val Alarm.isGoneAfterItsRun: Boolean get() = deleteAfterRinging && repeatDays.isEmpty() && canBeDeleted
 
         /** [before] with the given [fields] changed, and nothing else. */
         internal fun merged(before: Alarm, fields: AlarmFields): Alarm = before.copy(

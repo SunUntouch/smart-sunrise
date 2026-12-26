@@ -232,13 +232,13 @@ class RemoteCommandExecutorTest {
     @Test
     fun runCommandsReachTheRunningAlarm() = runTest {
         val id = addAlarm()
-        harness.runPort.running = CurrentRun(id, "RINGING")
-
-        assertEquals(RemoteStatus.DONE, run("run.snooze", mapOf("alarmId" to id)).status)
+        harness.runPort.running = CurrentRun(id, "LIGHT")
         assertEquals(RemoteStatus.DONE, run("run.end_light", mapOf("alarmId" to id)).status)
+        harness.runPort.running = CurrentRun(id, "RINGING")
+        assertEquals(RemoteStatus.DONE, run("run.snooze", mapOf("alarmId" to id)).status)
         assertEquals(RemoteStatus.DONE, run("run.stop", mapOf("alarmId" to id)).status)
 
-        assertEquals(listOf("snooze $id", "endLight $id", "stop $id"), harness.runPort.calls)
+        assertEquals(listOf("endLight $id", "snooze $id", "stop $id"), harness.runPort.calls)
     }
 
     @Test
@@ -615,10 +615,10 @@ class RemoteCommandExecutorTest {
         assertEquals(RemoteStatus.DONE, run(op, args(id), id = "undo-$op").status)
         assertNotEquals(before, harness.fingerprint())
 
-        assertTrue(executor.undo("undo-$op"))
+        assertEquals(UndoResult.UNDONE, executor.undo("undo-$op"))
         assertEquals(alarm, repository.get(id))
         assertEquals(before, harness.fingerprint())
-        assertFalse(executor.undo("undo-$op"))
+        assertEquals(UndoResult.FAILED, executor.undo("undo-$op"))
     }
 
     @Test
@@ -646,7 +646,7 @@ class RemoteCommandExecutorTest {
         val before = harness.fingerprint()
         run("alarm.create", mapOf("time" to "08:00"), id = "made")
 
-        assertTrue(executor.undo("made"))
+        assertEquals(UndoResult.UNDONE, executor.undo("made"))
 
         assertEquals(before, harness.fingerprint())
     }
@@ -657,7 +657,7 @@ class RemoteCommandExecutorTest {
         run("alarm.update", mapOf("alarmId" to id, "name" to "Renamed"), id = "late")
         harness.now = harness.now.plusHours(1)
 
-        assertFalse(executor.undo("late"))
+        assertEquals(UndoResult.FAILED, executor.undo("late"))
         assertEquals("Renamed", repository.get(id)!!.name)
     }
 
@@ -668,7 +668,7 @@ class RemoteCommandExecutorTest {
         harness.controller.setLock(id, AlarmLock.FULL)
         val before = harness.fingerprint()
 
-        assertFalse(executor.undo("then-locked"))
+        assertEquals(UndoResult.CHANGED_SINCE, executor.undo("then-locked"))
 
         assertEquals(before, harness.fingerprint())
     }
@@ -676,17 +676,47 @@ class RemoteCommandExecutorTest {
     // ---- Log ----
 
     @Test
-    fun theLogKeepsTheLastTwoHundredCommands() = runTest {
-        repeat(205) { run("state.snapshot", id = "log-$it") }
+    fun theLogKeepsTheLastFiftyReadingCommands() = runTest {
+        repeat(55) { run("state.snapshot", id = "log-$it") }
 
         val log = executor.log()
 
-        assertEquals(RemoteStateStore.MAX_LOG_ENTRIES, log.size)
+        assertEquals(RemoteStateStore.MAX_READ_ENTRIES, log.size)
         assertEquals("log-5", log.first().commandId)
-        assertEquals("log-204", log.last().commandId)
+        assertEquals("log-54", log.last().commandId)
         assertEquals("test", log.last().client)
         assertEquals("state.snapshot", log.last().op)
         assertEquals(RemoteStatus.DONE, log.last().status)
+    }
+
+    @Test
+    fun readingPushesNoChangeOutOfTheLog() = runTest {
+        val id = addAlarm()
+        run("alarm.update", mapOf("alarmId" to id, "name" to "Job"), id = "rename")
+        harness.settings = harness.settings.copy(remoteGuardHours = 12)
+        run("alarm.disable", mapOf("alarmId" to id), id = "close")
+
+        repeat(250) { run("state.snapshot", id = "read-$it") }
+        // Nor does what cannot be read at all, which nothing else limits.
+        repeat(250) { executor.execute("{") }
+
+        assertEquals(RemoteStatus.DONE, statusOf("rename")!!.status)
+        assertEquals(RemoteStatus.WAITING_FOR_PHONE, statusOf("close")!!.status)
+        executor.approve("close")
+        repeat(60) { run("state.snapshot") }
+        assertEquals(RemoteStatus.DONE, statusOf("close")!!.status)
+        assertEquals(listOf("rename", "close", "close"), executor.log().map { it.commandId }.filter { it == "rename" || it == "close" })
+    }
+
+    @Test
+    fun aCommandThatCannotBeReadIsLoggedWithItsOperation() = runTest {
+        run("alarm.disable", mapOf("alarmId" to "one"), id = "broken")
+        run("alarm.explode", id = "unknown")
+        executor.execute("""{"op":"alarm.delete"}""")
+
+        assertEquals(listOf("alarm.disable", "", "alarm.delete"), executor.log().map { it.op })
+        assertEquals(listOf("broken", "unknown", ""), executor.log().map { it.commandId })
+        assertTrue(executor.log().all { it.reason == RefusalReason.INVALID })
     }
 
     /** Reads as usual, but runs [between] once right after the first read, as if it came in just then. */
@@ -725,5 +755,24 @@ class RemoteCommandExecutorTest {
         assertEquals(LocalDate.of(2026, 6, 1), after.skippedDate)
         // Skipped today, so the new time rings tomorrow.
         assertEquals(harness.now.plusDays(1).withHour(6).withMinute(45).toInstant(), after.plannedWakeAt)
+    }
+
+    @Test
+    fun undoKeepsASkipThatCameInAfterTheCommandReadTheAlarm() = runTest {
+        val id = addAlarm()
+        val reading = AlarmRepository(InterruptingDao(harness.database.alarmDao()) { harness.controller.skipNextRun(id) })
+        val executor = RemoteCommandExecutor(
+            harness.controller,
+            reading,
+            harness.runPort,
+            RemoteStateStore(harness.directory),
+            { harness.settings },
+        ) { harness.now }
+        executor.execute(harness.command("alarm.update", mapOf("alarmId" to id, "time" to "06:45"), id = "earlier"))
+
+        assertEquals(UndoResult.UNDONE, executor.undo("earlier"))
+
+        assertEquals(LocalTime.of(7, 0), repository.get(id)!!.time)
+        assertEquals(LocalDate.of(2026, 6, 1), repository.get(id)!!.skippedDate)
     }
 }

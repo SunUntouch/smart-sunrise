@@ -157,8 +157,10 @@ class AlarmController(
      *
      * Whether the end of a run in progress leaves the alarm on goes by [alarm] as well ([Alarm.wakeAtAfterRun]): a one-time
      * alarm that rang at its old time before the change is over with the stop.
+     *
+     * @param afresh Whether a run that ended during its light comes back as well, because it was the change that ended it.
      */
-    suspend fun restore(alarm: Alarm): Unit = planning {
+    suspend fun restore(alarm: Alarm, afresh: Boolean = false): Unit = planning {
         AppLog.i(TAG, "Alarm ${alarm.id} restored")
         val stored = repository.get(alarm.id)
         val current = now()
@@ -166,11 +168,13 @@ class AlarmController(
             ?.takeIf { it.time == alarm.time && it.repeatDays == alarm.repeatDays }
             ?.let { NextAlarmCalculator.endedRun(it, current) }
             ?: NextAlarmCalculator.endedRun(alarm, current)
-        val from = endedRun?.atZone(current.zone) ?: current
+        val from = endedRun?.takeIf { !afresh }?.atZone(current.zone) ?: current
         val wake = if (alarm.enabled) nextWake(alarm, from) else null
         val restored = alarm.copy(plannedWakeAt = wake?.wakeAt, wakeAtAfterRun = alarm.replannedAfterRun(from))
         if (stored == null) repository.restore(restored) else repository.update(restored)
         if (wake != null) scheduler.schedule(ScheduledRun(alarm.id, wake)) else scheduler.cancel(alarm.id)
+        // A snooze that comes back or goes on keeps the run after it planned, like in [storeAndPlan].
+        if (wake != null && wake.wakeAt == alarm.snoozedUntil) planFollowUp(restored, wake.wakeAt)
         if (wake != null && stored != null && !restored.hasTimingOf(stored)) runControl.alarmMoved(alarm.id, wake.wakeAt)
     }
 
@@ -602,6 +606,12 @@ class AlarmController(
             currentCoroutineContext().ensureActive()
             result
         }
+
+    /**
+     * Runs [block] while no other change of any alarm gets in, for a change that depends on the alarm as it is stored
+     * right then, such as an undo (smart-sunrise#158). [block] may call the changes of this class.
+     */
+    suspend fun <T> withoutOtherChanges(block: suspend () -> T): T = planning(block)
 
     /** Marks a coroutine that holds [PLANNING_LOCK], see [planning]. */
     private object PlanningHeld : CoroutineContext.Element, CoroutineContext.Key<PlanningHeld> {

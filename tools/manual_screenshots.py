@@ -22,8 +22,8 @@ from xml.etree import ElementTree
 from PIL import Image
 
 from store_screenshots import (
-    ALARMS, DATA, GREETING, NAMESPACE, PACKAGE, ROOT, SUNRISE_COLORS, Device, demo_bar, open_route, prepare, set_clock,
-    set_system_language, shot_widgets, shot_world,
+    ALARMS, DATA, GREETING, NAMESPACE, PACKAGE, ROOT, SUNRISE_COLORS, Device, demo_bar, open_route, preferences, prepare,
+    set_clock, set_system_language, shot_widgets, shot_world,
 )
 
 WIDTH = 540
@@ -35,8 +35,10 @@ BRIDGE_PACKAGE = f"{BRIDGE_NAMESPACE}.debug"
 BRIDGE_RES = ROOT / "bridge/src/main/res"
 # A pairing link with a made-up server and a token of the right form: the bridge pairs without asking the server.
 PAIR_LINK = "smartsunrise-bridge://pair?u=https%3A%2F%2Fsunrise.example.org&t=" + "x" * 43
-# The remote control with the first three groups on and the guard window at its default of 12 hours.
-REMOTE_SETTINGS = {"remote_group_1": True, "remote_group_2": True, "remote_group_3": True, "remote_guard_hours": 12}
+# The remote control with the first three groups on and the guard window at its default of 12 hours, in the file of its own
+# (RemotePermissions.kt), with the mark that the app has nothing to take over from the settings.
+REMOTE_PERMISSIONS = {"remote_group_1": True, "remote_group_2": True, "remote_group_3": True, "remote_guard_hours": 12,
+                      "moved_from_settings": True}
 
 
 def strings(locale, res=RES):
@@ -265,7 +267,8 @@ def backup_restore(m):
 def prepare_remote(m):
     """The sample alarms with the remote control switched on, the debug bridge installed and no earlier commands."""
     m.device.adb("install", "-r", str(ROOT / "bridge/build/outputs/apk/debug/bridge-debug.apk"))
-    m.prepare(settings=REMOTE_SETTINGS)
+    m.prepare()
+    m.device.put(f"{DATA}/files/datastore/remote-permissions.preferences_pb", preferences(REMOTE_PERMISSIONS))
     m.device.shell(f"run-as {PACKAGE} rm -f {DATA}/files/remote-state.json {DATA}/files/remote-log.json")
 
 

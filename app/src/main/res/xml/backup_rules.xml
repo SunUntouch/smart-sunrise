@@ -1,5 +1,8 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Auto Backup up to Android 11, the same as data_extraction_rules.xml, which explains the choice. -->
+<!--
+    Auto Backup up to Android 11, the same as data_extraction_rules.xml, which explains the choice. Only what is included
+    here goes along, so datastore/remote-permissions.preferences_pb, what the remote control may do, stays on this phone.
+-->
 <full-backup-content>
     <!-- Alarms and settings live in device-protected storage, so that alarms ring before the first unlock. -->
     <include domain="device_database" path="alarms.db" />
