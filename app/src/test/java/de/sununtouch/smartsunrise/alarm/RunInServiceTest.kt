@@ -43,6 +43,7 @@ import java.time.DayOfWeek
 import java.time.Duration
 import java.time.Instant
 import java.time.LocalTime
+import java.time.ZoneId
 import java.time.ZonedDateTime
 import java.util.Date
 
@@ -170,6 +171,46 @@ class RunInServiceTest {
         SunriseService.stop(app, id)
         waitUntil("the end of the run") { store.runningAlarmId.value == null }
         assertRingsAt(id, planned)
+    }
+
+    @Test
+    fun `a new time set while ringing survives the end of the app during the snooze`() {
+        val id = runBlocking { app.container.alarmRepository.add(alarm(minutesAhead = 0).copy(snoozeMinutes = 10)) }
+        run(id, ScheduledWake(Instant.now()))
+        waitForPhase(RunPhase.RINGING)
+        moveBy(id, HALF_AN_HOUR)
+        val moved = stored(id).plannedWakeAt!!
+        SunriseService.snooze(app, id)
+        waitUntil("the snooze") { store.runningAlarm.value?.status?.isSnoozed == true }
+
+        service?.destroy()
+        service = null
+        clockJump = Duration.ofMinutes(10)
+        run(id, ScheduledWake(stored(id).snoozedUntil!!))
+        waitForPhase(RunPhase.RINGING)
+        SunriseService.stop(app, id)
+
+        waitUntil("the end of the run") { store.runningAlarmId.value == null }
+        assertRingsAt(id, moved)
+    }
+
+    @Test
+    fun `a ringing one-time alarm that another app sets again rings the next day as well`() {
+        val id = runBlocking { app.container.alarmRepository.add(alarm(minutesAhead = 0)) }
+        run(id, ScheduledWake(Instant.now()))
+        waitForPhase(RunPhase.RINGING)
+
+        val time = stored(id).time
+        val request = Intent(AlarmClock.ACTION_SET_ALARM)
+            .putExtra(AlarmClock.EXTRA_HOUR, time.hour)
+            .putExtra(AlarmClock.EXTRA_MINUTES, time.minute)
+            .putExtra(AlarmClock.EXTRA_SKIP_UI, true)
+        Robolectric.buildActivity(AlarmClockIntentActivity::class.java, request).create()
+        waitUntil("the new plan") { stored(id).plannedWakeAt != null }
+        SunriseService.stop(app, id)
+
+        waitUntil("the end of the run") { store.runningAlarmId.value == null }
+        assertRingsAt(id, ZonedDateTime.now().toLocalDate().plusDays(1).atTime(time).atZone(ZoneId.systemDefault()).toInstant())
     }
 
     @Test

@@ -162,8 +162,8 @@ class SunriseService : Service() {
     private var ringingRun: ActiveRun? = null
 
     /**
-     * The alarm as it was when the current run began, which tells at its end whether it was moved meanwhile. Null if it
-     * could not be read, as its stand-in must not be taken for the real one.
+     * The alarm as it was when the current run began, for its end if the stored one cannot be read then. Null if it
+     * could not be read at the beginning either, as its stand-in must not be taken for the real one.
      */
     private var startedAs: Alarm? = null
     private var wakeLock: PowerManager.WakeLock? = null

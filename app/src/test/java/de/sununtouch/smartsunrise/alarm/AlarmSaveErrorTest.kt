@@ -268,6 +268,25 @@ class AlarmSaveErrorTest {
     }
 
     @Test
+    fun `a new time set during a run that cannot be read at its end still rings`() {
+        for (isRestarted in listOf(false, true)) {
+            now = now.withHour(6)
+            val id = create(alarm(repeatDays = emptySet()).copy(snoozeMinutes = 10))
+            val before = stored(id)
+            now = now.withHour(7)
+            onMain { controller.update(id) { it.copy(time = LocalTime.of(9, 0)) } }
+            if (isRestarted) onMain { controller.onRunSnoozed(id, before) }
+            val startedAs = if (isRestarted) stored(id) else before
+            dao.isUnreadable = true
+
+            onMain { controller.onRunDismissed(id, startedAs.plannedWakeAt!!, startedAs) }
+
+            assertEquals("restarted: $isRestarted", now.withHour(9).toInstant(), scheduler.planned[id]?.wake?.wakeAt)
+            dao.isUnreadable = false
+        }
+    }
+
+    @Test
     fun `a snooze and a pause that cannot be read ring again`() {
         val id = create(alarm().copy(snoozeMinutes = 7, ringing = RingBehavior(repeatCount = 1, pauseMinutes = 4)))
         val before = stored(id)

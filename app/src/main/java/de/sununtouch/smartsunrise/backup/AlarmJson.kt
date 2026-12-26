@@ -27,6 +27,7 @@ internal object AlarmJson {
         "id",
         "snoozedUntilEpochMillis",
         "plannedWakeAtEpochMillis",
+        "wakeAtAfterRunEpochMillis",
         "unansweredRuns",
         "snoozeCount",
         "lastRotationEffect",

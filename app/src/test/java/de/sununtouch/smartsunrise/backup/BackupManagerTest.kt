@@ -545,20 +545,23 @@ class BackupManagerTest {
             alarms.add(once("Rings", -1).copy(plannedWakeAt = inMinutes(-1)))
             alarms.add(once("Rings right now", 0).copy(plannedWakeAt = inMinutes(0)))
             alarms.add(once("Snoozes", -14).copy(plannedWakeAt = inMinutes(5), snoozedUntil = inMinutes(5), snoozeCount = 2))
+            alarms.add(once("Snoozes for hours", -300).copy(plannedWakeAt = inMinutes(5), snoozedUntil = inMinutes(5), snoozeCount = 30))
             alarms.add(once("Repeats", -1).copy(plannedWakeAt = inMinutes(-1), repeatDays = everyDay))
             alarms.add(once("Repeats and snoozes", -5).copy(plannedWakeAt = inMinutes(5), snoozedUntil = inMinutes(5), repeatDays = everyDay))
             // Before its alarm time nobody was woken yet, so it still has to ring when the backup comes back right away.
             alarms.add(once("Shows its light", 10).copy(plannedWakeAt = inMinutes(10)))
             // A new time set while it rang is a run to come (smart-sunrise#145), also behind a snooze pressed after that.
             alarms.add(once("Moved", 120).copy(plannedWakeAt = inMinutes(120)))
-            alarms.add(once("Moved and snoozes", 180).copy(plannedWakeAt = inMinutes(5), snoozedUntil = inMinutes(5)))
+            alarms.add(once("Moved and snoozes", 180).copy(plannedWakeAt = inMinutes(5), snoozedUntil = inMinutes(5), wakeAtAfterRun = inMinutes(180)))
+            val tomorrow = inMinutes(24 * 60 - 60)
+            alarms.add(once("Moved to tomorrow and snoozes", -60).copy(plannedWakeAt = inMinutes(5), snoozedUntil = inMinutes(5), wakeAtAfterRun = tomorrow))
         }
 
         val written = device.read(device.backup.export().bytes)
 
-        val on = setOf("Repeats", "Repeats and snoozes", "Shows its light", "Moved", "Moved and snoozes")
+        val on = setOf("Repeats", "Repeats and snoozes", "Shows its light", "Moved", "Moved and snoozes", "Moved to tomorrow and snoozes")
         assertEquals(on, written.alarms.filter { it.enabled }.map { it.name }.toSet())
-        assertEquals(8, device.alarms.alarms.first().count { it.enabled })
+        assertEquals(10, device.alarms.alarms.first().count { it.enabled })
         device.clock = device.inMinutes(30)
         assertEquals("over by now", on - "Shows its light", device.backup.prepare(written).alarms.filter { it.enabled }.map { it.name }.toSet())
     }

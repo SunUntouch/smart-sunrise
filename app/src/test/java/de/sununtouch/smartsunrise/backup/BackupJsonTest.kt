@@ -121,6 +121,7 @@ class BackupJsonTest {
             enabled = true,
             snoozedUntil = Instant.parse("2026-12-17T05:40:00Z"),
             plannedWakeAt = Instant.parse("2026-12-17T05:30:00Z"),
+            wakeAtAfterRun = Instant.parse("2026-12-17T07:30:00Z"),
             unansweredRuns = 2,
             snoozeCount = 1,
         )
@@ -128,7 +129,7 @@ class BackupJsonTest {
         val json = AlarmJson.encode(alarm)
 
         AlarmJson.notExported.forEach { assertTrue(it, !json.has(it)) }
-        assertEquals(alarm.copy(id = 0, snoozedUntil = null, plannedWakeAt = null, unansweredRuns = 0, snoozeCount = 0), AlarmJson.decode(json))
+        assertEquals(alarm.duplicate(alarm.name).copy(enabled = true), AlarmJson.decode(json))
     }
 
     @Test
