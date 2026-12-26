@@ -21,6 +21,7 @@ import androidx.core.app.ServiceCompat
 import androidx.core.content.ContextCompat
 import de.sununtouch.smartsunrise.R
 import de.sununtouch.smartsunrise.SmartSunriseApplication
+import de.sununtouch.smartsunrise.data.RingingAlarm
 import de.sununtouch.smartsunrise.domain.Alarm
 import de.sununtouch.smartsunrise.domain.RunQueue
 import de.sununtouch.smartsunrise.domain.RunStatus
@@ -467,30 +468,41 @@ class SunriseService : Service() {
      * then the alarm may have been snoozed to another moment, or stopped and planned for its next day: the system alarm
      * of that planning brings it back then (smart-sunrise#63). A run from a system alarm always matches the stored
      * planning, as every system alarm is set for the stored wake-up time. If the alarm cannot be read, the run rings.
+     *
+     * A run whose alarm is gone or off is dropped here already, so that it cannot end a ringing one: restoring a backup
+     * that is cut off can leave system alarms without an alarm (smart-sunrise#173).
      */
     private fun enqueueChecked(run: ScheduledRun) {
         checkingRuns++
         // After a restart of the app, the alarm screen may be open already and waits for this run.
         if (queue.current == null && run.isScreenDue(now())) container.alarmRunStore.expectRun(true)
         scope.launch {
-            val alarm = try {
-                container.alarmRepository.readForRinging(run.alarmId).alarm
+            val read = try {
+                container.alarmRepository.readForRinging(run.alarmId)
             } finally {
                 checkingRuns--
             }
-            val checkedAt = now()
-            val snoozedUntil = alarm?.snoozedUntil
-            val plannedWakeAt = alarm?.plannedWakeAt
-            if (RunQueue.isOutdatedBySnooze(run, snoozedUntil, checkedAt)) {
-                AppLog.i(TAG, "The run of alarm ${run.alarmId} is outdated by its snooze until $snoozedUntil")
-                if (queue.current == null && checkingRuns == 0) shutDown()
-            } else if (alarm != null && RunQueue.isOutdatedByPlanning(run, alarm.enabled, plannedWakeAt, checkedAt)) {
-                AppLog.i(TAG, "The run of alarm ${run.alarmId} at ${run.wake.wakeAt} is outdated by its planned run at $plannedWakeAt")
-                if (queue.current == null && checkingRuns == 0) shutDown()
-            } else {
+            val reason = reasonToDrop(run, read)
+            if (reason == null) {
                 enqueue(run)
                 planFollowUp(run)
+            } else {
+                AppLog.i(TAG, "The run of alarm ${run.alarmId} at ${run.wake.wakeAt} is dropped: $reason")
+                if (queue.current == null && checkingRuns == 0) shutDown()
             }
+        }
+    }
+
+    /** Why [run] must not start by what [read] tells about its alarm, or null if it may. */
+    private fun reasonToDrop(run: ScheduledRun, read: RingingAlarm): String? {
+        val alarm = read.alarm
+        val checkedAt = now()
+        return when {
+            RunQueue.isOutdatedBySnooze(run, alarm?.snoozedUntil, checkedAt) -> "outdated by its snooze until ${alarm?.snoozedUntil}"
+            alarm != null && RunQueue.isOutdatedByPlanning(run, alarm.enabled, alarm.plannedWakeAt, checkedAt) ->
+                "outdated by its planned run at ${alarm.plannedWakeAt}"
+            read.isUnreadable || alarm?.enabled == true || queue.current?.alarmId == run.alarmId -> null
+            else -> if (alarm == null) "its alarm is gone" else "its alarm is off"
         }
     }
 

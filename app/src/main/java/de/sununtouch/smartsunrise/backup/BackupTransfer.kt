@@ -43,16 +43,15 @@ sealed interface BackupOutcome {
 
     data class Imported(val alarms: Int, val templates: Int) : BackupOutcome
 
-    /** An alarm rings, shows its light or snoozes. Nothing was changed. */
+    /** An alarm rings, shows its light or snoozes, maybe only since the import began. Nothing was changed. */
     data object RunActive : BackupOutcome
 
-    /** Storing failed on the way, so some of the alarms may be there twice. */
+    /** Storing failed. The alarms are as they were, and templates and settings as well unless putting them back failed too. */
     data object ImportFailed : BackupOutcome
 }
 
 /**
- * Runs exports and imports apart from the screen that started them. An import that ended with its screen would stop
- * halfway, with too many alarms and the old settings. The screen only shows [state], so it can also be left, turned and
+ * Runs exports and imports apart from the screen that started them, as an import must not end with its screen. The screen only shows [state], so it can also be left, turned and
  * opened again in the meantime.
  *
  * @param scope Lives as long as the app and works in the background, as files are read and written in it.

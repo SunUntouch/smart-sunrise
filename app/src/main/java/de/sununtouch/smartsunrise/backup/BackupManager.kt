@@ -2,12 +2,17 @@ package de.sununtouch.smartsunrise.backup
 
 import de.sununtouch.smartsunrise.BuildConfig
 import de.sununtouch.smartsunrise.alarm.AlarmController
+import de.sununtouch.smartsunrise.alarm.shielded
 import de.sununtouch.smartsunrise.data.AlarmRepository
 import de.sununtouch.smartsunrise.data.AppLog
 import de.sununtouch.smartsunrise.data.SettingsRepository
 import de.sununtouch.smartsunrise.data.TemplateRepository
 import de.sununtouch.smartsunrise.domain.Alarm
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
+import kotlinx.coroutines.withContext
 import java.time.Duration
 import java.time.Instant
 import java.time.ZoneId
@@ -36,10 +41,14 @@ class WrittenBackup(val bytes: ByteArray, val alarmCount: Int)
  * Writes and takes over backup files. Reading a file is [BackupJson.read], which checks it completely, so that a file that
  * cannot be imported changes nothing.
  *
+ * Only one export or import runs at a time, so that a backup holds the state before or after an import and never a mix
+ * (smart-sunrise#175).
+ *
  * @param isRunActive Whether an alarm is running at the moment, including its light phase.
  * @param appVersion The version name that goes into the file.
  * @param appPackage The package of this app, `Context.packageName`, where the sounds that come with the app live. An import
  * points those of the file there, as a debug build has a package of its own.
+ * @param restoreMark Remembers an import until it has ended.
  * @param onAlarmsImported Called after an import that brought alarms, which settles a loss of the alarms.
  */
 class BackupManager(
@@ -47,28 +56,32 @@ class BackupManager(
     private val templateRepository: TemplateRepository,
     private val settingsRepository: SettingsRepository,
     private val alarmController: AlarmController,
+    private val restoreMark: RestoreMark,
     private val appVersion: String?,
     private val isRunActive: () -> Boolean,
     private val appPackage: String = BuildConfig.APPLICATION_ID,
     private val onAlarmsImported: () -> Unit = {},
     private val now: () -> Instant = Instant::now,
 ) {
+    private val oneAtATime = Mutex()
+
     /**
      * The whole backup file. The bytes are complete before the caller opens the target, so that a crash cannot leave an
-     * empty file behind.
+     * empty file behind. Waits for an import in progress.
      */
-    suspend fun export(): WrittenBackup {
+    suspend fun export(): WrittenBackup = oneAtATime.withLock {
         val values = settingsRepository.readBackupValues()
+        val writtenAt = now()
         val backup = BackupFile(
-            createdAt = now(),
+            createdAt = writtenAt,
             appVersion = appVersion,
             alarms = alarmRepository.alarms.first(),
             templates = templateRepository.templates.first(),
             settings = values.filterKeys { it in SettingsRepository.BackupKeys.settings },
             games = values.filterKeys { it in SettingsRepository.BackupKeys.games },
-        )
+        ).withBegunAlarmsOff(writtenAt.atZone(ZoneId.systemDefault()))
         AppLog.i(TAG, "Export of ${backup.alarms.size} alarms and ${backup.templates.size} templates")
-        return WrittenBackup(BackupJson.encode(backup).toByteArray(Charsets.UTF_8), backup.alarms.size)
+        WrittenBackup(BackupJson.encode(backup).toByteArray(Charsets.UTF_8), backup.alarms.size)
     }
 
     /** How many alarms this device has now. */
@@ -80,37 +93,65 @@ class BackupManager(
     /**
      * Takes over [file] as chosen by [mode]. Every imported alarm gets a new ID and is planned like a new one.
      *
-     * Replacing stores and plans the new alarms first and deletes the old ones after that, so that a crash in between leaves
-     * too many alarms rather than none.
+     * If anything fails or an alarm begins to run meanwhile, everything stays as it was. Templates and settings lie in files
+     * of their own, so they come first and are put back then. The alarms come last, in one step that leaves none of them
+     * without its system alarm, see [AlarmController.import]. If the process ends in between, [RestoreMark] tells the next
+     * start.
+     *
+     * An import that has begun goes on to its end even if its caller is cancelled.
      */
-    suspend fun import(file: BackupFile, mode: ImportMode): ImportResult {
-        // Prepared once more, as the time of a one-time alarm may have passed while the user was choosing.
-        val backup = prepare(file).forPackage(appPackage)
-        if (isRunActive() || alarmRepository.alarms.first().any { isSnoozing(it) }) {
-            AppLog.i(TAG, "Import refused, an alarm is running or snoozing")
-            return ImportResult.RunActive
+    suspend fun import(file: BackupFile, mode: ImportMode): ImportResult = oneAtATime.withLock {
+        withContext(NonCancellable) {
+            // Prepared once more, as the time of a one-time alarm may have passed while the user was choosing.
+            val backup = prepare(file).forPackage(appPackage)
+            // Asked again when the alarms are exchanged. Here it only spares changing the rest for nothing.
+            if (isAnyActive(alarmRepository.alarms.first())) refused() else takeOver(backup, mode)
         }
+    }
+
+    private fun refused(): ImportResult {
+        AppLog.i(TAG, "Import refused, an alarm is running or snoozing")
+        return ImportResult.RunActive
+    }
+
+    private suspend fun takeOver(backup: BackupFile, mode: ImportMode): ImportResult {
         AppLog.i(
             TAG,
             "Import $mode of ${backup.alarms.size} alarms and ${backup.templates.size} templates, switched off: " +
                 "${backup.unreadableAlarms} unreadable, ${backup.passedAlarms} passed; ${backup.lostEntries} entries lost",
         )
-
-        val oldAlarms = alarmRepository.alarms.first().map { it.id }
-        val oldTemplates = templateRepository.templates.first().map { it.id }
-
-        backup.alarms.forEach { alarmController.create(it) }
-        backup.templates.forEach { templateRepository.add(it) }
-
-        if (mode == ImportMode.REPLACE) {
-            // A locked alarm goes as well, as the user chose to replace everything.
-            oldAlarms.forEach { alarmController.deleteIgnoringLock(it) }
-            oldTemplates.forEach { templateRepository.delete(it) }
-            settingsRepository.replaceBackupValues(backup.settings + backup.games)
+        val replaces = mode == ImportMode.REPLACE
+        // How to put back what was changed, the last change first.
+        val undo = ArrayDeque<suspend () -> Unit>()
+        var isComplete = false
+        restoreMark.begin()
+        try {
+            replaceTemplates(backup, replaces, undo)
+            if (replaces) replaceSettings(backup, undo)
+            isComplete = alarmController.import(backup.alarms, replaces, ::isAnyActive)
+        } finally {
+            if (!isComplete) undo.forEach { putBack -> shielded(TAG, "Could not put back what the import had changed") { putBack() } }
+            restoreMark.end(isComplete)
         }
+        if (!isComplete) return refused()
         if (backup.alarms.isNotEmpty()) onAlarmsImported()
         return ImportResult.Done(alarms = backup.alarms.size, templates = backup.templates.size)
     }
+
+    private suspend fun replaceTemplates(backup: BackupFile, replaces: Boolean, undo: ArrayDeque<suspend () -> Unit>) {
+        val old = if (replaces) templateRepository.templates.first() else emptyList()
+        val addedIds = templateRepository.replace(old, backup.templates)
+        undo.addFirst { templateRepository.takeBack(old, addedIds) }
+    }
+
+    private suspend fun replaceSettings(backup: BackupFile, undo: ArrayDeque<suspend () -> Unit>) {
+        val old = settingsRepository.readBackupValues()
+        settingsRepository.replaceBackupValues(backup.settings + backup.games)
+        undo.addFirst { settingsRepository.replaceBackupValues(old) }
+    }
+
+    /** Whether an alarm runs, or one of [alarms] snoozes. */
+    private fun isAnyActive(alarms: List<Alarm>): Boolean = isRunActive() || alarms.any { isSnoozing(it) }
 
     /**
      * Whether its snooze is still ahead, or ended so recently that the run may not have started yet: a system alarm

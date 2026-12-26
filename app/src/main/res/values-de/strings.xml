@@ -798,6 +798,8 @@
     <string name="alarm_loss_text">Die Datei mit deinen Weckern war beschädigt, deshalb sind alle Wecker weg. Spiele eine Sicherung ein oder lege sie neu an. Bis du hier entscheidest, pausiert die tägliche Sicherung, und schon geplante Wecker können noch mit dem Systemton klingeln.</string>
     <string name="alarm_loss_open_last_backup">Letzte Sicherung ansehen</string>
     <string name="alarm_loss_notification_text">Die Datei mit deinen Weckern war beschädigt. Öffne die App, um eine Sicherung einzuspielen oder die Wecker neu anzulegen.</string>
+    <string name="restore_interrupted_title">Einspielen unterbrochen</string>
+    <string name="restore_interrupted_text">Die App wurde beendet, während sie eine Sicherung eingespielt hat. Vielleicht fehlt etwas davon. Prüfe deine Wecker, Vorlagen und Einstellungen und spiele die Sicherung noch einmal ein, falls etwas fehlt. Bis du das hier bestätigst, pausiert die tägliche Sicherung.</string>
     <string name="notification_channel_alarm_loss">Verlorene Wecker</string>
     <string name="exact_alarms_notification_title">Wecker können nicht klingeln</string>
     <string name="exact_alarms_notification_text">Das Recht „Wecker und Erinnerungen“ fehlt, deshalb bleiben deine Wecker stumm. Öffne die App, um es wieder zu erlauben.</string>
@@ -925,8 +927,8 @@
     <string name="backup_error_other_file">Diese Datei ist keine Sicherung von Smart Sunrise.</string>
     <string name="backup_error_newer">Diese Sicherung stammt von einer neueren Version von Smart Sunrise. Aktualisiere zuerst die App auf diesem Handy.</string>
     <string name="backup_error_run_active">Gerade läuft oder schlummert ein Wecker. Beende ihn und spiele die Sicherung danach ein.</string>
-    <string name="backup_import_failed">Einspielen abgebrochen</string>
-    <string name="backup_import_failed_text">Vielleicht sind Wecker doppelt da oder fehlen. Prüfe deine Wecker, bevor du dich auf sie verlässt.</string>
+    <string name="backup_import_failed">Sicherung nicht eingespielt</string>
+    <string name="backup_import_failed_text">Die Sicherung konnte nicht gespeichert werden. Deine Wecker sind wie vorher. Prüfe deine Vorlagen und Einstellungen, achte auf freien Speicherplatz und versuche es noch einmal.</string>
     <string name="auto_export_section">Automatische Sicherung</string>
     <string name="auto_export">Täglich sichern</string>
     <string name="auto_export_summary">In einen Ordner deiner Wahl, in dem die letzten sieben Dateien bleiben</string>

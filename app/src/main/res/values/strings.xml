@@ -800,6 +800,8 @@
     <string name="alarm_loss_text">The file with your alarms was damaged, so all your alarms are gone. Restore a backup or create them again. Until you decide here, the daily backup is paused, and alarms that were already planned may still ring, with the system sound.</string>
     <string name="alarm_loss_open_last_backup">View last backup</string>
     <string name="alarm_loss_notification_text">The file with your alarms was damaged. Open the app to restore a backup or to create your alarms again.</string>
+    <string name="restore_interrupted_title">Restoring was interrupted</string>
+    <string name="restore_interrupted_text">The app ended while it was restoring a backup, so parts of it may be missing. Check your alarms, templates and settings, and restore the backup again if something is missing. Until you confirm this here, the daily backup is paused.</string>
     <string name="notification_channel_alarm_loss">Lost alarms</string>
     <string name="exact_alarms_notification_title">Alarms cannot ring</string>
     <string name="exact_alarms_notification_text">The permission “Alarms &amp; reminders” is missing, so your alarms stay silent. Open the app to allow it again.</string>
@@ -929,8 +931,8 @@
     <string name="backup_error_other_file">This file is not a backup of Smart Sunrise.</string>
     <string name="backup_error_newer">This backup comes from a newer version of Smart Sunrise. Update the app on this phone first.</string>
     <string name="backup_error_run_active">An alarm is running or snoozing. Stop it first, and then restore the backup.</string>
-    <string name="backup_import_failed">Restoring stopped halfway</string>
-    <string name="backup_import_failed_text">Some alarms may be there twice or be missing. Check your alarms before you rely on them.</string>
+    <string name="backup_import_failed">Backup not restored</string>
+    <string name="backup_import_failed_text">The backup could not be stored. Your alarms are as they were before. Check your templates and settings, make sure that the phone has free space, and try again.</string>
     <string name="auto_export_section">Automatic backup</string>
     <string name="auto_export">Back up every day</string>
     <string name="auto_export_summary">Into a folder of your choice, which keeps the last seven files</string>

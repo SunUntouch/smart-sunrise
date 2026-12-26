@@ -38,6 +38,7 @@ import de.sununtouch.smartsunrise.ui.readiness.SetupStepKind
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.Scaffold
 import de.sununtouch.smartsunrise.ui.readiness.AlarmLossCardContent
+import de.sununtouch.smartsunrise.ui.readiness.RestoreInterruptedCardContent
 import de.sununtouch.smartsunrise.ui.theme.AppDimens
 import java.time.DayOfWeek
 import java.time.Instant
@@ -159,6 +160,15 @@ class OverviewScreenshotTest(variant: ScreenshotVariant) {
         rule.capture("overview-alarmslost", settleMillis = SETTLE) {
             Overview(emptyList(), next = null) {
                 AlarmLossCardContent(hasBackup = true, onOpenBackup = {}, onConfirm = {}, modifier = Modifier.padding(bottom = AppDimens.cardSpacing))
+            }
+        }
+    }
+
+    @Test
+    fun restoreInterrupted() {
+        rule.capture("overview-restoreinterrupted", settleMillis = SETTLE) {
+            Overview(alarms, next = alarms[0]) {
+                RestoreInterruptedCardContent(onOpenBackup = {}, onConfirm = {}, modifier = Modifier.padding(bottom = AppDimens.cardSpacing))
             }
         }
     }

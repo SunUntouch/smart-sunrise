@@ -34,6 +34,7 @@ import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 import java.io.ByteArrayOutputStream
+import java.io.File
 import java.io.InputStream
 import java.io.OutputStream
 import java.time.LocalTime
@@ -79,6 +80,7 @@ class BackupTransferTest {
             templateRepository = TemplateRepository(templateDatabase.alarmDao()),
             settingsRepository = SettingsRepository(PreferenceDataStoreFactory.create(scope = scope) { settingsFile }),
             alarmController = controller,
+            restoreMark = RestoreMark(File(folder.root, "restore.running")),
             appVersion = "1.0.0",
             isRunActive = { isRunActive },
         )
