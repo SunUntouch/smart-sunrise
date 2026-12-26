@@ -1,5 +1,7 @@
 package de.sununtouch.smartsunrise.bridge
 
+import android.os.SystemClock
+
 /**
  * Bundles requests for one kind of work so that it runs neither too often nor loses a request.
  *
@@ -11,13 +13,14 @@ package de.sununtouch.smartsunrise.bridge
  * Requests that arrive while a round runs cause exactly one more round. A drain runs on one thread (the job); callers
  * on other threads only call [request].
  *
- * @param clock epoch milliseconds.
+ * @param clock milliseconds that only run forwards: the time since the phone started, as setting the clock of the phone
+ *   back must not hold up the next round. Only kept in memory, so a restart of the phone does not matter.
  * @param sleep blocks for the given milliseconds; tests advance a fake clock instead.
  */
 class Coalescer(
     private val leadMs: Long,
     private val minGapMs: Long,
-    private val clock: () -> Long = System::currentTimeMillis,
+    private val clock: () -> Long = SystemClock::elapsedRealtime,
     private val sleep: (Long) -> Unit = Thread::sleep,
 ) {
     private val lock = Any()
@@ -55,7 +58,8 @@ class Coalescer(
                     return
                 }
                 val gapLeft = lastStart?.let { it + minGapMs - clock() } ?: 0L
-                maxOf(leadMs, gapLeft)
+                // Never longer than the gap itself, whatever the clock says.
+                maxOf(leadMs, gapLeft.coerceAtMost(minGapMs))
             }
             if (wait > 0) {
                 try {
