@@ -27,7 +27,7 @@ python3 -m sunrise_mcp serve
 | Variable | Meaning |
 |---|---|
 | `SUNRISE_MCP_CLIENT_TOKENS` | JSON file `{"claude": "<token>", "zhun": "<token>"}`, at least 16 characters each. Read on every request. |
-| `SUNRISE_MCP_DEVICE_TOKEN` | File with the SHA-256 of the bridge token, written by `pair`. Read on every request, so a new `pair` locks the old token out at once. |
+| `SUNRISE_MCP_DEVICE_TOKEN` | File with the SHA-256 of the bridge token, written by `pair`. Read on every request, so a new `pair` locks the old token out at once and drops the cached snapshot of the phone paired before. |
 | `SUNRISE_MCP_PUBLIC_URL` | URL the bridge reaches the server at; goes into the pairing link. |
 | `SUNRISE_MCP_HOST`, `SUNRISE_MCP_PORT` | Listen address, default `127.0.0.1:8765` (TLS comes from the reverse proxy). |
 | `SUNRISE_MCP_HA_URL`, `SUNRISE_MCP_HA_TOKEN`, `SUNRISE_MCP_HA_PHONE` | Home Assistant URL, long-lived token and the `<phone>` of `notify.mobile_app_<phone>`. Without them there is no poke. |
@@ -37,7 +37,8 @@ python3 -m sunrise_mcp serve
 Tokens never appear in the log: request lines name method, path and status only, and the poke logs HTTP status codes.
 
 **The server clock must run on NTP.** `issuedAt` comes from the server clock, and the app refuses a command that lies
-more than 120 s ahead of the phone (`clock_skew`).
+more than 120 s ahead of the phone (`clock_skew`). The other way round, the server ignores a snapshot taken more than
+120 s ahead of its own clock. The tools show times in the time zone of the host, and "today" ends at its midnight.
 
 ## Deploy
 
@@ -51,7 +52,8 @@ specific to one installation (URL, Home Assistant, tokens) stays in `/etc/sunris
    poke. Use a Home Assistant user of its own without admin rights for the long-lived token.
 3. Run `sudo bash deploy/install.sh` again. It creates a token per client in `/etc/sunrise-mcp/clients.json` (never
    printed; existing tokens are kept), installs the unit `sunrise-mcp.service` (hardened, `ProtectSystem=strict`, no
-   capabilities) and starts it. Run the script again after every update of the code.
+   capabilities) and starts it. Run the script again after every update of the code. When an update of the contract adds a
+   `reason`, update the server before the app: a result with a reason the server does not know is refused (400) and lost.
 4. Put a reverse proxy with a certificate that Android trusts in front of it: the bridge only talks https and trusts
    only the system certificates. Pass on only the four paths the server answers, and only from the home network or a
    VPN. An example for Caddy:
@@ -100,16 +102,25 @@ other groups are not listed in `tools/list` for that client, and calling them fa
 | 3 edit | `wecker_anlegen(uhrzeit, tage?, name?, licht?, vorlauf_min?)`, `wecker_aendern(id, ...)`, `wecker_loeschen_vorschau(id)`, `wecker_loeschen_bestaetigen(code)` |
 | 4 running alarm | `schlummern(id)`, `licht_aus(id)`, `stoppen(id)` |
 
-Reading tools answer from the last snapshot ("Stand: HH:MM"); `wecker_liste(frisch=true)` queues a `state.snapshot`
-first. Deleting takes two steps: the preview gives a six-digit code that works once within two minutes.
+Reading tools answer from the last snapshot ("Stand: HH:MM"); one that is not from today names its day and age. A run that
+is over is never called the next one: `naechster_wecker` and `laufstatus` then say that the snapshot is too old.
+`wecker_liste(frisch=true)` queues a `state.snapshot` first, or shares one that is still open.
+Deleting takes two steps: the preview gives a six-digit code that works once within two minutes.
 
 ## Endpoints
 
 - `POST /mcp`: MCP over Streamable HTTP with JSON answers (`initialize`, `ping`, `tools/list`, `tools/call`).
   `Authorization: Bearer <client token>`. There is no SSE stream (`GET /mcp` is 405) and no session.
-- `GET /bridge/next`: the oldest pending command (200) or nothing (204). `Authorization: Bearer <device token>`.
+- `GET /bridge/next`: the oldest pending changing command, else the oldest reading one (200), or nothing (204).
+  `Authorization: Bearer <device token>`.
 - `POST /bridge/result`: a result by the contract (five keys). 204, 400 broken, 404 unknown ID, 409 no result expected.
-- `POST /bridge/snapshot`: a snapshot the bridge sends unasked. Older snapshots than the cached one are ignored.
+- `POST /bridge/snapshot`: a snapshot the bridge sends unasked. One older than the cached snapshot, or taken more
+  than 120 s ahead of the server clock, is ignored.
+
+Broken input always gets an answer: 400 for a body that is not usable JSON (also one nested too deeply), a tool error for
+arguments that do not fit the schema of the tool, and 500 or a JSON-RPC internal error (-32603) for anything unexpected.
+The log then names the class of the error and the lines it came through, never its message, which could hold a value of the
+request.
 
 ## Life of a command
 
@@ -120,11 +131,21 @@ pending --fetched--> delivered --result--> done | refused(+reason) | task_on_pho
 ```
 
 - Over 20 changing commands in the sliding hour, a command is not queued and ends as `refused` / `rate_limited`.
-  Reading does not count.
+  Reading does not count here.
+- Each client may queue 60 reading commands (`state.snapshot` and `command.status` together) in the sliding hour. Beyond
+  that none is queued, and the tool answers from what the server knows and says so. A question that is still open is
+  shared, also between clients, and does not count again.
+- The server keeps 1000 commands. The oldest go first, but never one that is still open: not fetched, no result yet
+  (until 30 s after its TTL), or waiting for a tap (up to 12 minutes).
 - A `waiting_for_phone` command takes a later `POST /bridge/result` with its final status, or the `outcome` of a
   `command.status` answer. `befehl_status` on a waiting command queues such a `command.status` question (once). After
   10 minutes plus 2 minutes buffer without news it stays waiting and is reported as "outcome unknown".
-- A delivered command without a result after its TTL plus 30 s is reported as "outcome unknown" as well.
+- A delivered command without a result after its TTL plus 30 s is reported as "outcome unknown" as well. `befehl_status`
+  asks the phone about it in the same way and takes over the `outcome`, also `waiting_for_phone`. If the phone does not
+  know the command (`unknown_command`), it was not carried out or is no longer in the log of the phone, and the outcome
+  stays unknown. A result that turns up after its outcome was taken over gets a 204, but its status no longer counts.
+- A connection that breaks while `GET /bridge/next` sends a command leaves it delivered: nobody can tell whether the bridge
+  got it, and `befehl_status` finds out.
 - Nothing is ever retried by the server.
 
 The queue, the snapshot cache and the log live in memory: a restart forgets them (the phone keeps its own log).
