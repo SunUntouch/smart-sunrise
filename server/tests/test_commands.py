@@ -1,11 +1,12 @@
 """Command lifecycle, waiting commands, rate limit and delete codes (clock injected)."""
 
+import threading
 import time
 import unittest
 from unittest import mock
 
-from sunrise_mcp.commands import WAITING_LIMIT_MS, QueueError
-from sunrise_mcp.tools import ToolError
+from sunrise_mcp.commands import MAX_RECORDS, WAITING_LIMIT_MS, QueueError
+from sunrise_mcp.tools import ToolError, fmt_time
 from tests.helpers import SNAPSHOT, make_service, result
 
 
@@ -142,6 +143,135 @@ class RateLimitTest(unittest.TestCase):
         self.assertEqual(queue.enqueue("alarm.enable", {"alarmId": 65}, "claude").status, "pending")
 
 
+class ReadingTest(unittest.TestCase):
+    """Reading is limited, shared and served last, and pushes out no open command (smart-sunrise#162)."""
+
+    def setUp(self):
+        self.service, self.clock, _ = make_service()
+        self.queue = self.service.queue
+
+    def _fresh(self, client="zhun"):
+        return self.service.call(client, "wecker_liste", {"frisch": True})
+
+    def _answer(self, **kwargs):
+        """Fetch one command like the bridge and answer it."""
+        command = self.queue.next_for_bridge()
+        self.queue.accept_result(result(command["id"], **kwargs))
+        return command
+
+    def _reads(self):
+        return [r for r in self.queue.records_since(0) if r.op == "state.snapshot"]
+
+    def _use_up(self, client="zhun"):
+        for _ in range(60):
+            self._fresh(client)
+            self._answer(snapshot={**SNAPSHOT, "takenAt": self.clock.now})
+            self.clock.advance(1000)
+
+    def test_sixty_reading_commands_per_client_and_hour(self):
+        start = self.clock.now
+        self._use_up()
+        self.clock.advance(600_000)
+        text = self._fresh()
+        self.assertEqual(len(self._reads()), 60, "the 61st is not queued")
+        self.assertIsNone(self.queue.next_for_bridge())
+        self.assertIn("Nicht frisch", text)
+        self.assertIn("60 Lesebefehle", text)
+        self.assertIn(f"Stand: {fmt_time(start + 59_000)}", text)
+        self.assertIn("Work", text)
+        self.assertIn("state.snapshot", self._fresh("claude"), "each client has a limit of its own")
+        self.assertEqual(self.queue.enqueue("alarm.enable", {"alarmId": 65}, "claude").status, "pending")
+
+        self.clock.now = start + 3_600_000 - 1
+        self.assertIn("Nicht frisch", self._fresh(), "refused questions do not count, the first one still does")
+        self.clock.now = start + 3_600_000
+        self.assertIn("state.snapshot", self._fresh())
+
+    def test_both_reading_commands_count_together(self):
+        waiting = self.queue.enqueue("alarm.disable", {"alarmId": 65}, "claude")
+        self._answer(status="waiting_for_phone")
+        self._use_up()
+        text = self.service.call("zhun", "befehl_status", {"id": waiting.id})
+        self.assertNotIn("Nachfrage beim Handy gestellt", text)
+        self.assertIn("60 Lesebefehle", text)
+        self.assertIsNone(self.queue.next_for_bridge())
+        text = self.service.call("claude", "befehl_status", {"id": waiting.id})
+        self.assertIn("Nachfrage beim Handy gestellt", text)
+
+    def test_open_snapshot_question_is_shared_between_clients(self):
+        pokes = []
+        self.service.poker = mock.Mock(poke=lambda: pokes.append(1))
+        for client in ("zhun", "claude", "zhun"):
+            self.assertIn("Befehl c-1 ", self._fresh(client))
+        self.assertEqual((len(self._reads()), len(pokes)), (1, 1))
+        self.queue.next_for_bridge()
+        self.clock.advance(119_000)
+        self._fresh("claude")
+        self.assertEqual(len(self._reads()), 1, "fetched, the answer may still come")
+        self.clock.advance(2_000)
+        self._fresh("claude")
+        self.assertEqual(len(self._reads()), 2, "the answer got lost")
+
+    def test_shared_questions_do_not_count(self):
+        for _ in range(100):
+            self._fresh()
+        self._answer(snapshot=SNAPSHOT)
+        self.assertIn("state.snapshot", self._fresh())
+
+    def test_everybody_who_shares_a_question_gets_its_answer(self):
+        self.service.wait_s = 10
+        texts = {}
+        threads = [threading.Thread(target=lambda c=client: texts.update({c: self._fresh(c)}))
+                   for client in ("zhun", "claude")]
+        settle, entered = self.queue.wait_settled, threading.Barrier(3)
+
+        def wait_settled(*args):
+            entered.wait(5)
+            return settle(*args)
+
+        with mock.patch.object(self.queue, "wait_settled", wait_settled):
+            for thread in threads:
+                thread.start()
+            entered.wait(5)
+            self._answer(snapshot=SNAPSHOT)
+            for thread in threads:
+                thread.join(5)
+        self.assertEqual(len(self._reads()), 1)
+        for client in ("zhun", "claude"):
+            self.assertTrue(texts[client].startswith("Stand: "), texts[client])
+            self.assertIn("Work", texts[client])
+
+    def test_changing_commands_come_first(self):
+        def enqueue(op, args, client="claude"):
+            self.clock.advance(1)
+            return self.queue.enqueue(op, args, client).id
+
+        read_1 = enqueue("state.snapshot", {}, "zhun")
+        read_2 = enqueue("command.status", {"commandId": "x"}, "zhun")
+        change_1 = enqueue("alarm.enable", {"alarmId": 65})
+        change_2 = enqueue("run.stop", {"alarmId": 65})
+        self.assertEqual([self.queue.next_for_bridge()["id"] for _ in range(4)], [change_1, change_2, read_1, read_2])
+
+    def test_open_commands_are_never_pushed_out(self):
+        waiting = self.queue.enqueue("alarm.disable", {"alarmId": 65}, "claude")
+        self._answer(status="waiting_for_phone")
+        delivered = self.queue.enqueue("alarm.enable", {"alarmId": 65}, "claude")
+        self.queue.next_for_bridge()
+        pending = self.queue.enqueue("alarm.enable", {"alarmId": 66}, "claude")
+        for _ in range(MAX_RECORDS + 50):  # over the limit after the first ones: closed at once
+            self.queue.enqueue("alarm.enable", {"alarmId": 67}, "claude")
+        for record in (waiting, delivered, pending):
+            self.assertIs(self.queue.get(record.id), record)
+        self.assertEqual(len(self.queue.records_since(0)), MAX_RECORDS)
+
+        self.clock.advance(WAITING_LIMIT_MS + 1)
+        for _ in range(MAX_RECORDS):
+            self.queue.enqueue("alarm.enable", {"alarmId": 67}, "claude")
+        self.assertIsNone(self.queue.get(waiting.id), "given up, so it makes room like any other")
+        self.assertIsNone(self.queue.get(delivered.id))
+        self.assertEqual(len(self.queue.records_since(0)), MAX_RECORDS)
+
+
 class DeleteCodeTest(unittest.TestCase):
     def setUp(self):
         self.service, self.clock, _ = make_service()
@@ -275,7 +405,8 @@ class OldStateTest(unittest.TestCase):
 
     def setUp(self):
         self.service, self.clock, _ = make_service()
-        self.alarm = {**SNAPSHOT["alarms"][0], "nextRun": {"lightStart": _local_ms(18, 6), "alarmTime": _local_ms(18, 6, 30)}}
+        self.alarm = {**SNAPSHOT["alarms"][0],
+                      "nextRun": {"lightStart": _local_ms(18, 6), "alarmTime": _local_ms(18, 6, 30)}}
 
     def _state(self, taken, *alarms, run=None):
         self.clock.now = taken

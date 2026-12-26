@@ -26,7 +26,8 @@ WAITING_LIMIT_MS = 10 * 60_000 + 2 * 60_000
 DELIVERED_LIMIT_MS = 30_000
 #: How long a delete code is valid.
 DELETE_CODE_TTL_MS = 2 * 60_000
-#: Records kept in memory at most (oldest go first).
+#: Records kept in memory at most (oldest go first, but never an open one). The rate limits and the times after which a
+#: command is given up keep the open ones far below this.
 MAX_RECORDS = 1000
 
 #: How far ahead of the server clock a snapshot may be taken (contract, like ``clock_skew`` in the app).
@@ -89,16 +90,20 @@ class CommandQueue:
 
     :param clock: function returning epoch milliseconds, injectable for tests.
     :param id_factory: function returning a new command ID, injectable for tests.
-    :param rate_limit: changing commands allowed in ``rate_window_ms``.
+    :param rate_limit: changing commands allowed in ``rate_window_ms``, all clients together.
+    :param read_limit: reading commands allowed in ``rate_window_ms`` for each client.
     """
 
-    def __init__(self, clock=system_clock_ms, id_factory=None, rate_limit=20, rate_window_ms=3_600_000):
+    def __init__(self, clock=system_clock_ms, id_factory=None, rate_limit=20, rate_window_ms=3_600_000,
+                 read_limit=60):
         self.clock = clock
         self.id_factory = id_factory or (lambda: "s-" + secrets.token_hex(8))
         self.rate_limit = rate_limit
         self.rate_window_ms = rate_window_ms
+        self.read_limit = read_limit
         self._records = {}
         self._changing_times = []
+        self._reading_times = {}
         self._delete_codes = {}
         self._bridge_seen_at = None
         self._snapshot = None
@@ -111,6 +116,8 @@ class CommandQueue:
         """Queue a command for ``client`` and return its record.
 
         A changing command over the rate limit is not queued: its record is ``refused`` with ``rate_limited``.
+        A reading command over the limit of ``client`` raises :class:`QueueError` (``read_limited``): nobody asked for
+        a change, so there is nothing to keep a record of. See :meth:`ask` for reading.
         Raises :class:`protocol.ProtocolError` for arguments that break the contract.
         """
         with self._cond:
@@ -123,14 +130,49 @@ class CommandQueue:
                     record.set_status(now, "refused", "rate_limited")
                 else:
                     self._changing_times.append(now)
-            self._store(record)
+            else:
+                times = self._recent_reads(client, now)
+                if len(times) >= self.read_limit:
+                    raise QueueError("read_limited", "too many reading commands in the last hour")
+                times.append(now)
+            self._store(record, now)
             return record
 
-    def _store(self, record):
+    def _recent_reads(self, client, now):
+        times = [t for t in self._reading_times.get(client, ()) if t > now - self.rate_window_ms]
+        self._reading_times[client] = times
+        return times
+
+    def ask(self, op, args, client):
+        """Queue the reading command ``op``, or share the same question when one is still open, also of another client.
+
+        Returns the record and whether it is a new one. A shared question does not count for the limit; over the limit
+        :class:`QueueError` (``read_limited``) is raised.
+        """
+        with self._cond:
+            record = self._open_question(op, args)
+            return (record, False) if record else (self.enqueue(op, args, client), True)
+
+    def next_read_at(self, client):
+        """Return when ``client`` may queue a reading command again (now, if it may already)."""
+        with self._cond:
+            now = self.clock()
+            times = self._recent_reads(client, now)
+            return now if len(times) < self.read_limit else times[-self.read_limit] + self.rate_window_ms
+
+    def _store(self, record, now):
         self._records[record.id] = record
-        if len(self._records) > MAX_RECORDS:
-            for key in list(self._records)[: len(self._records) - MAX_RECORDS]:
+        surplus = len(self._records) - MAX_RECORDS
+        if surplus > 0:
+            self._expire(now)
+            closed = [r.id for r in self._records.values() if r is not record and not self._is_open(r, now)]
+            for key in closed[:surplus]:
                 del self._records[key]
+
+    def _is_open(self, record, now):
+        """Return whether news about ``record`` can still come: not fetched, or an answer or a tap is not overdue."""
+        return (record.status in OPEN_STATUSES or record.status == "waiting_for_phone") \
+            and not self.outcome_unknown(record, now)
 
     def _expire(self, now):
         for record in self._records.values():
@@ -141,6 +183,7 @@ class CommandQueue:
     def next_for_bridge(self):
         """Hand the oldest pending command to the bridge and mark it ``delivered``; ``None`` when there is none.
 
+        Changing commands go first, so that reading never makes one wait until it expires.
         A command that cannot be written as JSON never leaves the server, so it ends as ``refused`` / ``invalid``
         instead of counting as delivered. The checks in ``enqueue`` should not let one in.
         """
@@ -148,15 +191,15 @@ class CommandQueue:
             now = self.clock()
             self._bridge_seen_at = now
             self._expire(now)
-            for record in self._records.values():
-                if record.status == "pending":
-                    self._cond.notify_all()
-                    if not _is_sendable(record.command):
-                        log.error("command %s cannot be sent, refused", record.id)
-                        record.set_status(now, "refused", "invalid")
-                        continue
-                    record.set_status(now, "delivered")
-                    return dict(record.command)
+            pending = [r for r in self._records.values() if r.status == "pending"]
+            for record in sorted(pending, key=lambda r: not protocol.is_changing(r.op)):  # keeps the order within both
+                self._cond.notify_all()
+                if not _is_sendable(record.command):
+                    log.error("command %s cannot be sent, refused", record.id)
+                    record.set_status(now, "refused", "invalid")
+                    continue
+                record.set_status(now, "delivered")
+                return dict(record.command)
             return None
 
     def accept_result(self, result):
@@ -208,18 +251,20 @@ class CommandQueue:
             return sorted(found, key=lambda r: r.command["issuedAt"], reverse=True)
 
     def open_status_question(self, command_id):
-        """Return a pending or delivered ``command.status`` record about ``command_id``, or ``None``."""
+        """Return an open ``command.status`` record about ``command_id``, or ``None``."""
         with self._cond:
-            self._expire(self.clock())
-            for record in self._records.values():
-                if (record.op == "command.status" and record.status in OPEN_STATUSES
-                        and record.command["args"].get("commandId") == command_id):
-                    return record
-            return None
+            return self._open_question("command.status", {"commandId": command_id})
 
-    def outcome_unknown(self, record):
-        """Return whether ``record`` waits for news that is overdue (it stays as it is, nothing is retried)."""
+    def _open_question(self, op, args):
+        """Return the same command without an answer yet, or ``None``. One whose answer is overdue does not count."""
         now = self.clock()
+        self._expire(now)
+        return next((r for r in self._records.values() if r.op == op and r.command["args"] == args
+                     and r.status in OPEN_STATUSES and self._is_open(r, now)), None)
+
+    def outcome_unknown(self, record, now=None):
+        """Return whether ``record`` waits for news that is overdue (it stays as it is, nothing is retried)."""
+        now = self.clock() if now is None else now
         if record.status == "waiting_for_phone":
             since = next(at for at, status, _ in reversed(record.history) if status == "waiting_for_phone")
             return now > since + WAITING_LIMIT_MS
@@ -231,9 +276,9 @@ class CommandQueue:
         """Block up to ``timeout_s`` seconds (real time) until the command left ``pending``/``delivered``."""
         deadline = time.monotonic() + timeout_s
         with self._cond:
+            record = self._records.get(command_id)  # held on to, as others may push it out once it is settled
             while True:
                 self._expire(self.clock())
-                record = self._records.get(command_id)
                 if record is None or record.status not in OPEN_STATUSES:
                     return record
                 left = deadline - time.monotonic()

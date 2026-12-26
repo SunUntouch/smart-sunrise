@@ -141,8 +141,8 @@ def fmt_stand(snap, now):
 
 
 def is_outdated(snap, now):
-    """Return whether ``snap`` cannot tell (any more) if an alarm runs now: it is not from today, or a light, an alarm or
-    the end of a snooze that it names has come since, which the phone would have reported."""
+    """Return whether ``snap`` cannot tell (any more) if an alarm runs now: it is not from today, or a light, an alarm
+    or the end of a snooze that it names has come since, which the phone would have reported."""
     taken = snap["takenAt"]
     if _local_day(taken) != _local_day(now):
         return True
@@ -279,6 +279,27 @@ class SunriseService:
             record = self.queue.wait_settled(record.id, self.wait_s)
         return record
 
+    def ask(self, client, op, args):
+        """Put a reading command to the phone or share an open one, without waiting. Returns its record, or ``None``
+        when ``client`` has used up its reading commands of the hour."""
+        try:
+            record, new = self.queue.ask(op, args, client)
+        except protocol.ProtocolError as exc:
+            raise ToolError(f"Ungültige Argumente: {exc}") from exc
+        except QueueError:
+            log.info("%s for %s not queued, reading limit", op, client)
+            return None
+        if new:
+            log.info("queued %s %s for %s", record.id, op, client)
+            self.poke()
+        return record
+
+    def read_limit_text(self, client):
+        """Why the phone was not asked, and from when on it can be asked again."""
+        again = fmt_when(self.queue.next_read_at(client), self.queue.clock())
+        return (f"Das Handy wurde nicht gefragt: Dieser Zugang hat in der letzten Stunde schon {self.queue.read_limit} "
+                f"Lesebefehle gestellt, der nächste geht ab {again}.")
+
     def status_line(self, record):
         """German one-liner with status and reason of ``record``."""
         if self.queue.outcome_unknown(record):
@@ -318,7 +339,10 @@ def _alarm_cmd(op):
 
 def _wecker_liste(service, client, args):
     if args.get("frisch"):
-        record = service.send(client, "state.snapshot", {})
+        record = service.ask(client, "state.snapshot", {})
+        if record is None:
+            return f"Nicht frisch. {service.read_limit_text(client)}\n{service.snapshot_text()}"
+        record = service.queue.wait_settled(record.id, service.wait_s)
         if record.status != "done":
             return service.status_line(record) + "\n" + service.snapshot_text()
         if record.snapshot is None:
@@ -382,14 +406,12 @@ def _befehl_status(service, client, args):
     lines += [f"  {fmt_when(at, now)} {status}" + (f" ({reason})" if reason else "")
               for at, status, reason in record.history]
     if record.status == "waiting_for_phone" and not service.queue.outcome_unknown(record):
-        question = service.queue.open_status_question(record.id)
+        question = service.ask(client, "command.status", {"commandId": record.id})
         if question is None:
-            try:
-                question = service.queue.enqueue("command.status", {"commandId": record.id}, client)
-            except protocol.ProtocolError as exc:
-                raise ToolError(str(exc)) from exc
-            service.poke()
-        lines.append(f"Nachfrage beim Handy gestellt (Befehl {question.id}); später erneut befehl_status aufrufen.")
+            lines.append(f"{service.read_limit_text(client)} Der Status oben ist nicht frisch, sondern der letzte "
+                         f"bekannte von {fmt_when(record.history[-1][0], now)}.")
+        else:
+            lines.append(f"Nachfrage beim Handy gestellt (Befehl {question.id}); später erneut befehl_status aufrufen.")
     return "\n".join(lines)
 
 
@@ -446,7 +468,8 @@ def _wecker_loeschen_bestaetigen(service, client, args):
 
 TOOLS = [
     Tool("wecker_liste", 1, "Liste der Wecker aus dem letzten Stand des Handys, mit „Stand: HH:MM“ (nicht von "
-         "heute: mit Tag und Alter). frisch=true holt zuerst einen neuen Stand vom Handy (dauert einige Sekunden).",
+         "heute: mit Tag und Alter). frisch=true holt zuerst einen neuen Stand vom Handy (dauert einige Sekunden, "
+         "höchstens 60 Lesebefehle je Stunde und Zugang).",
          _schema({"frisch": {"type": "boolean"}}), _wecker_liste),
     Tool("naechster_wecker", 1, "Nächster eingeschalteter Wecker mit Weckzeit und Lichtstart (aus dem letzten Stand). "
          "Ist der Stand dafür zu alt, steht das in der Antwort.",
