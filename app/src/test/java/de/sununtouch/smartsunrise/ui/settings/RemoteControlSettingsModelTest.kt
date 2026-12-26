@@ -2,7 +2,9 @@ package de.sununtouch.smartsunrise.ui.settings
 
 import android.app.Application
 import androidx.datastore.preferences.core.PreferenceDataStoreFactory
+import de.sununtouch.smartsunrise.data.RemotePermissionsRepository
 import de.sununtouch.smartsunrise.data.SettingsRepository
+import de.sununtouch.smartsunrise.data.createRemotePermissionsStore
 import de.sununtouch.smartsunrise.domain.AppSettings
 import de.sununtouch.smartsunrise.domain.GuardWindow
 import kotlinx.coroutines.CoroutineScope
@@ -44,7 +46,8 @@ class RemoteControlSettingsModelTest {
         val dataStore = PreferenceDataStoreFactory.create(scope = scope) {
             folder.newFile("settings.preferences_pb").also { it.delete() }
         }
-        repository = SettingsRepository(dataStore)
+        val permissions = createRemotePermissionsStore(folder.root.resolve("remote-permissions.preferences_pb"), dataStore, scope) { false }
+        repository = SettingsRepository(dataStore, remotePermissions = RemotePermissionsRepository(permissions))
         // Each change runs to its end before the test reads the settings.
         model = RemoteControlSettingsModel { change -> runBlocking { repository.change() } }
     }

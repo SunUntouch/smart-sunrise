@@ -578,6 +578,8 @@ Nicht in der Sicherung:
 
 - Eigene Klangdateien. Ein Wecker, dessen Klangdatei fehlt, klingelt mit dem Weckton des Systems.
 - Ein laufender Timer und die Stoppuhr.
+- Was die Fernsteuerung darf und ihr Schutzfenster (Kapitel 11). Auf einem neuen Handy schaltest du sie selbst wieder
+  ein.
 
 ### Umzug auf ein neues Handy
 
@@ -591,7 +593,7 @@ Nicht in der Sicherung:
    sie noch einmal aus.
 
 Ist die eigene Sicherung von Android im System eingeschaltet, enthält sie ebenfalls deine Wecker, Vorlagen und
-Einstellungen. Die Sicherungsdatei ist der Weg, den du selbst in der Hand hast.
+Einstellungen, aber nicht, was die Fernsteuerung darf. Die Sicherungsdatei ist der Weg, den du selbst in der Hand hast.
 
 ## 11. Fernsteuerung durch einen Assistenten
 

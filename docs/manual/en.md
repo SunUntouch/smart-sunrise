@@ -558,6 +558,7 @@ Not in the backup:
 
 - Sound files of your own. An alarm whose sound file is missing rings with the alarm sound of the system.
 - A running timer and the stopwatch.
+- What the remote control may do and its guard window (chapter 11). On a new phone, you switch it on again yourself.
 
 ### Move to a new phone
 
@@ -567,8 +568,8 @@ Not in the backup:
 4. Restore the backup. On an empty new phone, **Replace everything** takes over everything, also your settings.
 5. Check your alarms. If an alarm used a sound file of your own, copy that file to the new phone and choose it again.
 
-If Android's own backup is switched on in the system, it also includes your alarms, templates and settings. The
-backup file is the way you control yourself.
+If Android's own backup is switched on in the system, it also includes your alarms, templates and settings, but not what
+the remote control may do. The backup file is the way you control yourself.
 
 ## 11. Remote control by an assistant
 

@@ -19,7 +19,10 @@ import de.sununtouch.smartsunrise.data.AlarmDatabase
 import de.sununtouch.smartsunrise.data.AlarmLoss
 import de.sununtouch.smartsunrise.data.AlarmRepository
 import de.sununtouch.smartsunrise.data.KeepDamagedDatabase
+import de.sununtouch.smartsunrise.data.RemotePermissionsRepository
 import de.sununtouch.smartsunrise.data.SettingsRepository
+import de.sununtouch.smartsunrise.data.createRemotePermissionsStore
+import de.sununtouch.smartsunrise.data.isUpdateOfThisPhone
 import de.sununtouch.smartsunrise.data.settingsCorruptionHandler
 import de.sununtouch.smartsunrise.data.TemplateDatabase
 import de.sununtouch.smartsunrise.data.TemplateRepository
@@ -71,11 +74,22 @@ class AppContainer(context: Context) {
      * The file is set directly, as the DataStore helpers would resolve it in regular storage. A damaged file is replaced by
      * the defaults instead of failing every read, see [settingsCorruptionHandler].
      */
-    val settingsRepository by lazy {
+    private val settingsStore by lazy {
         val file = File(deviceProtectedContext.filesDir, "datastore/settings.preferences_pb")
+        PreferenceDataStoreFactory.create(corruptionHandler = settingsCorruptionHandler(file)) { file }
+    }
+
+    /** What the remote control may do, beside the settings in a file that no backup includes (smart-sunrise#170). */
+    private val remotePermissions by lazy {
+        val file = File(deviceProtectedContext.filesDir, "datastore/remote-permissions.preferences_pb")
+        RemotePermissionsRepository(createRemotePermissionsStore(file, settingsStore) { isUpdateOfThisPhone(appContext) })
+    }
+
+    val settingsRepository by lazy {
         SettingsRepository(
-            PreferenceDataStoreFactory.create(corruptionHandler = settingsCorruptionHandler(file)) { file },
+            settingsStore,
             externalRequestsDefault = defaultExternalRequests(isDebugBuild = BuildConfig.DEBUG),
+            remotePermissions = remotePermissions,
         )
     }
 

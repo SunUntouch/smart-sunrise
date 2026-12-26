@@ -53,6 +53,9 @@ version scheme existed.
 - Remote control: the notification about a skipped run no longer names a day that was skipped earlier
 - Remote control: stopping an alarm is reported as done only if the alarm does not ask for a task. A task switched off while
   the alarm was already running used to be overlooked
+- Remote control: what it may do and the guard window no longer move to another phone with Android's own backup, as the
+  backup file of the app has always left them out. On a new phone, the remote control starts switched off. An update keeps
+  your choice
 - Remote control: if its saved state is damaged, the log no longer holds the names and times of alarms from it
 - The stopwatch stands in the middle of an upright screen again, with its buttons at the bottom. The first lap moves the
   time to the top to make room for the laps

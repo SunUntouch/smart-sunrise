@@ -4,6 +4,9 @@
     Only alarms, templates and settings are included, so everything else is left out: the logs, the generated sounds,
     which are written again when needed, and the caches. The paths follow AppContainer.
 
+    Left out on purpose as well: datastore/remote-permissions.preferences_pb. What the remote control may do has to be
+    allowed on each phone anew, so nothing on another phone switches it on.
+
     The write-ahead log comes along, as it can hold changes not yet written into the database. Its index (-shm) is
     rebuilt by SQLite and stays out.
 -->
