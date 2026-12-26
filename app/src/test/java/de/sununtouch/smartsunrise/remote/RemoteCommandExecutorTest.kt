@@ -676,17 +676,47 @@ class RemoteCommandExecutorTest {
     // ---- Log ----
 
     @Test
-    fun theLogKeepsTheLastTwoHundredCommands() = runTest {
-        repeat(205) { run("state.snapshot", id = "log-$it") }
+    fun theLogKeepsTheLastFiftyReadingCommands() = runTest {
+        repeat(55) { run("state.snapshot", id = "log-$it") }
 
         val log = executor.log()
 
-        assertEquals(RemoteStateStore.MAX_LOG_ENTRIES, log.size)
+        assertEquals(RemoteStateStore.MAX_READ_ENTRIES, log.size)
         assertEquals("log-5", log.first().commandId)
-        assertEquals("log-204", log.last().commandId)
+        assertEquals("log-54", log.last().commandId)
         assertEquals("test", log.last().client)
         assertEquals("state.snapshot", log.last().op)
         assertEquals(RemoteStatus.DONE, log.last().status)
+    }
+
+    @Test
+    fun readingPushesNoChangeOutOfTheLog() = runTest {
+        val id = addAlarm()
+        run("alarm.update", mapOf("alarmId" to id, "name" to "Job"), id = "rename")
+        harness.settings = harness.settings.copy(remoteGuardHours = 12)
+        run("alarm.disable", mapOf("alarmId" to id), id = "close")
+
+        repeat(250) { run("state.snapshot", id = "read-$it") }
+        // Nor does what cannot be read at all, which nothing else limits.
+        repeat(250) { executor.execute("{") }
+
+        assertEquals(RemoteStatus.DONE, statusOf("rename")!!.status)
+        assertEquals(RemoteStatus.WAITING_FOR_PHONE, statusOf("close")!!.status)
+        executor.approve("close")
+        repeat(60) { run("state.snapshot") }
+        assertEquals(RemoteStatus.DONE, statusOf("close")!!.status)
+        assertEquals(listOf("rename", "close", "close"), executor.log().map { it.commandId }.filter { it == "rename" || it == "close" })
+    }
+
+    @Test
+    fun aCommandThatCannotBeReadIsLoggedWithItsOperation() = runTest {
+        run("alarm.disable", mapOf("alarmId" to "one"), id = "broken")
+        run("alarm.explode", id = "unknown")
+        executor.execute("""{"op":"alarm.delete"}""")
+
+        assertEquals(listOf("alarm.disable", "", "alarm.delete"), executor.log().map { it.op })
+        assertEquals(listOf("broken", "unknown", ""), executor.log().map { it.commandId })
+        assertTrue(executor.log().all { it.reason == RefusalReason.INVALID })
     }
 
     /** Reads as usual, but runs [between] once right after the first read, as if it came in just then. */

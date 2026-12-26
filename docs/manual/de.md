@@ -843,7 +843,7 @@ nicht rückgängig machen.
 
 Alle Befehle stehen im Protokoll der Fernsteuerung: Öffne die **Einstellungen**, dann **Fernsteuerung**, und tippe auf
 **Protokoll ansehen**. Jeder Eintrag zeigt die Zeit, wer den Befehl geschickt hat, was er wollte und was daraus wurde.
-Die App behält die letzten 200 Befehle. Die Brücke zeigt unter **Letzte Befehle** die letzten zehn.
+Die App behält die letzten 200 Änderungen und getrennt davon die letzten 50 Abfragen. Die Brücke zeigt unter **Letzte Befehle** die letzten zehn.
 
 ### Sicherheit und Datenschutz
 

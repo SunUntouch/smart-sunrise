@@ -33,7 +33,7 @@ data class PendingApproval(val command: RemoteCommand, val validUntil: Long, val
  * One line of the remote protocol log.
  *
  * @property at When the command was handled, in epoch milliseconds.
- * @property op The operation as written in the JSON, or empty if the command could not be read.
+ * @property op The operation as written in the JSON, or empty if it could not be read or is unknown.
  */
 data class RemoteLogEntry(
     val at: Long,
@@ -42,12 +42,19 @@ data class RemoteLogEntry(
     val op: String,
     val status: RemoteStatus,
     val reason: RefusalReason?,
-)
+) {
+    /**
+     * Whether the entry counts among the changing commands, which goes by the operation also for a refused command. One
+     * without a known operation counts as reading: it changed nothing, and as nothing limits how many of them come in,
+     * they must not push out a change (smart-sunrise#162).
+     */
+    val isChanging: Boolean get() = RemoteOp.fromWire(op)?.isChanging == true
+}
 
 /**
  * Keeps the state of the remote control in two JSON files in [directory], as the Room schema must not change:
  * `remote-state.json` (seen IDs, rate limit, undo data, waiting commands) and `remote-log.json` (the last
- * [MAX_LOG_ENTRIES] commands). A damaged file starts over empty. Not thread-safe; [RemoteCommandExecutor] calls it
+ * [MAX_CHANGE_ENTRIES] changing and the last [MAX_READ_ENTRIES] reading commands). A damaged file starts over empty. Not thread-safe; [RemoteCommandExecutor] calls it
  * under its lock.
  */
 class RemoteStateStore(private val directory: File) {
@@ -169,11 +176,19 @@ class RemoteStateStore(private val directory: File) {
         }
     }
 
-    /** Adds [entry] to the log, dropping the oldest entries beyond [MAX_LOG_ENTRIES]. */
+    /**
+     * Adds [entry] to the log, which stays one list in the order of time. Changing and reading commands each drop only the
+     * oldest of their own, so that no number of reads pushes out the trace of a change, which `command.status` needs too
+     * (smart-sunrise#162).
+     */
     fun appendLog(entry: RemoteLogEntry) {
-        val entries = (log() + entry).takeLast(MAX_LOG_ENTRIES)
+        var changes = 0
+        var reads = 0
+        val newestFirst = (log() + entry).asReversed().filter {
+            if (it.isChanging) ++changes <= MAX_CHANGE_ENTRIES else ++reads <= MAX_READ_ENTRIES
+        }
         val array = JSONArray(
-            entries.map {
+            newestFirst.asReversed().map {
                 JSONObject()
                     .put("at", it.at)
                     .put("id", it.commandId)
@@ -249,7 +264,10 @@ class RemoteStateStore(private val directory: File) {
         /** The file of the log, in the folder given. */
         const val LOG_FILE = "remote-log.json"
 
-        /** How many commands the log keeps. */
-        const val MAX_LOG_ENTRIES = 200
+        /** How many changing commands the log keeps. */
+        const val MAX_CHANGE_ENTRIES = 200
+
+        /** How many reading commands the log keeps, apart from the changing ones. */
+        const val MAX_READ_ENTRIES = 50
     }
 }

@@ -810,7 +810,7 @@ Stop, snooze and **Light off** on a running alarm show no such notification and 
 
 All commands are in the log of the remote control: open **Settings**, then **Remote control**, and tap **View log**.
 Each entry shows the time, who sent the command, what it wanted and what came of it. The app keeps the last 200
-commands. The bridge shows the last ten under **Last commands**.
+changes and, apart from them, the last 50 reads. The bridge shows the last ten under **Last commands**.
 
 ### Security and privacy
 

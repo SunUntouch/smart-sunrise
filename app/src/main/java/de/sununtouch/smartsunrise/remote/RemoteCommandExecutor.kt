@@ -86,8 +86,10 @@ class RemoteCommandExecutor(
                 RemoteResult(parsed.command.id, RemoteStatus.FAILED)
             }
         }
-        val command = (parsed as? ParsedCommand.Valid)?.command
-        log(result, command?.client.orEmpty(), command?.op?.wire.orEmpty())
+        when (parsed) {
+            is ParsedCommand.Invalid -> log(result, client = "", parsed.op)
+            is ParsedCommand.Valid -> log(result, parsed.command.client, parsed.command.op.wire)
+        }
         store.save()
         result
     }

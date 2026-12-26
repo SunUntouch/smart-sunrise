@@ -40,6 +40,55 @@ class RemoteStateStoreTest {
         }
     }
 
+    // ---- Changes and reads apart (smart-sunrise#162) ----
+
+    private fun entry(id: String, op: String, at: Long = 0) = RemoteLogEntry(at, id, "test", op, RemoteStatus.DONE, null)
+
+    @Test
+    fun theLogKeepsChangesAndReadsApartInTheirOrder() {
+        val store = RemoteStateStore(harness.directory)
+        repeat(210) {
+            store.appendLog(entry("change-$it", "alarm.enable", at = 2L * it))
+            store.appendLog(entry("read-$it", if (it % 2 == 0) "state.snapshot" else "command.status", at = 2L * it + 1))
+        }
+
+        val log = store.log()
+
+        assertEquals((10..209).map { "change-$it" }, log.map { it.commandId }.filter { it.startsWith("change") })
+        assertEquals((160..209).map { "read-$it" }, log.map { it.commandId }.filter { it.startsWith("read") })
+        assertEquals("in the order they came", log.sortedBy { it.at }, log)
+    }
+
+    @Test
+    fun anOperationThatCannotBeReadOrIsUnknownCountsAsReading() {
+        val store = RemoteStateStore(harness.directory)
+        store.appendLog(entry("change", "run.stop"))
+        repeat(300) { store.appendLog(entry("junk-$it", if (it % 2 == 0) "" else "alarm.explode")) }
+
+        assertEquals("change", store.log().first().commandId)
+        assertEquals(1 + RemoteStateStore.MAX_READ_ENTRIES, store.log().size)
+    }
+
+    @Test
+    fun aLogOfAnEarlierVersionIsKept() {
+        // 200 commands of all kinds in one list, as version 1.2.0 wrote them.
+        val old = (0 until 200).joinToString(",", "[", "]") {
+            val op = if (it % 2 == 0) "alarm.disable" else "state.snapshot"
+            """{"at":$it,"id":"old-$it","client":"claude","op":"$op","status":"refused","reason":"locked"}"""
+        }
+        logFile.writeText(old)
+        val store = RemoteStateStore(harness.directory)
+        assertEquals(200, store.log().size)
+
+        store.appendLog(entry("new", "state.snapshot", at = 200))
+
+        val log = store.log()
+        assertEquals(100, log.count { it.op == "alarm.disable" })
+        assertEquals(RefusalReason.LOCKED, log.first().reason)
+        assertEquals(RemoteStateStore.MAX_READ_ENTRIES, log.count { it.op == "state.snapshot" })
+        assertEquals("new", log.last().commandId)
+    }
+
     // ---- Damaged files (smart-sunrise#169) ----
 
     @Test
