@@ -1,5 +1,6 @@
 """Command lifecycle, waiting commands, rate limit and delete codes (clock injected)."""
 
+import time
 import unittest
 from unittest import mock
 
@@ -262,6 +263,99 @@ class ReadToolsTest(unittest.TestCase):
         service, _, _ = make_service()
         service.queue.enqueue("alarm.enable", {"alarmId": 65}, "claude")
         self.assertIn("claude alarm.enable", service.call("zhun", "protokoll", {"stunden": 1}))
+
+
+def _local_ms(day, hour, minute=0):
+    """Epoch milliseconds of a time in June 2026 in the local time zone, whichever the tests run in."""
+    return int(time.mktime((2026, 6, day, hour, minute, 0, 0, 0, -1)) * 1000)
+
+
+class OldStateTest(unittest.TestCase):
+    """An old state names its day, and a past run is never the next one (smart-sunrise#164)."""
+
+    def setUp(self):
+        self.service, self.clock, _ = make_service()
+        self.alarm = {**SNAPSHOT["alarms"][0], "nextRun": {"lightStart": _local_ms(18, 6), "alarmTime": _local_ms(18, 6, 30)}}
+
+    def _state(self, taken, *alarms, run=None):
+        self.clock.now = taken
+        self.service.queue.put_snapshot({"alarms": list(alarms or [self.alarm]), "run": run, "takenAt": taken})
+
+    def _call(self, tool, **args):
+        return self.service.call("claude", tool, args)
+
+    def test_state_of_today_shows_the_time_only(self):
+        self._state(_local_ms(18, 0, 1))
+        self.clock.now = _local_ms(18, 5)
+        for tool in ("wecker_liste", "naechster_wecker", "laufstatus"):
+            self.assertRegex(self._call(tool), r"^Stand: 00:01[. ]")
+        self.assertIn("Nächster Wecker: #65 Work – Weckzeit Do 18.06. 06:30, Lichtstart Do 18.06. 06:00",
+                      self._call("naechster_wecker"))
+        self.assertIn("(Stand: 00:01)", self._call("wecker_loeschen_vorschau", id=65))
+
+    def test_day_ends_at_local_midnight(self):
+        self._state(_local_ms(17, 23, 59))
+        self.clock.now = _local_ms(18, 0, 1)
+        for tool in ("wecker_liste", "naechster_wecker", "laufstatus"):
+            self.assertRegex(self._call(tool), r"^Stand: Mi 17\.06\. 23:59, gestern[. ]")
+
+    def test_old_state_names_day_and_age(self):
+        self._state(_local_ms(14, 7, 5))
+        self.clock.now = _local_ms(18, 5)
+        for tool in ("wecker_liste", "naechster_wecker", "laufstatus"):
+            self.assertRegex(self._call(tool), r"^Stand: So 14\.06\. 07:05, vor 4 Tagen[. ]")
+        self.assertIn("(Stand: So 14.06. 07:05, vor 4 Tagen)", self._call("wecker_loeschen_vorschau", id=65))
+
+    def test_past_run_is_never_the_next_one(self):
+        self._state(_local_ms(17, 22))
+        self.clock.now = _local_ms(18, 6, 30)
+        text = self._call("naechster_wecker")
+        self.assertNotIn("Nächster Wecker:", text)
+        self.assertIn("zu alt", text)
+        self.assertIn("#65 Work", text)
+        for text in (self._call("wecker_liste"), self._call("wecker_loeschen_vorschau", id=65)):
+            self.assertNotIn("nächster Lauf Do", text)
+            self.assertIn("Lauf Do 18.06. 06:30 ist vorbei", text)
+
+    def test_later_run_of_another_alarm_is_not_called_the_next_one(self):
+        # The alarm whose run is over may well ring again before the other one.
+        later = {**self.alarm, "id": 66, "name": "Trip", "nextRun": {"lightStart": None, "alarmTime": _local_ms(20, 9)}}
+        self._state(_local_ms(17, 22), self.alarm, later)
+        self.clock.now = _local_ms(18, 12)
+        text = self._call("naechster_wecker")
+        self.assertNotIn("Nächster Wecker:", text)
+        self.assertIn("#66 Trip", text)
+        self.assertIn("davor", text)
+
+    def test_running_alarm_of_an_old_state_is_not_reported_as_running(self):
+        run = {"alarmId": 65, "phase": "SNOOZED", "snoozeCount": 1, "snoozeUntil": _local_ms(18, 6, 39),
+               "taskRequired": False}
+        self._state(_local_ms(18, 6, 31), {**self.alarm, "nextRun": None}, run=run)
+        text = self._call("laufstatus")
+        self.assertIn("Wecker #65 läuft", text)
+        self.assertIn("schlummert bis 06:39", text)
+        self.clock.now = _local_ms(18, 6, 40)
+        text = self._call("laufstatus")
+        self.assertNotIn("#65 läuft", text)
+        self.assertIn("nicht bekannt", text)
+        self.clock.now = _local_ms(20, 6)
+        self.assertNotIn("#65 läuft", self._call("laufstatus"))
+        self.assertIn("bis Do 18.06. 06:39", self._call("laufstatus"))
+
+    def test_no_running_alarm_is_only_claimed_while_the_state_can_know(self):
+        self._state(_local_ms(18, 0, 1))
+        self.clock.now = _local_ms(18, 5, 59)
+        self.assertIn("Gerade läuft kein Wecker", self._call("laufstatus"))
+        self.clock.now = _local_ms(18, 6)  # the light was to start now, and no news came
+        self.assertNotIn("Gerade läuft kein Wecker", self._call("laufstatus"))
+        self.assertIn("nicht bekannt", self._call("laufstatus"))
+
+    def test_history_of_an_older_command_names_the_day(self):
+        self.clock.now = _local_ms(17, 23, 59)
+        record = self.service.queue.enqueue("alarm.enable", {"alarmId": 65}, "claude")
+        self.assertIn("  23:59 pending", self._call("befehl_status", id=record.id))
+        self.clock.now = _local_ms(18, 0, 5)
+        self.assertIn("  Mi 17.06. 23:59 pending", self._call("befehl_status", id=record.id))
 
 
 if __name__ == "__main__":

@@ -4,6 +4,7 @@ Each tool belongs to a group (1 read, 2 switch, 3 edit, 4 running alarm). A clie
 its groups (:data:`auth.CLIENT_GROUPS`).
 """
 
+import datetime
 import logging
 import re
 import threading
@@ -123,8 +124,37 @@ def fmt_time(epoch_ms, with_day=False):
     return f"{WEEKDAYS[t.tm_wday]} {time.strftime('%d.%m.', t)} {text}" if with_day else text
 
 
-def fmt_alarm(alarm):
-    """One line describing an alarm from a snapshot."""
+def _local_day(epoch_ms):
+    return datetime.date(*time.localtime(epoch_ms / 1000)[:3])
+
+
+def fmt_when(epoch_ms, now):
+    """Format a time, with its day unless it is today (in the server's local time zone)."""
+    return fmt_time(epoch_ms, _local_day(epoch_ms) != _local_day(now))
+
+
+def fmt_stand(snap, now):
+    """The time ``snap`` was taken, as "Stand: HH:MM"; one that is not from today also names its day and age."""
+    days = (_local_day(now) - _local_day(snap["takenAt"])).days
+    age = ", gestern" if days == 1 else f", vor {days} Tagen" if days > 1 else ""
+    return f"Stand: {fmt_when(snap['takenAt'], now)}{age}"
+
+
+def is_outdated(snap, now):
+    """Return whether ``snap`` cannot tell (any more) if an alarm runs now: it is not from today, or a light, an alarm or
+    the end of a snooze that it names has come since, which the phone would have reported."""
+    taken = snap["takenAt"]
+    if _local_day(taken) != _local_day(now):
+        return True
+    runs = [a["nextRun"] for a in snap["alarms"] if a["enabled"] and a.get("nextRun")]
+    times = [t for r in runs for t in (r.get("lightStart"), r["alarmTime"])]
+    if snap.get("run"):
+        times.append(snap["run"].get("snoozeUntil"))
+    return any(t is not None and taken < t <= now for t in times)
+
+
+def fmt_alarm(alarm, now):
+    """One line describing an alarm from a snapshot. A run that is over at ``now`` is not called the next one."""
     days = alarm.get("days") or []
     day_text = ",".join(WEEKDAYS[d - 1] for d in sorted(days)) if days else "einmalig"
     parts = [f"#{alarm['id']} {alarm.get('name') or '(ohne Name)'} {alarm.get('time')} {day_text}",
@@ -137,9 +167,13 @@ def fmt_alarm(alarm):
         parts.append(f"Sperre {alarm['lock']}")
     next_run = alarm.get("nextRun")
     if next_run:
-        parts.append(f"nächster Lauf {fmt_time(next_run['alarmTime'], True)}")
+        run_text = fmt_time(next_run["alarmTime"], True)
+        parts.append(f"nächster Lauf {run_text}" if next_run["alarmTime"] > now
+                     else f"Lauf {run_text} ist vorbei, der nächste ist nicht bekannt (Stand zu alt)")
     return ", ".join(parts)
 
+
+NEW_STATE_HINT = "wecker_liste mit frisch=true holt einen neuen Stand vom Handy."
 
 INSTRUCTIONS = "Fernsteuerung des Smart-Sunrise-Weckers. Nur Status done heißt ausgeführt."
 
@@ -263,16 +297,16 @@ class SunriseService:
         text = self.status_line(record)
         if record.snapshot and alarm_id is not None:
             alarm = next((a for a in record.snapshot["alarms"] if a["id"] == alarm_id), None)
-            text += "\nJetzt: " + (fmt_alarm(alarm) if alarm else f"Wecker #{alarm_id} gibt es nicht mehr")
+            text += "\nJetzt: " + (fmt_alarm(alarm, self.queue.clock()) if alarm else f"Wecker #{alarm_id} gibt es nicht mehr")
         return text
 
     def snapshot_text(self):
-        """The cached alarm list with "Stand: HH:MM", or a hint that none is known yet."""
-        snap = self.queue.snapshot
+        """The cached alarm list with its "Stand: ..." line, or a hint that none is known yet."""
+        snap, now = self.queue.snapshot, self.queue.clock()
         if snap is None:
             return "Noch kein Stand vom Handy bekannt. wecker_liste mit frisch=true holt einen."
-        lines = [f"Stand: {fmt_time(snap['takenAt'])} (vom Handy, kann veraltet sein)"]
-        lines += [fmt_alarm(a) for a in snap["alarms"]] or ["Keine Wecker."]
+        lines = [f"{fmt_stand(snap, now)} (vom Handy, kann veraltet sein)"]
+        lines += [fmt_alarm(a, now) for a in snap["alarms"]] or ["Keine Wecker."]
         return "\n".join(lines)
 
 
@@ -294,33 +328,49 @@ def _wecker_liste(service, client, args):
 
 
 def _naechster_wecker(service, client, args):
-    snap = service.queue.snapshot
+    snap, now = service.queue.snapshot, service.queue.clock()
     if snap is None:
         return service.snapshot_text()
-    runs = [a for a in snap["alarms"] if a.get("enabled") and a.get("nextRun")]
+    stand = fmt_stand(snap, now)
+    runs = sorted((a for a in snap["alarms"] if a["enabled"] and a.get("nextRun")),
+                  key=lambda a: a["nextRun"]["alarmTime"])
     if not runs:
-        return f"Stand: {fmt_time(snap['takenAt'])}. Kein Wecker ist eingeschaltet."
-    alarm = min(runs, key=lambda a: a["nextRun"]["alarmTime"])
-    light = alarm["nextRun"].get("lightStart")
-    light_text = f"Lichtstart {fmt_time(light, True)}" if light else "ohne Licht"
-    return (f"Stand: {fmt_time(snap['takenAt'])}. Nächster Wecker: #{alarm['id']} {alarm.get('name') or ''} – "
-            f"Weckzeit {fmt_time(alarm['nextRun']['alarmTime'], True)}, {light_text}.")
+        return f"{stand}. Kein Wecker ist eingeschaltet."
+    ahead = [a for a in runs if a["nextRun"]["alarmTime"] > now]
+    if len(ahead) == len(runs):
+        return f"{stand}. Nächster Wecker: {_run_text(ahead[0])}."
+    # An alarm whose known run is over may ring again before every other one, so none of them is "the next".
+    past = ", ".join(f"#{a['id']} {a['name']} ({fmt_time(a['nextRun']['alarmTime'], True)})"
+                     for a in runs if a not in ahead)
+    text = f"{stand}. Der Stand ist zu alt, um den nächsten Wecker zu nennen. Schon vorbei: {past}. "
+    if ahead:
+        text += f"Später bekannt ist {_run_text(ahead[0])}, davor kann aber ein anderer Wecker klingeln. "
+    return text + NEW_STATE_HINT
+
+
+def _run_text(alarm):
+    run = alarm["nextRun"]
+    light_text = f"Lichtstart {fmt_time(run['lightStart'], True)}" if run.get("lightStart") else "ohne Licht"
+    return f"#{alarm['id']} {alarm['name']} – Weckzeit {fmt_time(run['alarmTime'], True)}, {light_text}"
 
 
 def _laufstatus(service, client, args):
-    snap = service.queue.snapshot
+    snap, now = service.queue.snapshot, service.queue.clock()
     if snap is None:
         return service.snapshot_text()
-    run = snap.get("run")
+    stand, run, outdated = fmt_stand(snap, now), snap.get("run"), is_outdated(snap, now)
+    unknown = f" Ob jetzt ein Wecker läuft, ist nicht bekannt, der Stand ist zu alt. {NEW_STATE_HINT}"
     if not run:
-        return f"Stand: {fmt_time(snap['takenAt'])}. Gerade läuft kein Wecker."
-    text = (f"Stand: {fmt_time(snap['takenAt'])}. Wecker #{run['alarmId']} läuft, Phase {run.get('phase')}, "
-            f"{run.get('snoozeCount', 0)}× geschlummert")
+        return f"{stand}. " + ("Zu dieser Zeit lief kein Wecker." + unknown if outdated
+                               else "Gerade läuft kein Wecker.")
+    text = f"{stand}. " + (f"Zu dieser Zeit lief Wecker #{run['alarmId']}" if outdated
+                           else f"Wecker #{run['alarmId']} läuft")
+    text += f", Phase {run['phase']}, {run['snoozeCount']}× geschlummert"
     if run.get("snoozeUntil"):
-        text += f", schlummert bis {fmt_time(run['snoozeUntil'])}"
-    if run.get("taskRequired"):
+        text += f", schlummert bis {fmt_when(run['snoozeUntil'], now)}"
+    if run["taskRequired"]:
         text += ", zum Beenden ist eine Aufgabe am Handy nötig"
-    return text + "."
+    return text + "." + (unknown if outdated else "")
 
 
 def _befehl_status(service, client, args):
@@ -328,7 +378,9 @@ def _befehl_status(service, client, args):
     if record is None:
         return f"Befehl {args['id']} ist dem Server nicht bekannt (nie gestellt oder schon vergessen)."
     lines = [service.status_line(record), "Verlauf:"]
-    lines += [f"  {fmt_time(at)} {status}" + (f" ({reason})" if reason else "") for at, status, reason in record.history]
+    now = service.queue.clock()
+    lines += [f"  {fmt_when(at, now)} {status}" + (f" ({reason})" if reason else "")
+              for at, status, reason in record.history]
     if record.status == "waiting_for_phone" and not service.queue.outcome_unknown(record):
         question = service.queue.open_status_question(record.id)
         if question is None:
@@ -361,7 +413,8 @@ def _wecker_anlegen(service, client, args):
     record = service.send(client, "alarm.create", _edit_args(args))
     text = service.status_line(record)
     if record.snapshot:
-        text += "\n" + "\n".join(fmt_alarm(a) for a in record.snapshot["alarms"])
+        now = service.queue.clock()
+        text += "\n" + "\n".join(fmt_alarm(a, now) for a in record.snapshot["alarms"])
     return text
 
 
@@ -372,9 +425,10 @@ def _wecker_aendern(service, client, args):
 
 def _wecker_loeschen_vorschau(service, client, args):
     alarm_id = args["id"]
-    snap = service.queue.snapshot
+    snap, now = service.queue.snapshot, service.queue.clock()
     alarm = next((a for a in snap["alarms"] if a["id"] == alarm_id), None) if snap else None
-    what = fmt_alarm(alarm) + f" (Stand {fmt_time(snap['takenAt'])})" if alarm else f"Wecker #{alarm_id} (nicht im Stand)"
+    what = (f"{fmt_alarm(alarm, now)} ({fmt_stand(snap, now)})" if alarm
+            else f"Wecker #{alarm_id} (nicht im Stand)")
     code = service.queue.new_delete_code(alarm_id, client)
     return (f"Löschen von {what}. Bestätigungscode: {code} (einmalig, 2 Minuten gültig). "
             "Erst nach Rückfrage beim Menschen mit wecker_loeschen_bestaetigen senden.")
@@ -391,10 +445,11 @@ def _wecker_loeschen_bestaetigen(service, client, args):
 
 
 TOOLS = [
-    Tool("wecker_liste", 1, "Liste der Wecker aus dem letzten Stand des Handys, mit „Stand: HH:MM“. frisch=true "
-         "holt zuerst einen neuen Stand vom Handy (dauert einige Sekunden).",
+    Tool("wecker_liste", 1, "Liste der Wecker aus dem letzten Stand des Handys, mit „Stand: HH:MM“ (nicht von "
+         "heute: mit Tag und Alter). frisch=true holt zuerst einen neuen Stand vom Handy (dauert einige Sekunden).",
          _schema({"frisch": {"type": "boolean"}}), _wecker_liste),
-    Tool("naechster_wecker", 1, "Nächster eingeschalteter Wecker mit Weckzeit und Lichtstart (aus dem letzten Stand).",
+    Tool("naechster_wecker", 1, "Nächster eingeschalteter Wecker mit Weckzeit und Lichtstart (aus dem letzten Stand). "
+         "Ist der Stand dafür zu alt, steht das in der Antwort.",
          _schema(), _naechster_wecker),
     Tool("laufstatus", 1, "Ob gerade ein Wecker läuft (Licht, klingelt, schlummert), aus dem letzten Stand.",
          _schema(), _laufstatus),
