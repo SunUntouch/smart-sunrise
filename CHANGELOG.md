@@ -97,6 +97,8 @@ version scheme existed.
   a short message tells. It used to silence the alarm. Snoozing does nothing before the alarm has rung
 - A one-time alarm that is set again for its own time while it rings, by another app or by switching it off and on, stays on
   for the next day. Stopping used to switch it off
+- Remote control: undoing a new time while the alarm already rings or shows its light at that time brings the old time back.
+  A one-time alarm used to be switched off by the stop, and stayed silent at the old time
 - A new time set while a one-time alarm rings is also kept if you snooze after that and the phone ends the app or is off
   meanwhile
 

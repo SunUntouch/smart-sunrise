@@ -270,6 +270,52 @@ class RemoteUndoTest {
         assertEquals("Work", repository.get(id)!!.name)
     }
 
+    // ---- During a run at the time that the command has set ----
+
+    @Test
+    fun undoingAnEarlierTimeDuringItsRunRingsAtTheOldTime() = runTest {
+        for (phase in listOf(CurrentRun.LIGHT, CurrentRun.RINGING, CurrentRun.SNOOZED)) {
+            for (days in listOf(emptySet(), DayOfWeek.entries.toSet())) {
+                h.now = h.now.withHour(6).withMinute(0)
+                val id = daily { it.copy(time = LocalTime.of(8, 0), repeatDays = days) }
+                run("alarm.update", mapOf("alarmId" to id, "time" to "07:00"), "earlier$id")
+                val wakeAt = repository.get(id)!!.plannedWakeAt!!
+                h.now = if (phase == CurrentRun.LIGHT) h.now.withMinute(45) else h.now.withHour(7).withMinute(1)
+                h.runPort.running = CurrentRun(id, phase)
+                h.controller.onRunStarted(id, wakeAt)
+                if (phase == CurrentRun.SNOOZED) h.controller.onRunSnoozed(id)
+
+                assertEquals(UndoResult.UNDONE, h.executor.undo("earlier$id"))
+                h.runPort.running = null
+                h.controller.onRunDismissed(id, repository.get(id)!!.snoozedUntil ?: wakeAt)
+
+                val undone = repository.get(id)!!
+                assertEquals("on after $phase $days", true, undone.enabled)
+                assertEquals("$phase $days", h.now.withHour(8).withMinute(0).toInstant(), undone.plannedWakeAt)
+            }
+        }
+    }
+
+    @Test
+    fun undoingSwitchingOffOrDeletingDuringTheLightRingsOnceMoreAndNoMore() = runTest {
+        for (op in listOf("alarm.disable", "alarm.delete")) {
+            h.now = h.now.withHour(6).withMinute(50)
+            // The task keeps the run going, which rings at 07:00 as well.
+            val id = daily { it.copy(repeatDays = emptySet(), dismissTask = DismissTask(DismissTaskKind.MATH)) }
+            val wakeAt = repository.get(id)!!.plannedWakeAt!!
+            h.runPort.running = CurrentRun(id, CurrentRun.LIGHT, needsTask = true)
+            run(op, mapOf("alarmId" to id), op)
+
+            assertEquals(UndoResult.UNDONE, h.executor.undo(op))
+            assertEquals(true, repository.get(id)!!.enabled)
+            assertEquals(wakeAt, repository.get(id)!!.plannedWakeAt)
+
+            h.now = h.now.withHour(7).withMinute(1)
+            h.controller.onRunDismissed(id, wakeAt)
+            assertEquals("off after its run", false, repository.get(id)!!.enabled)
+        }
+    }
+
     // ---- Commands that stop the run in progress, which the service settles only after the answer ----
 
     /** Lets the service settle the run of [alarm] at [wakeAt] that the command before stopped, and undoes the command after a restart. */

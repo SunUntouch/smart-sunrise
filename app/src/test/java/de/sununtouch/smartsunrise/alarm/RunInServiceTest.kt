@@ -279,6 +279,83 @@ class RunInServiceTest {
         assertRingsAt(id, planned)
     }
 
+    /** The system alarm at the start of the light of the new time comes in, which is due at once if that time is near. */
+    private fun newLightComesIn(id: Long) {
+        val oldRun = store.activeRun.value
+        run(id, NextAlarmCalculator.next(stored(id), ZonedDateTime.now()))
+        repeat(20) {
+            deliverStartedIntents()
+            shadowOf(Looper.getMainLooper()).idle()
+            Thread.sleep(STEP_MILLIS)
+        }
+        assertEquals("the old run goes on", oldRun, store.activeRun.value)
+    }
+
+    private fun ringThenMove(snoozeMinutes: Int = 10): Long {
+        val id = runBlocking { app.container.alarmRepository.add(alarm(minutesAhead = 0).copy(snoozeMinutes = snoozeMinutes)) }
+        run(id, ScheduledWake(Instant.now()))
+        waitForPhase(RunPhase.RINGING)
+        moveBy(id, HALF_AN_HOUR)
+        return id
+    }
+
+    @Test
+    fun `a new time stays after a stop when its light was due while the old run still rang`() {
+        val id = ringThenMove()
+        val moved = stored(id).plannedWakeAt!!
+
+        newLightComesIn(id)
+        SunriseService.stop(app, id)
+
+        waitUntil("the end of the run") { store.runningAlarmId.value == null }
+        assertRingsAt(id, moved)
+    }
+
+    @Test
+    fun `a new time stays after a snooze when its light was due while the old run still rang`() {
+        val id = ringThenMove()
+        val moved = stored(id).plannedWakeAt!!
+
+        newLightComesIn(id)
+        SunriseService.snooze(app, id)
+        waitUntil("the snooze") { store.runningAlarm.value?.status?.isSnoozed == true }
+        SunriseService.stop(app, id)
+
+        waitUntil("the end of the run") { store.runningAlarmId.value == null }
+        assertRingsAt(id, moved)
+    }
+
+    @Test
+    fun `a new time stays after the task when its light was due while the old light was still on`() {
+        val id = startLight(alarm(minutesAhead = 10).copy(dismissTask = DismissTask(DismissTaskKind.MATH)))
+        moveBy(id, 5)
+        val moved = stored(id).plannedWakeAt!!
+        waitUntil("the change to arrive") { shadowOf(app).peekNextStartedService() == null }
+
+        newLightComesIn(id)
+        SunriseService.stopAfterTask(app, id)
+
+        waitUntil("the end of the run") { store.runningAlarmId.value == null }
+        assertRingsAt(id, moved)
+    }
+
+    @Test
+    fun `an alarm snoozes although the clock was set back while it rings`() {
+        val id = runBlocking { app.container.alarmController.create(alarm(minutesAhead = 5).copy(snoozeMinutes = 10)) }
+        // Set again, so that the alarm remembers its time.
+        runBlocking { app.container.alarmController.setEnabled(id, true) }
+        val wakeAt = stored(id).plannedWakeAt!!
+        // Only the service has seen the clock at the wake-up time, which lies ahead for everything else.
+        clockJump = Duration.ofMinutes(6)
+        run(id, ScheduledWake(wakeAt))
+        waitForPhase(RunPhase.RINGING)
+
+        SunriseService.snooze(app, id)
+
+        waitUntil("the snooze") { store.runningAlarm.value?.status?.isSnoozed == true }
+        assertRingsAt(id, stored(id).snoozedUntil!!)
+    }
+
     @Test
     fun `a new time set while ringing survives the end of the app during the snooze`() {
         val id = runBlocking { app.container.alarmRepository.add(alarm(minutesAhead = 0).copy(snoozeMinutes = 10)) }

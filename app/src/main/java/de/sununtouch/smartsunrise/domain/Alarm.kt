@@ -15,9 +15,10 @@ import java.time.ZonedDateTime
  * @property snoozeMinutes Snooze duration. Zero disables snoozing.
  * @property snoozedUntil Pending snooze wake-up time, if any.
  * @property plannedWakeAt Wake-up time of the planned run, used to detect a run that was missed.
- * @property wakeAtAfterRun Wake-up time that was set while a run of this alarm was in progress, and that the end of that run
- *   must leave on, see [staysOnAfter]. Null without such a run. Once the moment has come it means nothing any more, so a
- *   value left behind by a run that never ended does no harm.
+ * @property wakeAtAfterRun Wake-up time that somebody last set this alarm for, by a time, days, the switch or an undo. The end
+ *   of a run at another time must leave it on, see [staysOnAfter]. Mostly no such run is in progress, and it is the planned
+ *   run then. Null for a new alarm, which has had no run yet, and after the end of a run. Once the moment has come it means
+ *   nothing any more, so nobody has to clear it.
  * @property unansweredRuns How many runs in a row ended without any reaction from the user.
  * @property deleteAfterRinging Whether the alarm removes itself once a run has finally ended.
  * @property lock What the alarm is protected from, see [AlarmLock].
@@ -88,12 +89,12 @@ data class Alarm(
     val canSnooze: Boolean
         get() = snoozeMinutes > 0 && (snoozeLimit == 0 || snoozeCount < snoozeLimit)
 
-    /** Whether this alarm got a time during its run that is still ahead at [now], see [wakeAtAfterRun]. */
+    /** Whether the time that this alarm was last set for is still ahead at [now], see [wakeAtAfterRun]. */
     fun isSetBeyondRun(now: Instant): Boolean = enabled && wakeAtAfterRun?.isAfter(now) == true
 
     /**
-     * Whether the end of the run at [wakeAt] leaves this alarm on for the time that was set meanwhile, see [wakeAtAfterRun].
-     * New days during the light may leave the run in progress the next one, which then ends as usual.
+     * Whether the end of the run at [wakeAt] leaves this alarm on, as it was set for another time that is still ahead, see
+     * [wakeAtAfterRun]. New days during the light may leave the run in progress the next one, which then ends as usual.
      */
     fun staysOnAfter(wakeAt: Instant, now: Instant): Boolean = isSetBeyondRun(now) && wakeAtAfterRun != wakeAt
 

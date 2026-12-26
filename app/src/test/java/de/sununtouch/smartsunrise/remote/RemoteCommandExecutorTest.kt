@@ -140,7 +140,8 @@ class RemoteCommandExecutorTest {
 
         val after = repository.get(id)!!
         assertEquals(LocalTime.of(6, 45), after.time)
-        assertEquals(before.copy(time = after.time, plannedWakeAt = after.plannedWakeAt), after)
+        val planned = after.plannedWakeAt
+        assertEquals(before.copy(time = after.time, plannedWakeAt = planned, wakeAtAfterRun = planned), after)
     }
 
     @Test
@@ -609,6 +610,8 @@ class RemoteCommandExecutorTest {
 
     private suspend fun assertUndoRestoresExactly(op: String, args: (Long) -> Map<String, Any?>) {
         val id = addAlarm()
+        // Set once more, as an undone time counts as set and is remembered (Alarm.wakeAtAfterRun), unlike that of a new alarm.
+        harness.controller.setEnabled(id, true)
         val before = harness.fingerprint()
         val alarm = repository.get(id)
 
