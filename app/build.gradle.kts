@@ -1,4 +1,5 @@
 import java.util.Properties
+import org.gradle.api.tasks.testing.logging.TestExceptionFormat
 
 plugins {
     alias(libs.plugins.android.application)
@@ -165,6 +166,8 @@ android {
         unitTests.all {
             // Robolectric accesses JDK internals that recent JDKs no longer expose by default.
             it.jvmArgs("--add-opens=java.base/jdk.internal.access=ALL-UNNAMED")
+            // The CI keeps only its log: without the message a test that fails once in a while cannot be traced.
+            it.testLogging.exceptionFormat = TestExceptionFormat.FULL
             // ManualTest reads the user manual, which is no source of the app: without this input a change of the
             // text alone would leave the test task up to date (or take it from the build cache) and skip the test.
             it.inputs.dir(rootProject.layout.projectDirectory.dir("docs/manual"))

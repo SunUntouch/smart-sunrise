@@ -1,4 +1,5 @@
 import java.util.Properties
+import org.gradle.api.tasks.testing.logging.TestExceptionFormat
 
 plugins {
     alias(libs.plugins.android.application)
@@ -158,6 +159,8 @@ android {
         unitTests.all {
             // Robolectric accesses JDK internals that recent JDKs no longer expose by default.
             it.jvmArgs("--add-opens=java.base/jdk.internal.access=ALL-UNNAMED")
+            // The CI keeps only its log: without the message a test that fails once in a while cannot be traced.
+            it.testLogging.exceptionFormat = TestExceptionFormat.FULL
             // The contract test reads the shared example files, which are no source of this module.
             it.inputs.dir(rootProject.layout.projectDirectory.dir("docs/remote-protocol/examples"))
                 .withPropertyName("protocolExamples")
