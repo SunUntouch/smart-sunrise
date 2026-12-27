@@ -58,6 +58,7 @@ class ServiceEndTest {
     @After
     fun tearDown() {
         controller?.destroy()
+        app.finishPlanning()
     }
 
     private fun idle() = shadowOf(Looper.getMainLooper()).idle()

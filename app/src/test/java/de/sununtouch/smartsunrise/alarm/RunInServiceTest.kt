@@ -74,6 +74,7 @@ class RunInServiceTest {
     @After
     fun tearDown() {
         service?.destroy()
+        app.finishPlanning()
         app.container.alarmLoss.close()
     }
 

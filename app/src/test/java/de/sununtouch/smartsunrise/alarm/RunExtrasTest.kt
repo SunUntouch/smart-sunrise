@@ -58,6 +58,7 @@ class RunExtrasTest {
     @After
     fun tearDown() {
         service?.destroy()
+        app.finishPlanning()
         setZonePlaces(null)
         Thread.setDefaultUncaughtExceptionHandler(handlerBefore)
     }
