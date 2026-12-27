@@ -19,6 +19,10 @@ version scheme existed.
   alarm has one, and the alarm rings at the new time only. If it is already ringing, it goes on until you stop it
 - A repeating alarm rings on the next day even if the phone kills the app while it rings. It stayed silent until the app
   was opened
+- A repeating alarm that is moved by a few minutes while it rings, and that nobody stops, rings at its new time. It waited
+  for the end of the pause before ringing again
+- A one-time alarm that is renamed or otherwise changed while it rings no longer rings again on the next day if the phone
+  ends the app at that moment. It goes on ringing instead
 - An alarm rings even if the phone cannot read it from its storage at that moment: at its time, with the system sound and
   without light. The app used to end instead. Stopping, snoozing and ringing again work then as well
 - A backup file with an impossible date, in a game record or a skipped day, no longer makes the settings or the alarms

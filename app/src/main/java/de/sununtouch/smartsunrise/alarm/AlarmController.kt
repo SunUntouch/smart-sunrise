@@ -187,6 +187,10 @@ class AlarmController(
      *
      * With a new time or new days, a run in its light ends, see [RunControl.alarmMoved]. A ringing one goes on, and
      * ending it keeps the new time, see [onRunDismissed] (smart-sunrise#145).
+     *
+     * A one-time alarm that rings and keeps its time stays planned for the run in progress. Planned for the next day, it
+     * would ring once more then if the app ended before the run does, and the run itself would count as outdated and not
+     * come back (smart-sunrise#193).
      */
     suspend fun update(id: Long, change: (Alarm) -> Alarm): Unit = planning {
         val stored = repository.get(id) ?: return@planning
@@ -200,12 +204,23 @@ class AlarmController(
         AppLog.i(TAG, "Alarm $id changed: ${changed.time}, days ${changed.repeatDays.size}, ${if (changed.enabled) "on" else "off"}")
         val from = NextAlarmCalculator.replanFrom(stored, changed, now())
         val isSetAnew = !stored.enabled || !changed.hasTimingOf(stored)
-        storeAndPlan(if (isSetAnew) changed.setAnew(from) else changed, from)
+        if (!isSetAnew && changed.enabled && stored.isRingingForGood()) {
+            repository.update(changed)
+        } else {
+            storeAndPlan(if (isSetAnew) changed.setAnew(from) else changed, from)
+        }
         // A snooze waiting in the service belongs to the old state, and stopping it would settle the new one.
         runControl.abandonSnooze(id)
         if (!changed.hasTimingOf(stored)) {
             repository.get(id)?.takeIf { it.enabled }?.plannedWakeAt?.let { runControl.alarmMoved(id, it) }
         }
+    }
+
+    /** Whether this one-time alarm rings right now and has no run after that. */
+    private fun Alarm.isRingingForGood(): Boolean {
+        val current = now().toInstant()
+        val hasBegun = plannedWakeAt?.isAfter(current) == false
+        return repeatDays.isEmpty() && hasBegun && !isSetBeyondRun(current) && runControl.isRunning(id)
     }
 
     /**
@@ -422,7 +437,8 @@ class AlarmController(
     /**
      * Handles a run that rang out without any reaction. It rings again after the pause as long as its
      * repeats allow it, otherwise it ends like a stopped run. A one-time alarm set anew during the run does not repeat the
-     * old time, as the stored alarm has room for one of the two only, and the new time must not get lost.
+     * old time, as the stored alarm has room for one of the two only, and the new time must not get lost. A repeating alarm
+     * set for a time before the end of the pause rings at that time instead (smart-sunrise#193).
      *
      * @param startedAs See [onRunDismissed].
      * @return Whether the alarm will ring again. If not, the user has missed this alarm.
@@ -430,7 +446,9 @@ class AlarmController(
     suspend fun onRunUnanswered(id: Long, wakeAt: Instant, startedAs: Alarm? = null): Boolean = planning {
         val read = repository.readForRinging(id)
         val alarm = if (read.isUnreadable) startedAs ?: standInFor(id, wakeAt) else read.alarm ?: return@planning false
-        if (alarm.repeatDays.isEmpty() && alarm.staysOnAfter(wakeAt, now().toInstant())) {
+        val pauseEnd = now().toInstant().plus(Duration.ofMinutes(alarm.ringing.pauseMinutes.toLong()))
+        val comesBeforePauseEnd = alarm.wakeAtAfterRun?.isAfter(pauseEnd) == false
+        if ((alarm.repeatDays.isEmpty() || comesBeforePauseEnd) && alarm.staysOnAfter(wakeAt, now().toInstant())) {
             onRunDismissed(id, wakeAt, startedAs)
             return@planning true
         }
@@ -439,9 +457,8 @@ class AlarmController(
             return@planning false
         }
 
-        val pause = Duration.ofMinutes(alarm.ringing.pauseMinutes.toLong())
         val paused = alarm.copy(
-            snoozedUntil = now().toInstant().plus(pause),
+            snoozedUntil = pauseEnd,
             unansweredRuns = alarm.unansweredRuns + 1,
         )
         if (read.isUnreadable) planUnread(paused) else storeAndPlan(paused, evenUnsaved = true)

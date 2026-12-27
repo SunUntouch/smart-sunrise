@@ -244,6 +244,70 @@ class AlarmControllerTest {
         assertPlanned(id, at(7, 30))
     }
 
+    @Test
+    fun `a repeating alarm moved into its pause rings at the new time instead of after the pause`() = runTest {
+        val (id, startedAs) = ringing(alarm(setOf(DayOfWeek.MONDAY)).copy(ringing = ringing(repeats = 2)))
+        controller.update(id) { it.copy(time = LocalTime.of(7, 8)) }
+        now = at(7, 5)
+
+        assertTrue(controller.onRunUnanswered(id, at(7).toInstant(), startedAs))
+
+        assertPlanned(id, at(7, 8))
+    }
+
+    @Test
+    fun `a repeating alarm moved behind its pause rings after the pause and at the new time`() = runTest {
+        val (id, startedAs) = ringing(alarm(setOf(DayOfWeek.MONDAY)).copy(ringing = ringing(repeats = 2)))
+        controller.update(id) { it.copy(time = LocalTime.of(7, 30)) }
+        now = at(7, 5)
+
+        assertTrue(controller.onRunUnanswered(id, at(7).toInstant(), startedAs))
+        assertPlanned(id, at(7, 10))
+        now = at(7, 11)
+        controller.onRunDismissed(id, at(7, 10).toInstant(), startedAs)
+
+        assertPlanned(id, at(7, 30))
+    }
+
+    @Test
+    fun `a one-time alarm renamed while it rings is not planned for the next day`() = runTest {
+        val (id, startedAs) = ringing(alarm())
+        runControl.running = id
+
+        controller.update(id) { it.copy(name = "Job") }
+
+        assertEquals("Job", repository.get(id)?.name)
+        // The run in progress, so that Android brings it back after ending the app, and a backup knows that it began.
+        assertPlanned(id, at(7))
+        controller.onRunDismissed(id, at(7).toInstant(), startedAs)
+        assertOver(id)
+    }
+
+    @Test
+    fun `a one-time alarm renamed while it rings goes on ringing when the app was ended`() = runTest {
+        val (id, _) = ringing(alarm())
+        runControl.running = id
+        controller.update(id) { it.copy(name = "Job") }
+        runControl.running = null
+        now = at(7, 5)
+
+        controller.rescheduleAll()
+
+        assertPlanned(id, at(7, 5).plusSeconds(5))
+    }
+
+    @Test
+    fun `a moved one-time alarm renamed while it rings keeps the new time`() = runTest {
+        val (id, startedAs) = ringing(alarm())
+        runControl.running = id
+        controller.update(id) { it.copy(time = LocalTime.of(7, 30)) }
+        controller.update(id) { it.copy(name = "Job") }
+
+        controller.onRunDismissed(id, at(7).toInstant(), startedAs)
+
+        assertPlanned(id, at(7, 30))
+    }
+
     /** The end of the run at [wakeAt] after Android ended the app, so that all the run knows is the alarm as stored now. */
     private suspend fun dismissRestarted(id: Long, wakeAt: ZonedDateTime) =
         controller.onRunDismissed(id, wakeAt.toInstant(), repository.get(id))
