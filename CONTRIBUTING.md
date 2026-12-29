@@ -2,19 +2,17 @@
 
 **English** · [Deutsch](#beitragen)
 
-Thanks for your interest in Smart Sunrise. Bug reports and ideas are very welcome; **pull requests are not accepted**.
-Smart Sunrise is maintained by one person in their spare time, every line is reviewed by hand, and an alarm clock
-has to be reliable. Reviewing outside code, more and more of it machine-generated, would take more time than the
-project has. So:
+Thanks for your interest in Smart Sunrise. Bug reports, ideas and **pull requests are very welcome**.
+Smart Sunrise is maintained by one person in their spare time, so an answer can take a while.
 
 - **Bugs and ideas:** open an issue with the [bug report](.github/ISSUE_TEMPLATE/bug_report.yml) or the
   [feature request](.github/ISSUE_TEMPLATE/feature_request.yml) form. A clear description, the app version and the
   Android version help most; a proposed fix in words is welcome too.
 - **Security problems:** report them privately, as described in the [security policy](SECURITY.md).
 - **Translations:** a new language is welcome, see [Translating](#translating).
-- **Your own changes:** the license allows forks. The notes below explain how to build, test and release.
-
-Pull requests on GitHub are limited to collaborators.
+- **Pull requests:** small fixes can come directly. For anything bigger, please open an issue first, so that nobody works
+  in vain. An alarm clock has to be reliable, so please say what you tested. AI help is fine, as long as you understand
+  and have tested the change. The notes below explain how to build and test.
 
 ### Translating
 
@@ -37,10 +35,8 @@ translates in vain.
 
 [English](#contributing) · **Deutsch**
 
-Danke für dein Interesse an Smart Sunrise. Fehlermeldungen und Ideen sind sehr willkommen, **Pull Requests werden
-nicht angenommen**. Smart Sunrise wird von einer Person in der Freizeit gepflegt, jede Zeile wird von Hand geprüft,
-und ein Wecker muss sich verlassen lassen. Fremden Code zu prüfen, zunehmend maschinell erzeugten, würde mehr Zeit
-kosten, als das Projekt hat. Deshalb:
+Danke für dein Interesse an Smart Sunrise. Fehlermeldungen, Ideen und **Pull Requests sind sehr willkommen**.
+Smart Sunrise wird von einer Person in der Freizeit gepflegt, eine Antwort kann also etwas dauern.
 
 - **Fehler und Ideen:** ein Issue mit dem Formular [Fehlerbericht](.github/ISSUE_TEMPLATE/bug_report.yml) oder
   [Funktionswunsch](.github/ISSUE_TEMPLATE/feature_request.yml) öffnen. Am meisten helfen eine klare Beschreibung,
@@ -48,10 +44,10 @@ kosten, als das Projekt hat. Deshalb:
 - **Sicherheitsprobleme:** bitte nicht öffentlich, sondern wie in der [Sicherheitsrichtlinie](SECURITY.md)
   beschrieben melden.
 - **Übersetzungen:** Eine neue Sprache ist willkommen, siehe [Übersetzen](#übersetzen).
-- **Eigene Änderungen:** Die Lizenz erlaubt Forks. Die Hinweise unten (auf Englisch) erklären Bauen, Testen und
-  Veröffentlichen.
-
-Pull Requests sind auf GitHub auf Mitwirkende (Collaborators) beschränkt.
+- **Pull Requests:** Kleine Korrekturen gern direkt. Bei Größerem bitte zuerst ein Issue öffnen, damit niemand umsonst
+  arbeitet. Auf einen Wecker muss man sich verlassen können: Schreib deshalb bitte dazu, was du getestet hast. KI-Hilfe
+  ist in Ordnung, solange du die Änderung verstehst und getestet hast. Die Hinweise unten (auf Englisch) erklären Bauen
+  und Testen.
 
 ### Übersetzen
 
@@ -73,7 +69,7 @@ dem Formular [Funktionswunsch](.github/ISSUE_TEMPLATE/feature_request.yml) und n
 
 ---
 
-The rest of this file is for building and changing the app, in a fork or by the maintainer.
+The rest of this file is for building and changing the app.
 
 ## Building
 
@@ -126,7 +122,8 @@ python3 -m unittest discover -s scripts -t scripts
 ## Where the code lives
 
 The main copy of this repository lives on the maintainer's own server, and GitHub mirrors its `main` branch, so
-changes made directly on GitHub would be overwritten. Commit messages may end with a `Refs: inbox/...` line; it points
+changes made directly on GitHub would be overwritten. Accepted pull requests are therefore merged there and reach GitHub
+with the next sync. Commit messages may end with a `Refs: inbox/...` line; it points
 to the maintainer's private issue tracker.
 
 ## Code style

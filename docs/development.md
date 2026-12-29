@@ -1,6 +1,6 @@
 # Development
 
-How to report bugs and ideas (pull requests are not accepted) is described in [CONTRIBUTING.md](../CONTRIBUTING.md),
+How to report bugs and ideas and send pull requests is described in [CONTRIBUTING.md](../CONTRIBUTING.md),
 security problems are reported as described in [SECURITY.md](../SECURITY.md), and user-facing changes are listed in
 [CHANGELOG.md](../CHANGELOG.md).
 
@@ -97,8 +97,7 @@ their pull requests. So Weblate must not push to a branch of the repository itse
 Translations arrive in one of two ways:
 
 - **Fetched from Weblate:** Weblate pushes nowhere and offers its repository for reading. This needs no access to GitHub.
-- **As a pull request** from a fork of the Weblate account. It has to be a collaborator for that, as pull requests are
-  limited to collaborators, and in a personal repository a collaborator also gets write access.
+- **As a pull request** from a fork of the Weblate account. Pull requests are open to everyone, so it needs no write access.
 
 ```
 # From Weblate: the repository of the component that the others are linked to
